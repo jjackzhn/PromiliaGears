@@ -1,0 +1,309 @@
+import type {
+  Character,
+  DamageComponentResult,
+  DamageResult,
+  Effect,
+  FinalStats,
+  OptimizeMode,
+  RotationComponent,
+} from './types'
+
+/** Stat ids kept in the hot array. Order matters: the array is reused millions of times. */
+export const STAT_KEYS = [
+  '1', '3', '5',
+  '7', '8', '21', '23', '29',
+  '51', '52', '53', '54', '55', '56', '57', '58', '59', '60',
+  '105', '118',
+  '125', '127', '129', '131', '133',
+  '229', '230', '231',
+  '1001', '1003', '1005', '1229',
+  '2001', '2003', '2005', '2229',
+] as const
+
+export const N_STATS = STAT_KEYS.length
+
+export const IDX: Record<string, number> = Object.fromEntries(
+  STAT_KEYS.map((key, index) => [key, index]),
+)
+
+export const EXTRA = {
+  overloadDmg: N_STATS,
+  enemyDef: N_STATS + 1,
+  vuln: N_STATS + 2,
+  mult: N_STATS + 3,
+} as const
+
+export const MULT_CATEGORIES = ['普攻', '重击', '星鸣技', '星决技', '星携技'] as const
+export type MultCategory = (typeof MULT_CATEGORIES)[number]
+
+export const MULT_INDEX: Record<string, number> = Object.fromEntries(
+  MULT_CATEGORIES.map((category, index) => [category, EXTRA.mult + index]),
+)
+
+export const N_TOTAL = EXTRA.mult + MULT_CATEGORIES.length
+
+export const ELEMENT_NAMES: Record<string, string> = {
+  '51': '无',
+  '52': '火',
+  '53': '风',
+  '54': '地',
+  '55': '木',
+  '56': '冰',
+  '57': '水',
+  '58': '雷',
+  '59': '光',
+  '60': '暗',
+}
+
+export const ELEMENT_IDS: Record<string, string> = Object.fromEntries(
+  Object.entries(ELEMENT_NAMES).map(([id, name]) => [name, id]),
+)
+
+/**
+ * Raw loadout values for these stats are basis points (1500 = 15%).
+ * Text-effect values are already display units (15 = 15%) and must not be divided.
+ */
+export const RATIO_STATS = new Set([
+  '7', '8', '21', '23', '29', '105', '118',
+  '51', '52', '53', '54', '55', '56', '57', '58', '59', '60',
+  '125', '127', '129', '131', '133', '231',
+  '1001', '1003', '1005', '1229',
+])
+
+export function newStats(): Float64Array {
+  return new Float64Array(N_TOTAL)
+}
+
+export function addRaw(stats: Float64Array, stat: string, raw: number): void {
+  const index = IDX[stat]
+  if (index === undefined || !Number.isFinite(raw)) return
+  stats[index] += RATIO_STATS.has(stat) ? raw / 100 : raw
+}
+
+export function addRawMap(stats: Float64Array, map: Record<string, number> | undefined | null): void {
+  if (!map) return
+  for (const [stat, raw] of Object.entries(map)) addRaw(stats, stat, raw)
+}
+
+export function addEffect(stats: Float64Array, effect: Effect, mode: OptimizeMode): void {
+  if (effect.condition !== 'self') return
+  if (mode === 'stable' && effect.triggered) return
+  const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+  const value = effect.value * stacks
+  if (!Number.isFinite(value)) return
+
+  switch (effect.kind) {
+    case 'stat': {
+      if (!effect.stat) return
+      const index = IDX[effect.stat]
+      if (index !== undefined) stats[index] += value
+      break
+    }
+    case 'allElement': {
+      for (let id = 52; id <= 60; id += 1) stats[IDX[String(id)]] += value
+      break
+    }
+    case 'overloadDmg':
+      stats[EXTRA.overloadDmg] += value
+      break
+    case 'enemyDef':
+      stats[EXTRA.enemyDef] += value
+      break
+    case 'vuln':
+      stats[EXTRA.vuln] += value
+      break
+    case 'elementVuln': {
+      if (!effect.element) return
+      const id = ELEMENT_IDS[effect.element]
+      if (id) stats[IDX[id]] -= value
+      break
+    }
+    case 'mult': {
+      if (!effect.skill) return
+      const index = MULT_INDEX[effect.skill]
+      if (index !== undefined) stats[index] += value
+      break
+    }
+    default:
+      break
+  }
+}
+
+export function addEffects(stats: Float64Array, effects: Effect[] | undefined, mode: OptimizeMode): void {
+  if (!effects) return
+  for (const effect of effects) addEffect(stats, effect, mode)
+}
+
+function total(raw: number, percent: number, flat: number): number {
+  return raw * (1 + percent / 100) + flat
+}
+
+export function finalStats(stats: Float64Array): FinalStats {
+  const atk = total(stats[IDX['1']], stats[IDX['1001']], stats[IDX['2001']])
+  const def = total(stats[IDX['3']], stats[IDX['1003']], stats[IDX['2003']])
+  const hp = total(stats[IDX['5']], stats[IDX['1005']], stats[IDX['2005']])
+  const overload = stats[IDX['229']] * (1 + stats[IDX['1229']] / 100) + stats[IDX['2229']]
+  const elements: Record<string, number> = {}
+  for (let id = 52; id <= 60; id += 1) {
+    const name = ELEMENT_NAMES[String(id)]
+    elements[name] = stats[IDX[String(id)]] / 100
+  }
+  return {
+    atk,
+    def,
+    hp,
+    critRate: Math.min(1, Math.max(0, stats[IDX['7']] / 100)),
+    critDmg: Math.max(1, stats[IDX['8']] / 100),
+    overload,
+    overloadCrit: Math.min(1, Math.max(0, stats[IDX['231']] / 100)),
+    pen: Math.max(0, stats[IDX['29']] / 100),
+    damageBonus: stats[IDX['21']] / 100,
+    elements,
+    allElement: 0,
+    overloadDmg: stats[EXTRA.overloadDmg] / 100,
+    enemyDefReduction: Math.max(0, stats[EXTRA.enemyDef] / 100),
+    vulnerability: stats[EXTRA.vuln] / 100,
+  }
+}
+
+const CATEGORY_STAT: Record<string, string> = {
+  普攻: '125',
+  重击: '127',
+  星鸣技: '129',
+  星决技: '133',
+  跃击: '131',
+}
+
+function elementFactor(stats: Float64Array, elements: [string, number][]): number {
+  if (!elements.length) return 1
+  let factor = 0
+  let weight = 0
+  for (const [name, share] of elements) {
+    const id = ELEMENT_IDS[name] ?? '51'
+    factor += share * (1 + stats[IDX[id]] / 100)
+    weight += share
+  }
+  return weight > 0 ? factor / weight : 1
+}
+
+function defenseFactor(stats: Float64Array, level: number): number {
+  const scale = 500 + 5 * level
+  const enemyDef = 500 + 5 * level
+  const enemyDefReduction = Math.max(0, stats[EXTRA.enemyDef] / 100)
+  const pen = Math.max(0, stats[IDX['29']] / 100)
+  const effective = Math.max(0, enemyDef * (1 - enemyDefReduction)) * (1 - pen)
+  return scale / (scale + effective)
+}
+
+export function damageOf(stats: Float64Array, character: Character, level: number): DamageResult {
+  const final = finalStats(stats)
+  const rotation = character.rotation
+  const defFactor = defenseFactor(stats, level)
+  const components: DamageComponentResult[] = []
+
+  for (const component of rotation.components as RotationComponent[]) {
+    const overload = component.category === '超限'
+    const marks = component.overloadMarks ?? 0
+    let ratio = overload ? 40 * marks : rotation.nominal * component.share
+    if (ratio <= 0) continue
+
+    const multIndex = MULT_INDEX[component.category]
+    if (multIndex !== undefined) ratio *= 1 + stats[multIndex] / 100
+
+    const basis =
+      component.basis === 'DEF' ? final.def : component.basis === 'HP' ? final.hp : final.atk
+    const base = (basis * ratio) / 100
+    const elemFactor = elementFactor(stats, component.elements)
+    const categoryStat = overload ? null : CATEGORY_STAT[component.category]
+    const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
+    const generalFactor =
+      1 +
+      (final.damageBonus +
+        categoryBonus +
+        (overload ? final.overloadDmg : 0) +
+        final.vulnerability) /
+        100
+    const strengthFactor = overload ? 1 + final.overload / 100 : 1 + final.overload / 4000
+    const critRate = overload ? final.overloadCrit : final.critRate
+    const critMult = overload ? 2 : final.critDmg
+    const critFactor = 1 + critRate * (critMult - 1)
+    const damage = base * defFactor * elemFactor * generalFactor * strengthFactor * critFactor
+
+    components.push({
+      category: component.category,
+      share: component.share,
+      ratio,
+      basis: component.basis,
+      damage,
+      defFactor,
+      elementFactor: elemFactor,
+      generalFactor,
+      strengthFactor,
+      critFactor,
+      critRate,
+      critMult,
+    })
+  }
+
+  const total = components.reduce((sum, component) => sum + component.damage, 0)
+  return { total, components, stats: final, setBonuses: [] }
+}
+
+/**
+ * Allocation-free version of {@link damageOf} used inside the 1.44M-combination loop.
+ * Keep the two implementations in sync when the damage formula changes.
+ */
+export function scoreFast(stats: Float64Array, character: Character, level: number): number {
+  const atk = total(stats[IDX['1']], stats[IDX['1001']], stats[IDX['2001']])
+  const def = total(stats[IDX['3']], stats[IDX['1003']], stats[IDX['2003']])
+  const hp = total(stats[IDX['5']], stats[IDX['1005']], stats[IDX['2005']])
+  const overload = stats[IDX['229']] * (1 + stats[IDX['1229']] / 100) + stats[IDX['2229']]
+  const critRate = Math.min(1, Math.max(0, stats[IDX['7']] / 100))
+  const critDmg = Math.max(1, stats[IDX['8']] / 100)
+  const overloadCrit = Math.min(1, Math.max(0, stats[IDX['231']] / 100))
+  const pen = Math.max(0, stats[IDX['29']] / 100)
+  const damageBonus = stats[IDX['21']] / 100
+  const overloadDmg = stats[EXTRA.overloadDmg] / 100
+  const vulnerability = stats[EXTRA.vuln] / 100
+  const scale = 500 + 5 * level
+  const enemyDef = 500 + 5 * level
+  const defFactor = scale / (scale + Math.max(0, enemyDef * (1 - stats[EXTRA.enemyDef] / 100)) * (1 - pen))
+
+  let sum = 0
+  for (const component of character.rotation.components) {
+    const isOverload = component.category === '超限'
+    const marks = component.overloadMarks ?? 0
+    let ratio = isOverload ? 40 * marks : character.rotation.nominal * component.share
+    if (ratio <= 0) continue
+    const multIndex = MULT_INDEX[component.category]
+    if (multIndex !== undefined) ratio *= 1 + stats[multIndex] / 100
+
+    const basis = component.basis === 'DEF' ? def : component.basis === 'HP' ? hp : atk
+    const base = (basis * ratio) / 100
+
+    let elemFactor = 0
+    let elemWeight = 0
+    for (const [name, share] of component.elements) {
+      const id = ELEMENT_IDS[name] ?? '51'
+      elemFactor += share * (1 + stats[IDX[id]] / 100)
+      elemWeight += share
+    }
+    elemFactor = elemWeight > 0 ? elemFactor / elemWeight : 1
+
+    const categoryStat = isOverload ? null : CATEGORY_STAT[component.category]
+    const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
+    const generalFactor =
+      1 + (damageBonus + categoryBonus + (isOverload ? overloadDmg : 0) + vulnerability) / 100
+    const strengthFactor = isOverload ? 1 + overload / 100 : 1 + overload / 4000
+    const crit = isOverload ? overloadCrit : critRate
+    const critMult = isOverload ? 2 : critDmg
+    sum +=
+      base *
+      defFactor *
+      elemFactor *
+      generalFactor *
+      strengthFactor *
+      (1 + crit * (critMult - 1))
+  }
+  return sum
+}

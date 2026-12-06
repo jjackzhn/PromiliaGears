@@ -1,0 +1,705 @@
+#!/usr/bin/env python3
+"""Build the compact PromiliaGears dataset from promilia.wiki content dumps.
+
+The raw dumps are produced by tools/fetch_data.py into _research/raw and are not
+committed.  This script is intentionally deterministic: it resolves every stat
+and every text effect into a small, typed JSON document consumed by the web app.
+
+Run from the repository root:
+    python tools/build_dataset.py
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "_research" / "raw"
+OUT = ROOT / "public" / "data" / "dataset.json"
+REPORT = ROOT / "_research" / "build_report.txt"
+
+# ---------------------------------------------------------------------------
+# Canonical attribute ids (from the client attribute table)
+# ---------------------------------------------------------------------------
+ELEMENTS = {
+    "火": 52, "风": 53, "地": 54, "木": 55, "冰": 56,
+    "水": 57, "雷": 58, "光": 59, "暗": 60, "无": 51,
+}
+ELEMENT_NAMES = {v: k for k, v in ELEMENTS.items()}
+# Raw loadout values for these stats are basis points (1500 = 15%).  Text
+# effects are stored in display units (15 = 15%), so comparisons need this set.
+RATIO_STATS = {
+    "7", "8", "21", "23", "29", "105", "118",
+    "51", "52", "53", "54", "55", "56", "57", "58", "59", "60",
+    "125", "127", "129", "131", "133", "231",
+    "1001", "1003", "1005", "1229",
+}
+ATTR_NAMES = {
+    "1": "攻击", "3": "防御", "5": "生命", "6": "能量上限",
+    "7": "暴击率", "8": "暴击伤害", "21": "伤害增幅", "22": "伤害减免",
+    "23": "治疗加成", "24": "受到治疗加成", "29": "防御穿透",
+    "51": "无属性伤害增幅", "52": "火属性伤害增幅", "53": "风属性伤害增幅",
+    "54": "地属性伤害增幅", "55": "木属性伤害增幅", "56": "冰属性伤害增幅",
+    "57": "水属性伤害增幅", "58": "雷属性伤害增幅", "59": "光属性伤害增幅",
+    "60": "暗属性伤害增幅", "105": "能量回复增幅", "107": "物理防御固定穿透",
+    "118": "星鸣技冷却缩减", "125": "普攻伤害增幅", "127": "重击伤害增幅",
+    "129": "星鸣技伤害增幅", "131": "下落攻击伤害增幅", "133": "星决技伤害增幅",
+    "229": "超限强度", "230": "破韧值", "231": "超限会心率",
+    "1001": "攻击%", "1003": "防御%", "1005": "生命%", "1229": "超限强度%",
+    "2001": "攻击", "2003": "防御", "2005": "生命", "2229": "超限强度",
+}
+
+# Stats that actually participate in the damage model.  Everything else is
+# stored for display but ignored by the scorer.
+DAMAGE_STATS = {
+    "1", "3", "5", "7", "8", "21", "23", "29",
+    "51", "52", "53", "54", "55", "56", "57", "58", "59", "60",
+    "105", "118", "125", "127", "129", "133",
+    "229", "230", "231",
+    "1001", "1003", "1005", "1229",
+    "2001", "2003", "2005", "2229",
+}
+
+# ---------------------------------------------------------------------------
+# Text -> effect parser
+# ---------------------------------------------------------------------------
+
+# A text effect is stored as
+#   {"kind":"stat","stat":"7","value":8.0,"scope":"self","stacks":1,
+#    "condition":"self","text":"..."}
+# stat values are in the client units: percent stats are percentage points,
+# flat stats are points.  `kind` is "stat" | "mult" | "enemyDef" | "vuln".
+
+STAT_PATTERNS: list[tuple[str, str]] = [
+    (r"攻击力(?:提高|提升)([\d.]+)%", "1001"),
+    (r"攻击力(?:提高|提升)([\d.]+)点", "2001"),
+    (r"防御力(?:提高|提升)([\d.]+)%", "1003"),
+    (r"防御力(?:提高|提升)([\d.]+)点", "2003"),
+    (r"生命值(?:上限)?(?:提高|提升)([\d.]+)%", "1005"),
+    (r"生命值(?:上限)?(?:提高|提升)([\d.]+)点", "2005"),
+    (r"暴击率(?:提高|提升)([\d.]+)%", "7"),
+    (r"暴击伤害(?:提高|提升)([\d.]+)%", "8"),
+    (r"超限强度(?:提高|提升)([\d.]+)%", "1229"),
+    (r"超限强度(?:固定加成)?(?:提高|提升)([\d.]+)点", "2229"),
+    (r"超限会心率(?:提高|提升)([\d.]+)%", "231"),
+    (r"防御穿透(?:提高|提升)([\d.]+)%", "29"),
+    (r"能量回复增幅(?:提高|提升)([\d.]+)%", "105"),
+    (r"星鸣技冷却(?:时间)?(?:减少|缩减)([\d.]+)%", "118"),
+    (r"治疗加成(?:提高|提升)([\d.]+)%", "23"),
+    (r"破韧值(?:提高|提升)([\d.]+)点", "230"),
+]
+
+CATEGORY_STATS = {
+    "普攻": ["125"],
+    "重击": ["127"],
+    "星鸣技": ["129"],
+    "星决技": ["133"],
+    "跃击": ["131"],
+    "星携技": ["21"],
+}
+
+MULT_PATTERNS: list[tuple[str, str]] = [
+    (r"星鸣技(?:的)?伤害倍率(?:提高|提升)([\d.]+)%", "星鸣技"),
+    (r"星决技(?:的)?伤害倍率(?:提高|提升)([\d.]+)%", "星决技"),
+    (r"(?:强化)?重击(?:的)?伤害倍率(?:提高|提升)([\d.]+)%", "重击"),
+    (r"普攻(?:的)?伤害倍率(?:提高|提升)([\d.]+)%", "普攻"),
+    (r"星携技(?:的)?伤害倍率(?:提高|提升)([\d.]+)%", "星携技"),
+]
+
+CLAUSE_SPLIT = re.compile(r"[。；\n]")
+
+
+def classify_condition(text: str) -> str:
+    """Coarse availability class used by the scorer.
+
+    self       : self-controlled / always-on while fighting (included by default)
+    break      : requires stance break (excluded: the solver targets a non-broken dummy)
+    onHit      : requires being hit (excluded by default)
+    onDodge    : requires perfect dodge (excluded by default)
+    onHeal     : requires receiving healing (excluded by default)
+    utility    : healing / shielding / energy only (no damage)
+    """
+    if any(k in text for k in ("架势", "破韧", "韧性", "被破坏", "趁胜追击")):
+        return "break"
+    if any(k in text for k in ("受到伤害时", "被命中", "受到攻击", "被敌方攻击")):
+        return "onHit"
+    if any(k in text for k in ("闪避", "完美招架")):
+        return "onDodge"
+    if any(k in text for k in ("治疗后", "受到治疗", "受治疗")):
+        return "onHeal"
+    if any(k in text for k in ("治疗", "护盾", "生命值恢复", "恢复生命", "星决蓄能", "能量")):
+        # Only classify as utility if no offensive stat is present; otherwise the
+        # clause is a real offensive buff attached to a utility trigger.
+        offensive = re.search(
+            r"(攻击力|防御力|生命值|暴击|超限|伤害|穿透|增伤)",
+            text.replace("受到伤害", ""),
+        )
+        if not offensive:
+            return "utility"
+    return "self"
+
+
+def stack_count(text: str) -> int:
+    values = [int(m) for m in re.findall(r"(\d+)\s*层", text)]
+    return max(values) if values else 1
+
+
+def _parse_clause(clause: str, source: str) -> list[dict]:
+    effects: list[dict] = []
+    condition = classify_condition(clause)
+    stacks = stack_count(clause)
+    triggered = bool(re.search(r"(时|后|入场|获得|触发|消耗|施放|命中|切换|持续|每层|存在)", clause))
+
+    def add(effect: dict) -> None:
+        effect.setdefault("source", source)
+        effect.setdefault("condition", condition)
+        effect.setdefault("stacks", stacks)
+        effect.setdefault("triggered", triggered)
+        effect.setdefault("text", clause)
+        effects.append(effect)
+
+    damage_specific = False
+
+    # --- damage multipliers ------------------------------------------------
+    for pat, skill in MULT_PATTERNS:
+        for m in re.finditer(pat, clause):
+            add({"kind": "mult", "skill": skill, "value": float(m.group(1))})
+            damage_specific = True
+
+    # --- overload / crit / element / category damage ----------------------
+    for m in re.finditer(r"超限伤害(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "overloadDmg", "value": float(m.group(1))})
+        damage_specific = True
+    for m in re.finditer(r"暴击伤害(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "stat", "stat": "8", "value": float(m.group(1))})
+        damage_specific = True
+    for m in re.finditer(r"暴击率(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "stat", "stat": "7", "value": float(m.group(1))})
+        damage_specific = True
+    for m in re.finditer(r"全属性伤害(?:增幅)?(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "allElement", "value": float(m.group(1))})
+        damage_specific = True
+    for em, eid in ELEMENTS.items():
+        for pat in (
+            rf"{em}属性(?:伤害)?(?:增幅)?(?:提高|提升)([\d.]+)%",
+            rf"([\d.]+)%的?{em}属性伤害增幅",
+        ):
+            for m in re.finditer(pat, clause):
+                add({"kind": "stat", "stat": str(eid), "value": float(m.group(1))})
+                damage_specific = True
+    # "普攻与重击伤害提高" / "星鸣技与星决技伤害提高" / single category
+    for m in re.finditer(r"([普攻重击星鸣技星决技星携技]+)(?:与|和)([普攻重击星鸣技星决技星携技]+)伤害(?:提高|提升)([\d.]+)%", clause):
+        for cat in (m.group(1), m.group(2)):
+            for stat in CATEGORY_STATS.get(cat, ["21"]):
+                add({"kind": "stat", "stat": stat, "value": float(m.group(3))})
+        damage_specific = True
+    for cat, stats in CATEGORY_STATS.items():
+        for m in re.finditer(rf"{cat}伤害(?:提高|提升)([\d.]+)%", clause):
+            for stat in stats:
+                add({"kind": "stat", "stat": stat, "value": float(m.group(1))})
+            damage_specific = True
+
+    # Generic damage only when no specialised damage keyword matched.
+    if not damage_specific:
+        for m in re.finditer(r"(?:造成的)?伤害(?:提高|提升)([\d.]+)%", clause):
+            add({"kind": "stat", "stat": "21", "value": float(m.group(1))})
+
+    # --- plain stats -------------------------------------------------------
+    for pat, stat in STAT_PATTERNS:
+        for m in re.finditer(pat, clause):
+            add({"kind": "stat", "stat": stat, "value": float(m.group(1))})
+
+    # --- enemy-side effects ------------------------------------------------
+    for m in re.finditer(r"防御力降低([\d.]+)%", clause):
+        add({"kind": "enemyDef", "value": float(m.group(1))})
+    for m in re.finditer(r"(?:使)?敌方受到(?:的)?伤害(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "vuln", "value": float(m.group(1))})
+    for m in re.finditer(r"受到的([火风地木冰水雷光暗])属性伤害(?:提高|提升)([\d.]+)%", clause):
+        add({"kind": "elementVuln", "element": m.group(1), "value": float(m.group(2))})
+
+    return effects
+
+
+def _attr_display(stat: str, raw: float) -> float:
+    return raw / 100 if stat in RATIO_STATS else raw
+
+
+def parse_text_effects(text: str, source: str, attrs: dict | None = None) -> list[dict]:
+    """Parse a description clause by clause so each clause keeps its own condition.
+
+    When the record already carries structured ``attributes`` (equipment entries,
+    character grades, soul grades), stat-only effects that merely restate those
+    attributes are removed.  Conditional/triggered effects stay in the list.
+    """
+    clauses = [c.strip() for c in CLAUSE_SPLIT.split(text) if c.strip()]
+    effects: list[dict] = []
+    for clause in clauses:
+        effects.extend(_parse_clause(clause, source))
+
+    if attrs:
+        filtered = []
+        for effect in effects:
+            if (
+                effect["kind"] == "stat"
+                and effect["condition"] == "self"
+                and not effect["triggered"]
+            ):
+                stat = effect.get("stat")
+                candidates = [stat]
+                if stat in ("2001", "2003", "2005"):
+                    candidates.append(stat[-1])
+                elif stat in ("1", "3", "5"):
+                    candidates.append("200" + stat)
+                raw = next((attrs[key] for key in candidates if key in attrs), None)
+                if raw is not None:
+                    expected = _attr_display(stat, raw)
+                    tolerance = max(0.2, abs(expected) * 0.02)
+                    if abs(expected - effect["value"]) <= tolerance:
+                        continue
+            filtered.append(effect)
+        effects = filtered
+
+    seen = set()
+    unique = []
+    for e in effects:
+        key = (e["kind"], e.get("stat"), e.get("skill"), e.get("element"), e["value"], e.get("condition"))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(e)
+    return unique
+
+
+# ---------------------------------------------------------------------------
+# Rotation profiles (share of a nominal 3000% ATK rotation)
+# ---------------------------------------------------------------------------
+# `shares` sum to 1.  `marks` is the number of elemental marks consumed per
+# rotation (each consumed mark deals one 40%-ATK overload hit).
+ROTATIONS = {
+    "101003": ({"普攻": .31, "重击": .18, "星鸣技": .09, "星决技": .31, "星携技": .11}, 2),
+    "101007": ({"普攻": .23, "重击": .14, "星鸣技": .10, "星决技": .46, "星携技": .07}, 1),
+    "101008": ({"普攻": .09, "重击": .40, "星鸣技": .10, "星决技": .34, "星携技": .07}, 0),
+    "101010": ({"普攻": .19, "重击": .11, "星鸣技": .16, "星决技": .42, "星携技": .12}, 4),
+    "101014": ({"普攻": .20, "重击": .10, "星鸣技": .20, "星决技": .38, "星携技": .12}, 1),
+    "102001": ({"普攻": .24, "重击": .06, "星鸣技": .20, "星决技": .40, "星携技": .10}, 2),
+    "103002": ({"普攻": .36, "重击": .00, "星鸣技": .07, "星决技": .48, "星携技": .09}, 2),
+    "107001": ({"普攻": .18, "重击": .17, "星鸣技": .30, "星决技": .27, "星携技": .08}, 2),
+    "107002": ({"普攻": .24, "重击": .07, "星鸣技": .25, "星决技": .38, "星携技": .06}, 1),
+    "107003": ({"普攻": .13, "重击": .16, "星鸣技": .09, "星决技": .56, "星携技": .06}, 2),
+    "108001": ({"普攻": .28, "重击": .30, "星鸣技": .12, "星决技": .18, "星携技": .12}, 2),
+    "108002": ({"普攻": .15, "重击": .25, "星鸣技": .15, "星决技": .45, "星携技": .00}, 1),
+    "108003": ({"普攻": .14, "重击": .18, "星鸣技": .16, "星决技": .47, "星携技": .05}, 2),
+    "108005": ({"普攻": .17, "重击": .11, "星鸣技": .25, "星决技": .36, "星携技": .11}, 1),
+    "109001": ({"普攻": .31, "重击": .10, "星鸣技": .15, "星决技": .34, "星携技": .10}, 3),
+    "109002": ({"普攻": .15, "重击": .12, "星鸣技": .16, "星决技": .48, "星携技": .09}, 1),
+    "111001": ({"普攻": .30, "重击": .04, "星鸣技": .10, "星决技": .48, "星携技": .08}, 3),
+    "112001": ({"普攻": .17, "重击": .13, "星鸣技": .13, "星决技": .47, "星携技": .10}, 3),
+    "112002": ({"普攻": .17, "重击": .27, "星鸣技": .16, "星决技": .33, "星携技": .07}, 1),
+    "199001": ({"普攻": .22, "重击": .15, "星鸣技": .16, "星决技": .42, "星携技": .05}, 0),
+    "199002": ({"普攻": .22, "重击": .15, "星鸣技": .16, "星决技": .42, "星携技": .05}, 0),
+    "199003": ({"普攻": .22, "重击": .13, "星鸣技": .14, "星决技": .46, "星携技": .05}, 3),
+    "199008": ({"普攻": .21, "重击": .03, "星鸣技": .28, "星决技": .42, "星携技": .06}, 1),
+}
+DEFAULT_ROTATION = ({"普攻": .25, "重击": .15, "星鸣技": .20, "星决技": .35, "星携技": .05}, 1)
+
+# DEF-scaling skills: card `basis` for each category.
+BASIS_OVERRIDES = {
+    "108005": {"星鸣技": "DEF", "星决技": "DEF", "星携技": "DEF"},
+}
+
+# Main / sub element split used when scoring element damage bonuses.
+ELEMENT_MIX = {
+    "101003": [("火", .9), ("木", .1)],
+    "101007": [("火", .9), ("地", .1)],
+    "101008": [("地", .7), ("光", .3)],
+    "101010": [("风", .8), ("光", .2)],
+    "101014": [("冰", .6), ("暗", .4)],
+    "102001": [("风", 1.0)],
+    "103002": [("火", .9), ("雷", .1)],
+    "107001": [("风", .8), ("木", .2)],
+    "107002": [("木", .8), ("风", .2)],
+    "107003": [("水", 1.0)],
+    "108001": [("火", .8), ("风", .2)],
+    "108002": [("水", .7), ("冰", .3)],
+    "108003": [("雷", 1.0)],
+    "108005": [("地", .7), ("火", .3)],
+    "109001": [("雷", .65), ("风", .35)],
+    "109002": [("光", .8), ("水", .2)],
+    "111001": [("风", .9), ("雷", .1)],
+    "112001": [("雷", 1.0)],
+    "112002": [("光", .9), ("地", .1)],
+    "199001": [("无", 1.0)],
+    "199002": [("无", 1.0)],
+    "199003": [("地", 1.0)],
+    "199008": [("光", 1.0)],
+}
+
+PROFESSION_NAMES = {"0": "全职业通用", "1": "爆发", "2": "破坏", "3": "猛攻", "4": "增幅", "5": "赋予"}
+
+
+def load(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def gzload(path: Path):
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def parse_element(name: str) -> str | None:
+    for e in ELEMENTS:
+        if name.startswith(e):
+            return e
+    return None
+
+
+def attr_value(attrs: dict, key: str) -> float:
+    return float(attrs.get(key, 0) or 0)
+
+
+def main_stat_id(name: str) -> str:
+    """Map an equipment main-stat display name to a canonical attribute id."""
+    if name in ("攻击", "攻击力"):
+        return "1"
+    if name in ("防御", "防御力"):
+        return "3"
+    if name in ("生命", "生命值"):
+        return "5"
+    if name in ("暴击率",):
+        return "7"
+    if name in ("暴击伤害",):
+        return "8"
+    if name in ("超限强度",):
+        return "229"
+    if name in ("破韧值",):
+        return "230"
+    if name in ("超限会心率",):
+        return "231"
+    if name in ("能量回复增幅%", "能量回复增幅"):
+        return "105"
+    if name in ("技能冷却减免%", "技能冷却减免"):
+        return "118"
+    if name in ("生命%",):
+        return "1005"
+    if name in ("攻击%",):
+        return "1001"
+    if name in ("防御%",):
+        return "1003"
+    if name in ("治疗加成%",):
+        return "23"
+    e = parse_element(name)
+    if e:
+        return str(ELEMENTS[e])
+    return "0"
+
+
+def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: dict):
+    entry = hero_catalog[hid]
+    numeric = hero_detail["numeric"]
+    h = loadout["heroes"][hid]
+
+    # Base stats for the five white attributes + overload/break/crit.
+    keys = ["1", "3", "5", "7", "8", "229", "230", "231"] + [str(i) for i in range(51, 61)]
+    base = []
+    for row in h["base"]:
+        base.append({k: row.get(k, 0) for k in keys})
+
+    # Ascension ranks + star gifts (all runes of unlocked ranks are included).
+    ranks = []
+    for r in numeric["ranks"]:
+        ranks.append({
+            "rank": r["rank"],
+            "levelLimit": r["levelLimit"],
+            "attrs": {k: v for k, v in (r.get("attributes") or {}).items() if str(k) in ATTR_NAMES},
+            "runes": [
+                {
+                    "slot": ru["slot"],
+                    "itemId": ru["itemId"],
+                    "name": ru["name"],
+                    "attrs": {k: v for k, v in (ru.get("attributes") or {}).items() if str(k) in ATTR_NAMES},
+                }
+                for ru in (r.get("runes") or [])
+            ],
+        })
+
+    # 定弦 (grades) with parsed effects.
+    grades = []
+    for g in h["grades"]:
+        desc = g["description"]
+        grades.append({
+            "grade": g["grade"],
+            "name": g["name"],
+            "desc": desc,
+            "attrs": {k: v for k, v in (g.get("attributes") or {}).items() if str(k) in ATTR_NAMES},
+            "effects": parse_text_effects(desc, f"grade:{hid}:{g['grade']}", attrs=g.get("attributes")),
+        })
+
+    # Skills.  We keep the max-level text and the action sections for display.
+    skills = []
+    for idx, sk in enumerate(hero_detail.get("skills", [])):
+        lv = sk["levels"][-1]
+        skills.append({
+            "title": sk["title"],
+            "text": lv["description"],
+            "type": "passive" if idx >= 4 else "active",
+        })
+
+    # Passive talents (skills 5/6) are part of the character kit.  Deduplicate
+    # the two identical passive copies and resolve their text effects.
+    passives = []
+    seen_passive = set()
+    for sk in hero_detail.get("skills", [])[4:]:
+        text = sk["levels"][-1]["description"].strip()
+        if not text or text in seen_passive:
+            continue
+        seen_passive.add(text)
+        passives.append({
+            "title": sk["title"],
+            "text": text,
+            "effects": parse_text_effects(text, f"passive:{hid}"),
+        })
+
+    # Cosmetic / catalogue metadata.
+    subtitle = entry.get("subtitle", "")
+    main_el = None
+    sub_el = None
+    for e in ELEMENTS:
+        if f"主属性{e}" in subtitle or subtitle.startswith(e):
+            main_el = e
+    m = re.search(r"([火风地木冰水雷光暗])、([火风地木冰水雷光暗])", subtitle)
+    if m:
+        main_el, sub_el = m.group(1), m.group(2)
+
+    shares, marks = ROTATIONS.get(hid, DEFAULT_ROTATION)
+    components = []
+    basis = BASIS_OVERRIDES.get(hid, {})
+    for cat, share in shares.items():
+        if share <= 0:
+            continue
+        components.append({
+            "category": cat,
+            "share": share,
+            "basis": basis.get(cat, "ATK"),
+            "elements": ELEMENT_MIX.get(hid, [(main_el or "无", 1.0)]),
+        })
+    if marks:
+        components.append({
+            "category": "超限",
+            "share": 0.0,
+            "basis": "ATK",
+            "elements": ELEMENT_MIX.get(hid, [(main_el or "无", 1.0)]),
+            "overloadMarks": marks,
+        })
+
+    return {
+        "id": hid,
+        "name": entry["title"],
+        "rarity": 5 if "5星" in subtitle else 4,
+        "profession": entry.get("category", ""),
+        "professionId": h.get("profession", ""),
+        "mainElement": main_el or "无",
+        "subElement": sub_el,
+        "subtitle": subtitle,
+        "base": base,
+        "ranks": ranks,
+        "grades": grades,
+        "skills": skills,
+        "passives": passives,
+        "rotation": {
+            "nominal": 3000,
+            "components": components,
+            "marks": marks,
+        },
+    }
+
+
+def build_soul(sid: str, soul_catalog: dict, loadout: dict, soul_detail: dict | None):
+    s = next(x for x in loadout["souls"] if x["id"] == sid)
+    entry = soul_catalog[sid]
+    # Attribute arrays, keyed by canonical id.
+    attrs = {}
+    for a in s["attributes"]:
+        if str(a["id"]) in ATTR_NAMES:
+            attrs[str(a["id"])] = [round(float(v), 4) for v in a["values"]]
+    ranks = [{"rank": r["rank"], "levelLimit": r["levelLimit"], "bonus": r.get("bonus") or {}} for r in s["ranks"]]
+    grades = []
+    for g in s["grades"]:
+        recs = loadout["entries"].get(g["id"], [])
+        rec = next((x for x in recs if x["level"] == g["level"]), None)
+        if not rec:
+            continue
+        grades.append({
+            "grade": g["grade"],
+            "level": g["level"],
+            "name": rec["name"],
+            "desc": rec["description"],
+            "attrs": {k: v for k, v in (rec.get("attributes") or {}).items() if str(k) in ATTR_NAMES},
+            "effects": parse_text_effects(rec["description"], f"soul:{sid}:{g['grade']}", attrs=rec.get("attributes")),
+            "conditional": bool(rec.get("conditional")),
+        })
+    return {
+        "id": sid,
+        "name": entry["title"],
+        "rarity": 5 if "5星" in (entry.get("tags") or []) else 4,
+        "profession": s.get("professionName", ""),
+        "professionId": s.get("profession", ""),
+        "maxLevel": s.get("maxLevel", 100),
+        "attrs": attrs,
+        "ranks": ranks,
+        "grades": grades,
+        "text": (soul_detail or {}).get("body", ""),
+    }
+
+
+def build_equipment(eid: str, detail: dict, loadout: dict):
+    n = detail["numeric"]
+    load = next(x for x in loadout["equipment"] if x["id"] == eid)
+    slot = load["slot"]
+    set_info = n.get("set")
+    mains = []
+    for m in n.get("main", []):
+        sid = main_stat_id(m["name"])
+        if sid == "0":
+            continue
+        value = float(m["levels"][-1]["value"])
+        # 5-star legendary quality: x2 main-stat multiplier (verified on the wiki).
+        value *= 2.0
+        mains.append({"stat": sid, "value": value, "name": m["name"]})
+
+    entries = []
+    for e in n.get("entries", []):
+        rec = None
+        for candidate in loadout["entries"].get(e["id"], []):
+            if candidate["level"] == e["level"]:
+                rec = candidate
+                break
+        if not rec:
+            continue
+        attrs = {k: v for k, v in (rec.get("attributes") or {}).items() if str(k) in ATTR_NAMES}
+        desc = rec["description"]
+        effects = parse_text_effects(desc, f"equip:{eid}:{e['star']}", attrs=attrs)
+        entries.append({
+            "id": e["id"],
+            "star": e["star"],
+            "level": e["level"],
+            "name": rec["name"],
+            "desc": desc,
+            "attrs": attrs,
+            "effects": effects,
+        })
+
+    return {
+        "id": eid,
+        "name": detail["title"],
+        "slot": slot,
+        "slotName": detail["category"],
+        "rarity": int(load["rarityLabel"][0]),
+        "main": mains,
+        "entries": entries,
+        "setId": set_info["id"] if set_info else None,
+        "setName": set_info["name"] if set_info else None,
+        "desc": detail.get("summary", ""),
+    }
+
+
+def build_set(sid: str, info: dict):
+    effects = []
+    for ef in info.get("effects", []):
+        effects.append({
+            "pieces": ef["pieces"],
+            "desc": ef["description"],
+            "effects": parse_text_effects(ef["description"], f"set:{sid}:{ef['pieces']}"),
+        })
+    return {"id": sid, "name": info["name"], "effects": effects}
+
+
+def main() -> None:
+    loadout = gzload(ROOT / "_research" / "hero-loadout.gz")
+    hero_catalog = {x["id"]: x for x in gzload(ROOT / "_research" / "catalogs-hero.gz")["items"]}
+    soul_catalog = {x["id"]: x for x in gzload(ROOT / "_research" / "catalogs-soulessence.gz")["items"]}
+    equip_catalog = {x["id"]: x for x in gzload(ROOT / "_research" / "catalogs-equipment.gz")["items"]}
+
+    characters = []
+    for hid in sorted(hero_catalog, key=lambda x: int(x)):
+        detail = load(RAW / "hero" / f"{hid}.json")
+        characters.append(build_character(hid, hero_catalog, detail, loadout))
+
+    souls = []
+    for sid in sorted(soul_catalog, key=lambda x: int(x)):
+        entry = soul_catalog[sid]
+        if not any(tag in ("4星", "5星") for tag in (entry.get("tags") or [])):
+            continue
+        detail_path = RAW / "soulessence" / f"{sid}.json"
+        detail = load(detail_path) if detail_path.exists() else None
+        souls.append(build_soul(sid, soul_catalog, loadout, detail))
+
+    equipment = []
+    for eid in sorted(equip_catalog, key=lambda x: int(x)):
+        if "5星" not in equip_catalog[eid].get("subtitle", ""):
+            continue
+        detail = load(RAW / "equipment" / f"{eid}.json")
+        equipment.append(build_equipment(eid, detail, loadout))
+
+    sets = {}
+    for e in equipment:
+        if e["setId"] and e["setId"] not in sets:
+            # The set definition lives on every member item.
+            detail = load(RAW / "equipment" / f"{e['id']}.json")
+            sets[e["setId"]] = build_set(e["setId"], detail["numeric"]["set"])
+
+    dataset = {
+        "meta": {
+            "schema": "promilia-gears/1",
+            "source": "https://promilia.wiki",
+            "sourceVersion": "CN_PC_1.0.0.30_3217420",
+            "fetchedAt": "2026-12-06",
+            "notes": [
+                "角色基础属性、临阶、星赐与装备数据来自 promilia.wiki 的客户端拆包内容。",
+                "伤害公式采用社区常用口径：防御系数、等级压制、属性/通用增伤、暴击期望、超限强度。",
+                "靶标为同等级、防御=500+5×等级、无抗性、无弱点、未破架势的敌人。",
+                "装备按 5 星、+15 强化、6 星、传奇品阶计算；灵子 4 星按满星、5 星按 0 星计算。",
+                "条件型装备/套装/定弦效果默认按“满层、触发后保持”计入，可在界面切换为“仅常驻”。",
+                "未计入奇波、好感度、武器技能等级、队伍其他角色与架势破坏。",
+            ],
+        },
+        "stats": {k: v for k, v in ATTR_NAMES.items()},
+        "characters": characters,
+        "souls": souls,
+        "equipment": equipment,
+        "sets": sorted(sets.values(), key=lambda x: int(x["id"])),
+    }
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(dataset, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    # Diagnostics: list text effects that produced no numeric effect at all.
+    lines = []
+    lines.append(f"characters={len(characters)} souls={len(souls)} equipment={len(equipment)} sets={len(sets)}")
+    lines.append(f"dataset bytes={OUT.stat().st_size}")
+    for c in characters:
+        for g in c["grades"]:
+            if g["desc"].strip() and not g["effects"] and not g["attrs"]:
+                lines.append(f"UNPARSED grade {c['id']} {c['name']} g{g['grade']}: {g['desc'][:120]}")
+    for s in souls:
+        for g in s["grades"]:
+            if g["desc"].strip() and not g["effects"] and not g["attrs"]:
+                lines.append(f"UNPARSED soul {s['id']} {s['name']} g{g['grade']}: {g['desc'][:120]}")
+    for e in equipment:
+        for en in e["entries"]:
+            if en["desc"].strip() and not en["attrs"] and not en["effects"]:
+                lines.append(f"UNPARSED equip {e['id']} {e['name']} {en['name']}: {en['desc'][:120]}")
+    for st in sets.values():
+        for ef in st["effects"]:
+            if ef["desc"].strip() and not ef["effects"]:
+                lines.append(f"UNPARSED set {st['id']} {st['name']} {ef['pieces']}pc: {ef['desc'][:120]}")
+    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines[:40]))
+    print(f"... report written to {REPORT}")
+
+
+if __name__ == "__main__":
+    main()

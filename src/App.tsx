@@ -1,0 +1,697 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { loadDataset } from './model/dataset'
+import { compatibleSouls } from './model/loadout'
+import type {
+  Candidate,
+  Character,
+  Dataset,
+  OptimizeMode,
+  OptimizeRequest,
+  OptimizeResponse,
+  Soul,
+} from './model/types'
+
+const BASE = import.meta.env.BASE_URL
+
+const ELEMENT_COLOR: Record<string, string> = {
+  火: '#ff7a59',
+  风: '#6ee7b7',
+  地: '#d6a35c',
+  木: '#86efac',
+  冰: '#7dd3fc',
+  水: '#60a5fa',
+  雷: '#c084fc',
+  光: '#fde68a',
+  暗: '#a78bfa',
+  无: '#cbd5e1',
+}
+
+const RARITY_LABEL: Record<number, string> = { 4: '四星', 5: '五星' }
+
+function formatInt(value: number): string {
+  return Math.round(value).toLocaleString('zh-CN')
+}
+
+function formatPercent(value: number, digits = 1): string {
+  return `${(value * 100).toFixed(digits)}%`
+}
+
+function elementStyle(element: string): CSSProperties {
+  const color = ELEMENT_COLOR[element] ?? '#cbd5e1'
+  return { color, borderColor: `${color}55`, background: `${color}14` }
+}
+
+function avatarUrl(character: Character): string {
+  return `${BASE}avatars/${character.id}.webp`
+}
+
+function equipmentUrl(id: string): string {
+  return `${BASE}equipment/${id}.webp`
+}
+
+function soulUrl(soul: Soul): string {
+  return `${BASE}souls/${soul.id}.webp`
+}
+
+type WorkerMessage =
+  | { type: 'progress'; done: number; total: number; seq?: number }
+  | { type: 'result'; result: OptimizeResponse; seq?: number }
+  | { type: 'error'; message: string; seq?: number }
+
+interface ResultCardProps {
+  candidate: Candidate
+  rank: number
+  bestScore: number
+  character: Character
+  dataset: Dataset
+  expanded: boolean
+  onToggle: () => void
+}
+
+function ResultCard({
+  candidate,
+  rank,
+  bestScore,
+  character,
+  dataset,
+  expanded,
+  onToggle,
+}: ResultCardProps) {
+  const relative = bestScore > 0 ? (candidate.score / bestScore) * 100 : 100
+  const setDetails = candidate.setBonuses.map((bonus) => {
+    const set = dataset.sets.find((entry) => entry.id === bonus.setId)
+    return {
+      ...bonus,
+      descriptions: set ? set.effects.filter((effect) => effect.pieces <= bonus.pieces) : [],
+    }
+  })
+
+  return (
+    <article className={`result-card ${rank === 1 ? 'is-best' : ''}`}>
+      <header className="result-head">
+        <div className="rank-badge">
+          <span className="rank-hash">#</span>
+          <span>{rank}</span>
+        </div>
+        <div className="result-title">
+          <h3>{rank === 1 ? '最高期望组合' : `备选方案 ${rank}`}</h3>
+          <div className="set-badges">
+            {candidate.setBonuses.length === 0 ? (
+              <span className="set-badge muted">无套装联动</span>
+            ) : (
+              setDetails.map((bonus) => (
+                <span className="set-badge" key={bonus.setId}>
+                  {bonus.name}
+                  <b>{bonus.pieces}件</b>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="score-block">
+          <div className="score-value">{formatInt(candidate.score)}</div>
+          <div className="score-caption">
+            伤害指数 · {relative.toFixed(2)}%
+          </div>
+        </div>
+      </header>
+
+      <div className="equipment-list">
+        {candidate.items.map(({ slot, slotName, item }) => (
+          <div className="equipment-row" key={`${slot}-${item.id}`}>
+            <div className="slot-label">{slotName}</div>
+            <div className="item-icon">
+              <img src={equipmentUrl(item.id)} alt="" loading="lazy" />
+            </div>
+            <div className="item-main">
+              <div className="item-name">
+                {item.name}
+                {item.setName ? <span className="item-set">{item.setName}</span> : null}
+              </div>
+              <div className="item-sub">
+                {item.main.map((main) => (
+                  <span key={main.stat}>
+                    {main.name}{' '}
+                    {main.stat === '1' || main.stat === '3' || main.stat === '5' || main.stat.startsWith('2')
+                      ? formatInt(main.value)
+                      : `${(main.value / 100).toFixed(1)}%`}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="item-entries">
+              {item.entries.slice(-2).map((entry) => (
+                <span key={`${entry.id}-${entry.star}`}>{entry.name}</span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="stat-strip">
+        <div>
+          <span>攻击</span>
+          <b>{formatInt(candidate.stats.atk)}</b>
+        </div>
+        <div>
+          <span>生命</span>
+          <b>{formatInt(candidate.stats.hp)}</b>
+        </div>
+        <div>
+          <span>防御</span>
+          <b>{formatInt(candidate.stats.def)}</b>
+        </div>
+        <div>
+          <span>暴击率</span>
+          <b>{formatPercent(candidate.stats.critRate)}</b>
+        </div>
+        <div>
+          <span>暴击伤害</span>
+          <b>{formatPercent(candidate.stats.critDmg, 0)}</b>
+        </div>
+        <div>
+          <span>超限强度</span>
+          <b>{formatInt(candidate.stats.overload)}</b>
+        </div>
+        <div>
+          <span>超限会心</span>
+          <b>{formatPercent(candidate.stats.overloadCrit)}</b>
+        </div>
+        <div>
+          <span>增伤</span>
+          <b>{formatPercent(candidate.stats.damageBonus)}</b>
+        </div>
+      </div>
+
+      <div className="element-line">
+        {[character.mainElement, character.subElement]
+          .filter(
+            (element, index, list) =>
+              element &&
+              list.indexOf(element) === index &&
+              (index === 0 || (candidate.stats.elements[element] ?? 0) > 0),
+          )
+          .map((element) => (
+            <span key={element} style={elementStyle(element)}>
+              {element}属性增伤 +{formatPercent(candidate.stats.elements[element] ?? 0)}
+            </span>
+          ))}
+        {candidate.stats.pen > 0 ? (
+          <span className="muted-chip">防御穿透 {formatPercent(candidate.stats.pen)}</span>
+        ) : null}
+        {candidate.stats.overloadDmg > 0 ? (
+          <span className="muted-chip">超限增伤 {formatPercent(candidate.stats.overloadDmg)}</span>
+        ) : null}
+      </div>
+
+      <button className="details-toggle" onClick={onToggle} aria-expanded={expanded}>
+        {expanded ? '收起细节' : '查看伤害构成与套装效果'}
+        <span>{expanded ? '−' : '+'}</span>
+      </button>
+
+      {expanded ? (
+        <div className="details-grid">
+          <div className="details-panel">
+            <h4>伤害构成</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>来源</th>
+                  <th>倍率</th>
+                  <th>期望伤害</th>
+                  <th>占比</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidate.components.map((component) => (
+                  <tr key={component.category}>
+                    <td>{component.category}</td>
+                    <td>{component.ratio.toFixed(1)}%</td>
+                    <td>{formatInt(component.damage)}</td>
+                    <td>
+                      {candidate.score > 0
+                        ? `${((component.damage / candidate.score) * 100).toFixed(1)}%`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="formula-note">
+              统一按 3000% 名义倍率归一化；超限伤害按消耗印记次数单独计入，暴击率与暴伤按期望折算。
+            </p>
+          </div>
+          <div className="details-panel">
+            <h4>套装效果</h4>
+            {setDetails.length === 0 ? (
+              <p className="formula-note">当前组合没有激活 2 件套效果。</p>
+            ) : (
+              setDetails.map((bonus) => (
+                <div className="set-detail" key={bonus.setId}>
+                  <div className="set-detail-title">
+                    {bonus.name} <span>{bonus.pieces} 件</span>
+                  </div>
+                  {bonus.descriptions.map((effect) => (
+                    <p key={effect.pieces}>
+                      <b>{effect.pieces}件</b> {effect.desc}
+                    </p>
+                  ))}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : null}
+    </article>
+  )
+}
+
+export default function App() {
+  const [dataset, setDataset] = useState<Dataset | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [characterId, setCharacterId] = useState('101003')
+  const [level, setLevel] = useState(100)
+  const [grade, setGrade] = useState(0)
+  const [soulId, setSoulId] = useState<string | null>(null)
+  const [mode, setMode] = useState<OptimizeMode>('max')
+  const [solving, setSolving] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [result, setResult] = useState<OptimizeResponse | null>(null)
+  const [expanded, setExpanded] = useState<number | null>(0)
+  const [dirty, setDirty] = useState(false)
+  const workerRef = useRef<Worker | null>(null)
+  const bootstrapped = useRef(false)
+  const seqRef = useRef(0)
+  const pendingRequest = useRef<OptimizeRequest | null>(null)
+
+  useEffect(() => {
+    loadDataset()
+      .then(setDataset)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+  }, [])
+
+  const runSolve = useCallback((request: OptimizeRequest) => {
+    const worker = workerRef.current
+    if (!worker) {
+      pendingRequest.current = request
+      return
+    }
+    const seq = ++seqRef.current
+    setSolving(true)
+    setError(null)
+    setProgress(0)
+    setDirty(false)
+    worker.postMessage({ ...request, seq })
+  }, [])
+
+  useEffect(() => {
+    const worker = new Worker(new URL('./worker/optimizer.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
+      const message = event.data
+      if (message.seq !== undefined && message.seq !== seqRef.current) return
+      if (message.type === 'progress') {
+        setProgress(message.total > 0 ? message.done / message.total : 0)
+      } else if (message.type === 'result') {
+        setResult(message.result)
+        setSolving(false)
+        setProgress(1)
+        setExpanded(0)
+      } else {
+        setError(message.message)
+        setSolving(false)
+      }
+    }
+    worker.onerror = (event) => {
+      setError(event.message || '求解线程发生错误')
+      setSolving(false)
+    }
+    workerRef.current = worker
+    if (pendingRequest.current) {
+      const queued = pendingRequest.current
+      pendingRequest.current = null
+      runSolve(queued)
+    }
+    return () => {
+      worker.terminate()
+      workerRef.current = null
+    }
+  }, [runSolve])
+
+  useEffect(() => {
+    if (!dataset) return
+    const character = dataset.characters.find((entry) => entry.id === characterId)
+    if (!character) return
+    const souls = compatibleSouls(dataset, character)
+    const preferred = souls.find((entry) => entry.rarity === 5) ?? souls[0] ?? null
+    setSoulId(preferred?.id ?? null)
+    if (bootstrapped.current) return
+    bootstrapped.current = true
+    runSolve({
+      characterId: character.id,
+      grade,
+      soulId: preferred?.id ?? null,
+      level,
+      mode,
+    })
+    // Only bootstrap once per dataset load; later changes are explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataset])
+
+  const character = useMemo(
+    () => dataset?.characters.find((entry) => entry.id === characterId) ?? null,
+    [dataset, characterId],
+  )
+  const souls = useMemo(
+    () => (dataset && character ? compatibleSouls(dataset, character) : []),
+    [dataset, character],
+  )
+  const selectedSoul = useMemo(
+    () => souls.find((entry) => entry.id === soulId) ?? null,
+    [souls, soulId],
+  )
+  const selectedGrade = character?.grades.find((entry) => entry.grade === grade)
+  const selectedSoulGrade = selectedSoul
+    ? selectedSoul.grades.find((entry) => entry.grade === (selectedSoul.rarity >= 5 ? 0 : 4))
+    : null
+
+  const markDirty = () => {
+    setDirty(true)
+    if (solving) {
+      // Changing an input while the worker is running makes the in-flight
+      // result stale; drop it and let the user start a fresh solve.
+      seqRef.current += 1
+      pendingRequest.current = null
+      setSolving(false)
+      setProgress(0)
+    }
+  }
+
+  const chooseCharacter = (next: Character) => {
+    seqRef.current += 1
+    pendingRequest.current = null
+    setSolving(false)
+    setProgress(0)
+    setCharacterId(next.id)
+    const nextSouls = dataset ? compatibleSouls(dataset, next) : []
+    const preferred = nextSouls.find((entry) => entry.rarity === 5) ?? nextSouls[0] ?? null
+    setSoulId(preferred?.id ?? null)
+    setResult(null)
+    setDirty(true)
+  }
+
+  const solve = () => {
+    if (!character) return
+    runSolve({ characterId: character.id, grade, soulId, level, mode })
+  }
+
+  const bestScore = result?.candidates[0]?.score ?? 0
+
+  if (error && !dataset) {
+    return (
+      <div className="app-shell">
+        <div className="fatal-error">
+          <h1>数据未能加载</h1>
+          <p>{error}</p>
+          <p className="muted">请确认 public/data/dataset.json 存在，并通过本地服务器打开页面。</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell">
+      <div className="backdrop" aria-hidden="true" />
+      <header className="site-header">
+        <div className="brand">
+          <div className="brand-mark">
+            <span />
+          </div>
+          <div>
+            <h1>星原装备求解器</h1>
+            <p>AZUR PROMILIA · GEAR OPTIMIZER</p>
+          </div>
+        </div>
+        <div className="header-note">
+          <span>五星装备</span>
+          <span className="dot" />
+          <span>四 / 五星灵子</span>
+          <span className="dot" />
+          <span>同级无抗靶标</span>
+          <a href="https://promilia.wiki" target="_blank" rel="noreferrer">
+            数据来源 promilia.wiki
+          </a>
+        </div>
+      </header>
+
+      <main className="layout">
+        <aside className="control-panel">
+          <section className="control-section">
+            <div className="section-heading">
+              <span className="eyebrow">01</span>
+              <h2>选择角色</h2>
+            </div>
+            <div className="character-grid">
+              {dataset?.characters.map((entry) => (
+                <button
+                  key={entry.id}
+                  className={`character-card ${entry.id === characterId ? 'active' : ''}`}
+                  onClick={() => chooseCharacter(entry)}
+                  aria-pressed={entry.id === characterId}
+                >
+                  <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
+                  <span className="character-name">{entry.name}</span>
+                  <span className="character-element" style={elementStyle(entry.mainElement)}>
+                    {entry.mainElement}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="control-section">
+            <div className="section-heading">
+              <span className="eyebrow">02</span>
+              <h2>等级与定弦</h2>
+            </div>
+            <div className="level-row">
+              <div className="level-badge">Lv.{level}</div>
+              <input
+                className="level-range"
+                type="range"
+                min={1}
+                max={100}
+                value={level}
+                style={{ '--level-progress': `${level}%` } as CSSProperties}
+                onChange={(event) => {
+                  setLevel(Number(event.target.value))
+                  markDirty()
+                }}
+              />
+              <input
+                className="level-input"
+                type="number"
+                min={1}
+                max={100}
+                value={level}
+                onChange={(event) => {
+                  const next = Math.max(1, Math.min(100, Number(event.target.value) || 1))
+                  setLevel(next)
+                  markDirty()
+                }}
+              />
+            </div>
+            <div className="grade-row">
+              {[0, 1, 2, 3, 4, 5, 6].map((value) => (
+                <button
+                  key={value}
+                  className={`grade-chip ${grade === value ? 'active' : ''}`}
+                  onClick={() => {
+                    setGrade(value)
+                    markDirty()
+                  }}
+                  title={value === 0 ? '未定弦' : character?.grades.find((g) => g.grade === value)?.name}
+                >
+                  {value === 0 ? '0' : value}
+                </button>
+              ))}
+            </div>
+            <p className="field-hint">
+              {grade === 0
+                ? '未定弦。角色星赐、临阶按当前等级拉满。'
+                : `${selectedGrade?.name ?? `定弦 ${grade}`}：${selectedGrade?.desc || '已计入定弦属性与效果。'}`}
+            </p>
+          </section>
+
+          <section className="control-section">
+            <div className="section-heading">
+              <span className="eyebrow">03</span>
+              <h2>灵子</h2>
+            </div>
+            <div className="soul-select">
+              <select
+                value={soulId ?? ''}
+                onChange={(event) => {
+                  setSoulId(event.target.value || null)
+                  markDirty()
+                }}
+              >
+                <option value="">不携带灵子</option>
+                {souls.map((soul) => (
+                  <option value={soul.id} key={soul.id}>
+                    {RARITY_LABEL[soul.rarity] ?? `${soul.rarity}星`} · {soul.name} · {soul.profession}
+                  </option>
+                ))}
+              </select>
+              {selectedSoul ? (
+                <div className="soul-preview">
+                  <img src={soulUrl(selectedSoul)} alt={selectedSoul.name} />
+                  <div>
+                    <div className="soul-name">
+                      {selectedSoul.name}
+                      <span>{RARITY_LABEL[selectedSoul.rarity]} · Lv.{level}</span>
+                    </div>
+                    <p>{selectedSoulGrade?.desc ?? selectedSoul.text}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="field-hint">不携带灵子时，仅计算角色本体与装备。</p>
+              )}
+            </div>
+          </section>
+
+          <section className="control-section">
+            <div className="section-heading">
+              <span className="eyebrow">04</span>
+              <h2>评分模式</h2>
+            </div>
+            <div className="mode-row">
+              <button
+                className={`mode-card ${mode === 'max' ? 'active' : ''}`}
+                onClick={() => {
+                  setMode('max')
+                  markDirty()
+                }}
+              >
+                <b>满层期望</b>
+                <span>触发型效果按满层、持续覆盖计入</span>
+              </button>
+              <button
+                className={`mode-card ${mode === 'stable' ? 'active' : ''}`}
+                onClick={() => {
+                  setMode('stable')
+                  markDirty()
+                }}
+              >
+                <b>仅常驻</b>
+                <span>只计无触发条件的稳定面板</span>
+              </button>
+            </div>
+          </section>
+
+          <button className={`solve-button ${solving ? 'solving' : ''}`} onClick={solve} disabled={solving || !dataset}>
+            {solving ? (
+              <>
+                <span>正在枚举 1,440,000 种组合</span>
+                <b>{(progress * 100).toFixed(0)}%</b>
+              </>
+            ) : (
+              <>
+                <span>解算最优装备</span>
+                <b>→</b>
+              </>
+            )}
+            {solving ? <i className="progress-fill" style={{ width: `${progress * 100}%` }} /> : null}
+          </button>
+          {dirty && result ? <p className="dirty-note">参数已变化，点击上方按钮重新解算。</p> : null}
+          {error ? <p className="error-note">{error}</p> : null}
+        </aside>
+
+        <section className="results-panel">
+          <div className="results-heading">
+            <div>
+              <span className="eyebrow">SOLUTION</span>
+              <h2>最优五套装备</h2>
+              <p>
+                {character
+                  ? `${character.name} · ${character.profession} · Lv.${level} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
+                  : '选择角色后开始解算'}
+              </p>
+            </div>
+            {result ? (
+              <div className="result-meta">
+                <span>{result.combos.toLocaleString('zh-CN')} 组合</span>
+                <span>{(result.elapsedMs / 1000).toFixed(2)} s</span>
+                <span>{mode === 'max' ? '满层期望' : '仅常驻'}</span>
+              </div>
+            ) : null}
+          </div>
+
+          {!result ? (
+            <div className="empty-state">
+              <div className="empty-mark">
+                <span>✦</span>
+              </div>
+              <h3>等待解算</h3>
+              <p>选定角色、等级、定弦与灵子后，枚举 16 × 10 × 10 × 30 × 30 种五星装备组合。</p>
+              <p>结果按期望伤害指数排序，并按套装组合去重，给出五条不同路线。</p>
+            </div>
+          ) : (
+            <div className="result-list">
+              {result.candidates.map((candidate, index) => (
+                <ResultCard
+                  key={candidate.items.map((entry) => entry.item.id).join('-')}
+                  candidate={candidate}
+                  rank={index + 1}
+                  bestScore={bestScore}
+                  character={character ?? dataset!.characters[0]}
+                  dataset={dataset!}
+                  expanded={expanded === index}
+                  onToggle={() => setExpanded(expanded === index ? null : index)}
+                />
+              ))}
+            </div>
+          )}
+
+          <section className="method-panel">
+            <div className="method-head">
+              <span className="eyebrow">METHOD</span>
+              <h2>计算口径</h2>
+            </div>
+            <div className="method-grid">
+              <div>
+                <h3>面板与装备</h3>
+                <p>
+                  五星装备按 +15、6 星、传奇品阶计入，主属性取满值，七条固定副词条全部生效。角色星赐按当前等级拉满，临阶与定弦逐级累加；未计入好感度加成。
+                </p>
+              </div>
+              <div>
+                <h3>灵子</h3>
+                <p>
+                  仅计入职业匹配或全职业通用的灵子。四星灵子按满星、五星灵子按 0 星，等级跟随角色等级。
+                </p>
+              </div>
+              <div>
+                <h3>伤害模型</h3>
+                <p>
+                  同级无抗、无弱点靶标，防御系数 500/(500+敌防)，暴击按期望折算；超限伤害单独按超限暴击率与 200% 暴伤计算。暂不计架势破坏与奇波。
+                </p>
+              </div>
+              <div>
+                <h3>循环假设</h3>
+                <p>
+                  每个角色按归一化到 3000% 的技能伤害份额表计算，消耗印记的超限伤害按次数追加。结果用于同角色内的装备比较，不等同于实战木桩伤害。
+                </p>
+              </div>
+            </div>
+            <p className="disclaimer">
+              非官方工具。数据与图标来自 promilia.wiki（数据版本 {dataset?.meta.version ?? '—'}），公式依据站内伤害计算器反推；未计入好感度加成。版本更新后请以游戏内实测为准。
+            </p>
+          </section>
+        </section>
+      </main>
+    </div>
+  )
+}
