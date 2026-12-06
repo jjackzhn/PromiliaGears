@@ -84,6 +84,8 @@ export interface Character {
   mainElement: string
   subElement: string
   subtitle: string
+  signatureSoulId?: string | null
+  fourStarSignatureSoulId?: string | null
   base: AttrMap[]
   ranks: Rank[]
   grades: Grade[]

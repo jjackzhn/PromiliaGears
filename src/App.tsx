@@ -29,6 +29,9 @@ const ELEMENT_COLOR: Record<string, string> = {
 
 const RARITY_LABEL: Record<number, string> = { 4: '四星', 5: '五星' }
 
+// 大月卡（付费战令）灵子，按名称固定标记；id 对照 promilia.wiki。
+const DELUXE_SOUL_IDS = new Set(['10237', '10238', '10239', '10240', '10241'])
+
 function formatInt(value: number): string {
   return Math.round(value).toLocaleString('zh-CN')
 }
@@ -52,6 +55,23 @@ function equipmentUrl(id: string): string {
 
 function soulUrl(soul: Soul): string {
   return `${BASE}souls/${soul.id}.webp`
+}
+
+function soulTags(soul: Soul, character: Character): string[] {
+  const tags: string[] = []
+  if (character.signatureSoulId === soul.id) tags.push('专武')
+  if (character.fourStarSignatureSoulId === soul.id) tags.push('四星专武')
+  if (DELUXE_SOUL_IDS.has(soul.id)) tags.push('大月卡')
+  return tags
+}
+
+/** 专武 > 大月卡 > 其他五星 > 四星专武 > 其他四星 */
+function soulPriority(soul: Soul, character: Character): number {
+  if (character.signatureSoulId === soul.id) return 0
+  if (DELUXE_SOUL_IDS.has(soul.id)) return 1
+  if (soul.rarity >= 5) return 2
+  if (character.fourStarSignatureSoulId === soul.id) return 3
+  return 4
 }
 
 type WorkerMessage =
@@ -395,6 +415,11 @@ export default function App() {
     () => (dataset && character ? compatibleSouls(dataset, character) : []),
     [dataset, character],
   )
+  const sortedSouls = useMemo(() => {
+    if (!character) return souls
+    // Array.prototype.sort is stable, so same-priority entries keep dataset order.
+    return [...souls].sort((a, b) => soulPriority(a, character) - soulPriority(b, character))
+  }, [souls, character])
   const selectedSoul = useMemo(
     () => souls.find((entry) => entry.id === soulId) ?? null,
     [souls, soulId],
@@ -403,6 +428,8 @@ export default function App() {
   const selectedSoulGrade = selectedSoul
     ? selectedSoul.grades.find((entry) => entry.grade === (selectedSoul.rarity >= 5 ? 0 : 4))
     : null
+  const selectedSoulTags =
+    selectedSoul && character ? soulTags(selectedSoul, character) : []
 
   const markDirty = () => {
     setDirty(true)
@@ -570,11 +597,16 @@ export default function App() {
                 }}
               >
                 <option value="">不携带灵子</option>
-                {souls.map((soul) => (
-                  <option value={soul.id} key={soul.id}>
-                    {RARITY_LABEL[soul.rarity] ?? `${soul.rarity}星`} · {soul.name} · {soul.profession}
-                  </option>
-                ))}
+                {sortedSouls.map((soul) => {
+                  const tags = character ? soulTags(soul, character) : []
+                  return (
+                    <option value={soul.id} key={soul.id}>
+                      {RARITY_LABEL[soul.rarity] ?? `${soul.rarity}星`} · {soul.name} ·{' '}
+                      {soul.profession}
+                      {tags.length ? ` · ${tags.join(' · ')}` : ''}
+                    </option>
+                  )
+                })}
               </select>
               {selectedSoul ? (
                 <div className="soul-preview">
@@ -582,7 +614,10 @@ export default function App() {
                   <div>
                     <div className="soul-name">
                       {selectedSoul.name}
-                      <span>{RARITY_LABEL[selectedSoul.rarity]} · Lv.{level}</span>
+                      <span>
+                        {RARITY_LABEL[selectedSoul.rarity]} · Lv.{level}
+                        {selectedSoulTags.length ? ` · ${selectedSoulTags.join(' · ')}` : ''}
+                      </span>
                     </div>
                     <p>{selectedSoulGrade?.desc ?? selectedSoul.text}</p>
                   </div>

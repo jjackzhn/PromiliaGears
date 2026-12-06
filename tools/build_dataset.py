@@ -525,10 +525,21 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
             "overloadMarks": marks,
         })
 
+    rarity = 5 if "5星" in subtitle else 4
+    recommended = sorted(
+        (h.get("recommendations") or {}).get("souls") or [],
+        key=lambda x: x.get("order", 0),
+    )
+    signature_soul = recommended[0]["id"] if recommended else None
+    # The second core recommendation of a 5-star character is their 4-star signature.
+    four_star_signature = recommended[1]["id"] if rarity == 5 and len(recommended) > 1 else None
+
     return {
         "id": hid,
         "name": entry["title"],
-        "rarity": 5 if "5星" in subtitle else 4,
+        "rarity": rarity,
+        "signatureSoulId": signature_soul,
+        "fourStarSignatureSoulId": four_star_signature,
         "profession": entry.get("category", ""),
         "professionId": h.get("profession", ""),
         "mainElement": main_el or "无",
