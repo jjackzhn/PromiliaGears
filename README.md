@@ -15,7 +15,7 @@
   - **仅常驻**：只计无触发条件的稳定面板，适合比较下限。
 - **五套不同路线**：按套装组合签名去重，避免五套结果只是同一套装备换了一件散件。
 - **Web Worker**：求解在独立线程运行，界面不卡顿，并实时回报进度。
-- **静态部署**：纯前端，无后端；可直接发布到 GitHub Pages。
+- **静态站点**：纯前端，无后端；`pnpm build` 生成可直接托管的 `dist/`。
 
 ## 快速开始
 
@@ -144,15 +144,17 @@ public/
 - 维护 Top-100 候选；结算后按套装组合签名去重，输出五条不同路线。
 - 求解运行在 Web Worker 中，每 2 万次组合回报一次进度。
 
-## 部署到 GitHub Pages
+## 构建与部署
 
-仓库包含 `.github/workflows/deploy.yml`。首次使用时：
+`pnpm build` 会在 `dist/` 生成完整静态站点，可部署到任意静态托管（Nginx、Cloudflare Pages、Vercel、对象存储等）。
 
-1. 推送到 `main` 分支。
-2. 在仓库 **Settings → Pages → Build and deployment** 中把 Source 设为 **GitHub Actions**。
-3. 工作流会用 `GITHUB_PAGES=true` 构建，Vite 的 `base` 自动设为 `/PromiliaGears/`。
+本地构建默认使用根路径 `/`。若要部署到子路径（例如 `https://example.com/PromiliaGears/`），构建时设置：
 
-本地构建仍使用根路径 `/`。
+```bash
+GITHUB_PAGES=true pnpm build   # Vite base 变为 /PromiliaGears/
+```
+
+当前仓库是私有仓库，免费账户不支持私有仓库的 GitHub Pages，因此仓库只包含 CI（测试 + 构建），不包含自动部署工作流。需要在线演示时，可将仓库转为公开并启用 Pages，或把 `dist/` 部署到其他静态托管。
 
 ## 已知限制
 
