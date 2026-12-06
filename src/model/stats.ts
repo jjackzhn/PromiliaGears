@@ -85,9 +85,18 @@ export function addRawMap(stats: Float64Array, map: Record<string, number> | und
   for (const [stat, raw] of Object.entries(map)) addRaw(stats, stat, raw)
 }
 
-export function addEffect(stats: Float64Array, effect: Effect, mode: OptimizeMode): void {
+export function addEffect(
+  stats: Float64Array,
+  effect: Effect,
+  mode: OptimizeMode,
+  allowedElements?: Set<string>,
+): void {
   if (effect.condition !== 'self') return
   if (mode === 'stable' && effect.triggered) return
+  if (effect.requiredElements?.length) {
+    if (!allowedElements) return
+    if (!effect.requiredElements.some((element) => allowedElements.has(element))) return
+  }
   const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
   const value = effect.value * stacks
   if (!Number.isFinite(value)) return
@@ -129,9 +138,14 @@ export function addEffect(stats: Float64Array, effect: Effect, mode: OptimizeMod
   }
 }
 
-export function addEffects(stats: Float64Array, effects: Effect[] | undefined, mode: OptimizeMode): void {
+export function addEffects(
+  stats: Float64Array,
+  effects: Effect[] | undefined,
+  mode: OptimizeMode,
+  allowedElements?: Set<string>,
+): void {
   if (!effects) return
-  for (const effect of effects) addEffect(stats, effect, mode)
+  for (const effect of effects) addEffect(stats, effect, mode, allowedElements)
 }
 
 function total(raw: number, percent: number, flat: number): number {

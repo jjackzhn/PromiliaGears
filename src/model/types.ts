@@ -18,6 +18,7 @@ export interface Effect {
   condition: Condition
   stacks: number
   triggered: boolean
+  requiredElements?: string[]
   source?: string
   text?: string
 }

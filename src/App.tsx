@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { loadDataset } from './model/dataset'
-import { compatibleSouls } from './model/loadout'
+import { compatibleSouls, soulElementCompatible } from './model/loadout'
 import type {
   Candidate,
   Character,
@@ -368,7 +368,11 @@ export default function App() {
     const character = dataset.characters.find((entry) => entry.id === characterId)
     if (!character) return
     const souls = compatibleSouls(dataset, character)
-    const preferred = souls.find((entry) => entry.rarity === 5) ?? souls[0] ?? null
+    const preferred =
+      souls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, character)) ??
+      souls.find((entry) => entry.rarity === 5) ??
+      souls[0] ??
+      null
     setSoulId(preferred?.id ?? null)
     if (bootstrapped.current) return
     bootstrapped.current = true
@@ -419,7 +423,11 @@ export default function App() {
     setProgress(0)
     setCharacterId(next.id)
     const nextSouls = dataset ? compatibleSouls(dataset, next) : []
-    const preferred = nextSouls.find((entry) => entry.rarity === 5) ?? nextSouls[0] ?? null
+    const preferred =
+      nextSouls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, next)) ??
+      nextSouls.find((entry) => entry.rarity === 5) ??
+      nextSouls[0] ??
+      null
     setSoulId(preferred?.id ?? null)
     setResult(null)
     setDirty(true)
@@ -693,7 +701,7 @@ export default function App() {
               <div>
                 <h3>灵子</h3>
                 <p>
-                  仅计入职业匹配或全职业通用的灵子。四星灵子按满星、五星灵子按 0 星，等级跟随角色等级。
+                  仅计入职业匹配或全职业通用的灵子。四星灵子按满星、五星灵子按 0 星，等级跟随角色等级；灵子的元素触发条件按角色主/副属性与循环属性判定，不匹配的效果不计。
                 </p>
               </div>
               <div>

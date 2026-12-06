@@ -1,6 +1,17 @@
 import type { Character, Dataset, Equipment, OptimizeMode, Soul } from './types'
 import { addEffects, addRawMap, newStats, N_TOTAL } from './stats'
 
+/** Elements the character can actually deal, used to gate element-triggered buffs. */
+export function characterElements(character: Character): Set<string> {
+  const elements = new Set<string>()
+  if (character.mainElement) elements.add(character.mainElement)
+  if (character.subElement) elements.add(character.subElement)
+  for (const component of character.rotation.components) {
+    for (const [element] of component.elements) elements.add(element)
+  }
+  return elements
+}
+
 export function characterStats(
   character: Character,
   grade: number,
@@ -9,6 +20,7 @@ export function characterStats(
 ): Float64Array {
   const stats = newStats()
   const clamped = Math.max(1, Math.min(100, Math.round(level)))
+  const allowedElements = characterElements(character)
   addRawMap(stats, character.base[clamped - 1])
 
   for (const rank of character.ranks) {
@@ -20,16 +32,24 @@ export function characterStats(
   for (const item of character.grades) {
     if (item.grade > grade) break
     addRawMap(stats, item.attrs)
-    addEffects(stats, item.effects, mode)
+    addEffects(stats, item.effects, mode, allowedElements)
   }
 
-  for (const passive of character.passives) addEffects(stats, passive.effects, mode)
+  for (const passive of character.passives) {
+    addEffects(stats, passive.effects, mode, allowedElements)
+  }
   return stats
 }
 
-export function soulStats(soul: Soul | null, level: number, mode: OptimizeMode): Float64Array {
+export function soulStats(
+  soul: Soul | null,
+  level: number,
+  mode: OptimizeMode,
+  character?: Character,
+): Float64Array {
   const stats = newStats()
   if (!soul) return stats
+  const allowedElements = character ? characterElements(character) : undefined
 
   for (const [stat, values] of Object.entries(soul.attrs)) {
     const index = Math.max(0, Math.min(values.length - 1, Math.round(level) - 1))
@@ -45,7 +65,7 @@ export function soulStats(soul: Soul | null, level: number, mode: OptimizeMode):
   for (const grade of soul.grades) {
     if (grade.grade !== wanted) continue
     addRawMap(stats, grade.attrs)
-    addEffects(stats, grade.effects, mode)
+    addEffects(stats, grade.effects, mode, allowedElements)
   }
   return stats
 }
@@ -62,12 +82,17 @@ export function equipmentMainStats(item: Equipment): Float64Array {
 }
 
 /** Precomputed stats for every level of every affix table, indexed by `level - 1`. */
-export function entryLevelStats(dataset: Dataset, mode: OptimizeMode): Float64Array[][] {
+export function entryLevelStats(
+  dataset: Dataset,
+  mode: OptimizeMode,
+  character?: Character,
+): Float64Array[][] {
+  const allowedElements = character ? characterElements(character) : undefined
   return dataset.entryTables.map((table) =>
     table.levels.map((level) => {
       const stats = newStats()
       addRawMap(stats, level.attrs)
-      addEffects(stats, level.effects, mode)
+      addEffects(stats, level.effects, mode, allowedElements)
       return stats
     }),
   )
@@ -115,6 +140,23 @@ export function combinedEntryLevels(
   return { levels, entries }
 }
 
+/**
+ * Whether the soul's active-grade buffs can be triggered by this character.
+ * Used to pick a sensible default; a manually selected soul is still scored
+ * with its incompatible effects excluded.
+ */
+export function soulElementCompatible(soul: Soul, character: Character): boolean {
+  const wanted = soul.rarity >= 5 ? 0 : 4
+  const grade = soul.grades.find((entry) => entry.grade === wanted)
+  if (!grade) return true
+  const elements = characterElements(character)
+  return grade.effects.every(
+    (effect) =>
+      !effect.requiredElements?.length ||
+      effect.requiredElements.some((element) => elements.has(element)),
+  )
+}
+
 export function compatibleSouls(dataset: Dataset, character: Character): Soul[] {
   return dataset.souls.filter(
     (soul) => soul.professionId === '0' || soul.professionId === character.professionId,
@@ -139,7 +181,7 @@ export function fixedStats(
   mode: OptimizeMode,
 ): Float64Array {
   const stats = characterStats(character, grade, level, mode)
-  const soulPart = soulStats(soul, level, mode)
+  const soulPart = soulStats(soul, level, mode, character)
   for (let index = 0; index < stats.length; index += 1) stats[index] += soulPart[index]
   return stats
 }

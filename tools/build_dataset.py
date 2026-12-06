@@ -159,12 +159,28 @@ def _parse_clause(clause: str, source: str) -> list[dict]:
         re.search(r"(时(?!间)|后|入场|获得|触发|消耗|施放|命中|切换|持续|每层|存在)", clause)
     )
 
+    # Some buffs only activate after the wearer deals (or consumes) a specific
+    # element.  Keep the requirement so a fire character does not inherit a
+    # dark-triggered soul buff.
+    required_elements = []
+    for m in re.finditer(r"造成([火风地木冰水雷光暗])属性伤害", clause):
+        required_elements.append(m.group(1))
+    for m in re.finditer(r"消耗([火风地木冰水雷光暗])印记", clause):
+        required_elements.append(m.group(1))
+    # "水印记或木印记" only captures the first in the loop above; collect the
+    # whole disjunction as well.
+    for m in re.finditer(r"消耗((?:[火风地木冰水雷光暗]印记(?:或|、)?)+)", clause):
+        required_elements.extend(re.findall(r"([火风地木冰水雷光暗])印记", m.group(1)))
+    required_elements = sorted(set(required_elements))
+
     def add(effect: dict) -> None:
         effect.setdefault("source", source)
         effect.setdefault("condition", condition)
         effect.setdefault("stacks", stacks)
         effect.setdefault("triggered", triggered)
         effect.setdefault("text", clause)
+        if required_elements:
+            effect.setdefault("requiredElements", required_elements)
         effects.append(effect)
 
     damage_specific = False
@@ -273,7 +289,15 @@ def parse_text_effects(text: str, source: str, attrs: dict | None = None) -> lis
     seen = set()
     unique = []
     for e in effects:
-        key = (e["kind"], e.get("stat"), e.get("skill"), e.get("element"), e["value"], e.get("condition"))
+        key = (
+            e["kind"],
+            e.get("stat"),
+            e.get("skill"),
+            e.get("element"),
+            e["value"],
+            e.get("condition"),
+            tuple(e.get("requiredElements") or ()),
+        )
         if key in seen:
             continue
         seen.add(key)

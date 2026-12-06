@@ -7,6 +7,7 @@ import {
   combinedEntryLevels,
   entryLevelStats,
   equipmentMainStats,
+  soulElementCompatible,
   soulStats,
   sumEntryStats,
 } from './loadout'
@@ -51,6 +52,17 @@ describe('character panel', () => {
     const stable = finalStats(characterStats(character('101003'), 0, 100, 'stable'))
     expect(max.elements['火']).toBeCloseTo(0.1, 3)
     expect(stable.elements['火']).toBeCloseTo(0, 3)
+  })
+
+  it('gates element-triggered soul buffs', () => {
+    const fire = character('101003') // 火 / 木
+    const dark = character('101014') // 冰 / 暗
+    const fireStats = finalStats(soulStats(soul('10083'), 100, 'max', fire))
+    const darkStats = finalStats(soulStats(soul('10083'), 100, 'max', dark))
+    expect(fireStats.atk).toBeCloseTo(635, 0)
+    expect(darkStats.atk).toBeCloseTo(635 * 1.22, 0)
+    expect(soulElementCompatible(soul('10083'), fire)).toBe(false)
+    expect(soulElementCompatible(soul('10083'), dark)).toBe(true)
   })
 })
 

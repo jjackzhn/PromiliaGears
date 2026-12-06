@@ -8,6 +8,7 @@ import type {
   SlotItem,
 } from './types'
 import {
+  characterElements,
   combinedEntryLevels,
   compatibleSouls,
   entryLevelStats,
@@ -72,7 +73,8 @@ export function optimize(
   const setIndex = new Map(dataset.sets.map((set, index) => [set.id, index]))
   const entryIndex = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
   const maxLevels = Uint8Array.from(dataset.entryTables.map((table) => table.maxLevel))
-  const levelStats = entryLevelStats(dataset, mode)
+  const allowedElements = characterElements(character)
+  const levelStats = entryLevelStats(dataset, mode, character)
 
   const mainCache = new Map<string, Float64Array>()
   const itemMain = (item: Equipment): Float64Array => {
@@ -149,7 +151,9 @@ export function optimize(
       if (counts[i] < 2) continue
       const set = dataset.sets[i]
       for (const effect of set.effects) {
-        if (effect.pieces <= counts[i]) addEffects(stats, effect.effects, mode)
+        if (effect.pieces <= counts[i]) {
+          addEffects(stats, effect.effects, mode, allowedElements)
+        }
       }
     }
     setCache.set(key, stats)
