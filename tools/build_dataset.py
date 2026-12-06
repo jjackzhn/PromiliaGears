@@ -497,12 +497,22 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
     subtitle = entry.get("subtitle", "")
     main_el = None
     sub_el = None
-    for e in ELEMENTS:
-        if f"主属性{e}" in subtitle or subtitle.startswith(e):
-            main_el = e
-    m = re.search(r"([火风地木冰水雷光暗])、([火风地木冰水雷光暗])", subtitle)
+    # Subtitle format: "增幅 · 火、木 · 4星" or "增幅 · 风 · 4星".  Match the
+    # element token directly; checking startswith() missed every single-element
+    # character and displayed them as 无属性.
+    m = re.search(
+        r"([火风地木冰水雷光暗])(?:、([火风地木冰水雷光暗]))?",
+        subtitle,
+    )
     if m:
         main_el, sub_el = m.group(1), m.group(2)
+    else:
+        # Some single-element entries are recorded as "属性" in the subtitle.
+        # The catalogue tags still carry the real element token.
+        tagged = [element for element in ELEMENTS if element in (entry.get("tags") or [])]
+        if tagged:
+            main_el = tagged[0]
+            sub_el = tagged[1] if len(tagged) > 1 else None
 
     shares, marks = ROTATIONS.get(hid, DEFAULT_ROTATION)
     components = []

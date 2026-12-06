@@ -82,7 +82,7 @@ export interface Character {
   profession: string
   professionId: string
   mainElement: string
-  subElement: string
+  subElement: string | null
   subtitle: string
   signatureSoulId?: string | null
   fourStarSignatureSoulId?: string | null

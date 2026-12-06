@@ -209,9 +209,9 @@ function ResultCard({
 
       <div className="element-line">
         {[character.mainElement, character.subElement]
+          .filter((element): element is string => Boolean(element))
           .filter(
             (element, index, list) =>
-              element &&
               list.indexOf(element) === index &&
               (index === 0 || (candidate.stats.elements[element] ?? 0) > 0),
           )
@@ -389,6 +389,7 @@ export default function App() {
     if (!character) return
     const souls = compatibleSouls(dataset, character)
     const preferred =
+      souls.find((entry) => entry.id === character.signatureSoulId) ??
       souls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, character)) ??
       souls.find((entry) => entry.rarity === 5) ??
       souls[0] ??
@@ -410,6 +411,13 @@ export default function App() {
   const character = useMemo(
     () => dataset?.characters.find((entry) => entry.id === characterId) ?? null,
     [dataset, characterId],
+  )
+  const sortedCharacters = useMemo(
+    () =>
+      dataset
+        ? [...dataset.characters].sort((a, b) => b.rarity - a.rarity)
+        : [],
+    [dataset],
   )
   const souls = useMemo(
     () => (dataset && character ? compatibleSouls(dataset, character) : []),
@@ -451,6 +459,7 @@ export default function App() {
     setCharacterId(next.id)
     const nextSouls = dataset ? compatibleSouls(dataset, next) : []
     const preferred =
+      nextSouls.find((entry) => entry.id === next.signatureSoulId) ??
       nextSouls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, next)) ??
       nextSouls.find((entry) => entry.rarity === 5) ??
       nextSouls[0] ??
@@ -512,20 +521,29 @@ export default function App() {
               <h2>选择角色</h2>
             </div>
             <div className="character-grid">
-              {dataset?.characters.map((entry) => (
-                <button
-                  key={entry.id}
-                  className={`character-card ${entry.id === characterId ? 'active' : ''}`}
-                  onClick={() => chooseCharacter(entry)}
-                  aria-pressed={entry.id === characterId}
-                >
-                  <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
-                  <span className="character-name">{entry.name}</span>
-                  <span className="character-element" style={elementStyle(entry.mainElement)}>
-                    {entry.mainElement}
-                  </span>
-                </button>
-              ))}
+              {sortedCharacters.map((entry) => {
+                const elements = [entry.mainElement, entry.subElement]
+                  .filter(Boolean)
+                  .join('·')
+                return (
+                  <button
+                    key={entry.id}
+                    className={`character-card ${entry.id === characterId ? 'active' : ''}`}
+                    onClick={() => chooseCharacter(entry)}
+                    aria-pressed={entry.id === characterId}
+                  >
+                    <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
+                    <span className="character-name">{entry.name}</span>
+                    <span
+                      className="character-element"
+                      style={elementStyle(entry.mainElement)}
+                      title={elements}
+                    >
+                      {elements}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </section>
 
