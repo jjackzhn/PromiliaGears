@@ -11,7 +11,7 @@ import type {
 /** Stat ids kept in the hot array. Order matters: the array is reused millions of times. */
 export const STAT_KEYS = [
   '1', '3', '5',
-  '7', '8', '21', '23', '29',
+  '7', '8', '21', '23', '29', '107',
   '51', '52', '53', '54', '55', '56', '57', '58', '59', '60',
   '105', '118',
   '125', '127', '129', '131', '133',
@@ -157,6 +157,7 @@ export function finalStats(stats: Float64Array): FinalStats {
     overload,
     overloadCrit: Math.min(1, Math.max(0, stats[IDX['231']] / 100)),
     pen: Math.max(0, stats[IDX['29']] / 100),
+    flatPen: Math.max(0, stats[IDX['107']]),
     damageBonus: stats[IDX['21']] / 100,
     elements,
     allElement: 0,
@@ -180,7 +181,7 @@ function elementFactor(stats: Float64Array, elements: [string, number][]): numbe
   let weight = 0
   for (const [name, share] of elements) {
     const id = ELEMENT_IDS[name] ?? '51'
-    factor += share * (1 + stats[IDX[id]] / 100)
+    factor += share * Math.max(0, 1 + stats[IDX[id]] / 100)
     weight += share
   }
   return weight > 0 ? factor / weight : 1
@@ -190,8 +191,9 @@ function defenseFactor(stats: Float64Array, level: number): number {
   const scale = 500 + 5 * level
   const enemyDef = 500 + 5 * level
   const enemyDefReduction = Math.max(0, stats[EXTRA.enemyDef] / 100)
+  const flatPen = Math.max(0, stats[IDX['107']])
   const pen = Math.max(0, stats[IDX['29']] / 100)
-  const effective = Math.max(0, enemyDef * (1 - enemyDefReduction)) * (1 - pen)
+  const effective = Math.max(0, enemyDef * (1 - enemyDefReduction) - flatPen) * (1 - pen)
   return scale / (scale + effective)
 }
 
@@ -216,14 +218,18 @@ export function damageOf(stats: Float64Array, character: Character, level: numbe
     const elemFactor = elementFactor(stats, component.elements)
     const categoryStat = overload ? null : CATEGORY_STAT[component.category]
     const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
-    const generalFactor =
+    const generalFactor = Math.max(
+      0,
       1 +
-      (final.damageBonus +
-        categoryBonus +
-        (overload ? final.overloadDmg : 0) +
-        final.vulnerability) /
-        100
-    const strengthFactor = overload ? 1 + final.overload / 100 : 1 + final.overload / 4000
+        (final.damageBonus +
+          categoryBonus +
+          (overload ? final.overloadDmg : 0) +
+          final.vulnerability) /
+          100,
+    )
+    const strengthFactor = overload
+      ? Math.max(1, 1 + final.overload / 100)
+      : 1 + final.overload / 4000
     const critRate = overload ? final.overloadCrit : final.critRate
     const critMult = overload ? 2 : final.critDmg
     const critFactor = 1 + critRate * (critMult - 1)
@@ -262,12 +268,17 @@ export function scoreFast(stats: Float64Array, character: Character, level: numb
   const critDmg = Math.max(1, stats[IDX['8']] / 100)
   const overloadCrit = Math.min(1, Math.max(0, stats[IDX['231']] / 100))
   const pen = Math.max(0, stats[IDX['29']] / 100)
+  const flatPen = Math.max(0, stats[IDX['107']])
   const damageBonus = stats[IDX['21']] / 100
   const overloadDmg = stats[EXTRA.overloadDmg] / 100
   const vulnerability = stats[EXTRA.vuln] / 100
   const scale = 500 + 5 * level
   const enemyDef = 500 + 5 * level
-  const defFactor = scale / (scale + Math.max(0, enemyDef * (1 - stats[EXTRA.enemyDef] / 100)) * (1 - pen))
+  const effectiveDef = Math.max(
+    0,
+    enemyDef * (1 - Math.max(0, stats[EXTRA.enemyDef] / 100)) - flatPen,
+  )
+  const defFactor = scale / (scale + effectiveDef * (1 - pen))
 
   let sum = 0
   for (const component of character.rotation.components) {
@@ -285,16 +296,20 @@ export function scoreFast(stats: Float64Array, character: Character, level: numb
     let elemWeight = 0
     for (const [name, share] of component.elements) {
       const id = ELEMENT_IDS[name] ?? '51'
-      elemFactor += share * (1 + stats[IDX[id]] / 100)
+      elemFactor += share * Math.max(0, 1 + stats[IDX[id]] / 100)
       elemWeight += share
     }
     elemFactor = elemWeight > 0 ? elemFactor / elemWeight : 1
 
     const categoryStat = isOverload ? null : CATEGORY_STAT[component.category]
     const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
-    const generalFactor =
-      1 + (damageBonus + categoryBonus + (isOverload ? overloadDmg : 0) + vulnerability) / 100
-    const strengthFactor = isOverload ? 1 + overload / 100 : 1 + overload / 4000
+    const generalFactor = Math.max(
+      0,
+      1 + (damageBonus + categoryBonus + (isOverload ? overloadDmg : 0) + vulnerability) / 100,
+    )
+    const strengthFactor = isOverload
+      ? Math.max(1, 1 + overload / 100)
+      : 1 + overload / 4000
     const crit = isOverload ? overloadCrit : critRate
     const critMult = isOverload ? 2 : critDmg
     sum +=

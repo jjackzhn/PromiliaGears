@@ -88,6 +88,7 @@ STAT_PATTERNS: list[tuple[str, str]] = [
     (r"超限强度(?:固定加成)?(?:提高|提升)([\d.]+)点", "2229"),
     (r"超限会心率(?:提高|提升)([\d.]+)%", "231"),
     (r"防御穿透(?:提高|提升)([\d.]+)%", "29"),
+    (r"防御穿透(?:提高|提升)([\d.]+)点", "107"),
     (r"能量回复增幅(?:提高|提升)([\d.]+)%", "105"),
     (r"星鸣技冷却(?:时间)?(?:减少|缩减)([\d.]+)%", "118"),
     (r"治疗加成(?:提高|提升)([\d.]+)%", "23"),
@@ -153,7 +154,10 @@ def _parse_clause(clause: str, source: str) -> list[dict]:
     effects: list[dict] = []
     condition = classify_condition(clause)
     stacks = stack_count(clause)
-    triggered = bool(re.search(r"(时|后|入场|获得|触发|消耗|施放|命中|切换|持续|每层|存在)", clause))
+    # "时间" must not be read as a trigger; only temporal 时/后 markers count.
+    triggered = bool(
+        re.search(r"(时(?!间)|后|入场|获得|触发|消耗|施放|命中|切换|持续|每层|存在)", clause)
+    )
 
     def add(effect: dict) -> None:
         effect.setdefault("source", source)
@@ -215,7 +219,9 @@ def _parse_clause(clause: str, source: str) -> list[dict]:
             add({"kind": "stat", "stat": stat, "value": float(m.group(1))})
 
     # --- enemy-side effects ------------------------------------------------
-    for m in re.finditer(r"防御力降低([\d.]+)%", clause):
+    # Only enemy-side defense shred belongs here; "自身防御力降低" is a self
+    # drawback already carried by the structured attrs (e.g. 殊死).
+    for m in re.finditer(r"(?:使)?敌方(?:的)?防御力降低([\d.]+)%", clause):
         add({"kind": "enemyDef", "value": float(m.group(1))})
     for m in re.finditer(r"(?:使)?敌方受到(?:的)?伤害(?:提高|提升)([\d.]+)%", clause):
         add({"kind": "vuln", "value": float(m.group(1))})
@@ -555,6 +561,45 @@ def build_soul(sid: str, soul_catalog: dict, loadout: dict, soul_detail: dict | 
     }
 
 
+# Equipment main stats are second-stage flat values (green numbers): they are added
+# after the outside percentage pool, so a +15 legendary HP main gives +3150 flat HP,
+# not +31.5% HP.  Percentage mains stay in the 100x pool.
+MAIN_STAT_POOL = {"1": "2001", "3": "2003", "5": "2005", "229": "2229"}
+
+
+def build_entry_tables(loadout: dict, used_ids: set[str]) -> list[dict]:
+    """All level records of the 23 equipment affixes, keyed by affix id.
+
+    Equipment stores one final level per affix id (star-up upgrades an affix, it does
+    not add a new one).  Levels from different pieces are summed by the solver and
+    looked up in these tables, including the Lv10+ extra passives.
+    """
+    tables = []
+    for eid, records in loadout["entries"].items():
+        if eid not in used_ids:
+            continue
+        levels = []
+        for rec in sorted(records, key=lambda x: x["level"]):
+            attrs = {k: v for k, v in (rec.get("attributes") or {}).items() if str(k) in ATTR_NAMES}
+            desc = rec["description"]
+            levels.append({
+                "level": rec["level"],
+                "name": rec.get("name", eid),
+                "desc": desc,
+                "attrs": attrs,
+                "effects": parse_text_effects(desc, f"entry:{eid}:{rec['level']}", attrs=attrs),
+            })
+        if not levels:
+            continue
+        tables.append({
+            "id": eid,
+            "name": levels[-1]["name"],
+            "maxLevel": levels[-1]["level"],
+            "levels": levels,
+        })
+    return sorted(tables, key=lambda x: int(x["id"]))
+
+
 def build_equipment(eid: str, detail: dict, loadout: dict):
     n = detail["numeric"]
     load = next(x for x in loadout["equipment"] if x["id"] == eid)
@@ -568,9 +613,11 @@ def build_equipment(eid: str, detail: dict, loadout: dict):
         value = float(m["levels"][-1]["value"])
         # 5-star legendary quality: x2 main-stat multiplier (verified on the wiki).
         value *= 2.0
-        mains.append({"stat": sid, "value": value, "name": m["name"]})
+        mains.append({"stat": MAIN_STAT_POOL.get(sid, sid), "value": value, "name": m["name"]})
 
-    entries = []
+    # Star-up records are progression steps of the same affix.  The final item keeps
+    # only the highest level per affix id (e.g. 1460111 -> 坚守 Lv6 + 超限强度 Lv4).
+    final_entries = {}
     for e in n.get("entries", []):
         rec = None
         for candidate in loadout["entries"].get(e["id"], []):
@@ -579,18 +626,20 @@ def build_equipment(eid: str, detail: dict, loadout: dict):
                 break
         if not rec:
             continue
-        attrs = {k: v for k, v in (rec.get("attributes") or {}).items() if str(k) in ATTR_NAMES}
-        desc = rec["description"]
-        effects = parse_text_effects(desc, f"equip:{eid}:{e['star']}", attrs=attrs)
-        entries.append({
-            "id": e["id"],
-            "star": e["star"],
-            "level": e["level"],
-            "name": rec["name"],
-            "desc": desc,
-            "attrs": attrs,
-            "effects": effects,
-        })
+        current = final_entries.get(e["id"])
+        if current is None or e["level"] > current["level"]:
+            final_entries[e["id"]] = {
+                "id": e["id"],
+                "star": e["star"],
+                "level": e["level"],
+                "name": rec["name"],
+                "desc": rec["description"],
+                "attrs": {k: v for k, v in (rec.get("attributes") or {}).items() if str(k) in ATTR_NAMES},
+                "effects": parse_text_effects(
+                    rec["description"], f"equip:{eid}:{e['star']}", attrs=rec.get("attributes")
+                ),
+            }
+    entries = sorted(final_entries.values(), key=lambda x: (-x["level"], x["id"]))
 
     return {
         "id": eid,
@@ -651,15 +700,19 @@ def main() -> None:
             detail = load(RAW / "equipment" / f"{e['id']}.json")
             sets[e["setId"]] = build_set(e["setId"], detail["numeric"]["set"])
 
+    used_entry_ids = {entry["id"] for item in equipment for entry in item["entries"]}
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
+            "version": "1.0.0",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",
             "notes": [
                 "角色基础属性、临阶、星赐与装备数据来自 promilia.wiki 的客户端拆包内容。",
-                "伤害公式采用社区常用口径：防御系数、等级压制、属性/通用增伤、暴击期望、超限强度。",
+                "伤害公式按 NGA《蓝原数据机制导论》v2.16 校正：三阶面板、防御/属性/通用/暴击/超限乘区。",
+                "装备主属性固定值（攻击/防御/生命/超限强度）归第二阶固定池，不吃局外百分比。",
+                "每件装备只保留每个词条 id 的最终等级；同名词条跨装备等级累加，并按 Lv10+ 质变表结算。",
                 "靶标为同等级、防御=500+5×等级、无抗性、无弱点、未破架势的敌人。",
                 "装备按 5 星、+15 强化、6 星、传奇品阶计算；灵子 4 星按满星、5 星按 0 星计算。",
                 "条件型装备/套装/定弦效果默认按“满层、触发后保持”计入，可在界面切换为“仅常驻”。",
@@ -670,6 +723,7 @@ def main() -> None:
         "characters": characters,
         "souls": souls,
         "equipment": equipment,
+        "entryTables": build_entry_tables(loadout, used_entry_ids),
         "sets": sorted(sets.values(), key=lambda x: int(x["id"])),
     }
 

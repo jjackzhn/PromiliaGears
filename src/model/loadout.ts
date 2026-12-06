@@ -1,5 +1,5 @@
 import type { Character, Dataset, Equipment, OptimizeMode, Soul } from './types'
-import { addEffects, addRawMap, newStats } from './stats'
+import { addEffects, addRawMap, newStats, N_TOTAL } from './stats'
 
 export function characterStats(
   character: Character,
@@ -50,14 +50,69 @@ export function soulStats(soul: Soul | null, level: number, mode: OptimizeMode):
   return stats
 }
 
-export function equipmentStats(item: Equipment, mode: OptimizeMode): Float64Array {
+/**
+ * Main stats only.  Affix ("词条") levels are shared across the whole loadout:
+ * each piece keeps one final level per affix id, and levels from different pieces
+ * are summed before looking up {@link entryLevelStats}.
+ */
+export function equipmentMainStats(item: Equipment): Float64Array {
   const stats = newStats()
   for (const main of item.main) addRawMap(stats, { [main.stat]: main.value })
-  for (const entry of item.entries) {
-    addRawMap(stats, entry.attrs)
-    addEffects(stats, entry.effects, mode)
+  return stats
+}
+
+/** Precomputed stats for every level of every affix table, indexed by `level - 1`. */
+export function entryLevelStats(dataset: Dataset, mode: OptimizeMode): Float64Array[][] {
+  return dataset.entryTables.map((table) =>
+    table.levels.map((level) => {
+      const stats = newStats()
+      addRawMap(stats, level.attrs)
+      addEffects(stats, level.effects, mode)
+      return stats
+    }),
+  )
+}
+
+export function sumEntryStats(levelStats: Float64Array[][], levels: Uint8Array): Float64Array {
+  const stats = newStats()
+  for (let index = 0; index < levels.length; index += 1) {
+    const level = levels[index]
+    if (!level) continue
+    const part = levelStats[index]?.[level - 1]
+    if (!part) continue
+    for (let i = 0; i < N_TOTAL; i += 1) stats[i] += part[i]
   }
   return stats
+}
+
+/** Sum final affix levels from all equipped pieces, capped by each table's max level. */
+export function combinedEntryLevels(
+  dataset: Dataset,
+  items: Equipment[],
+): { levels: Uint8Array; entries: { id: string; name: string; level: number; maxLevel: number }[] } {
+  const levels = new Uint8Array(dataset.entryTables.length)
+  const indexOf = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
+  for (const item of items) {
+    for (const entry of item.entries) {
+      const index = indexOf.get(entry.id)
+      if (index === undefined) continue
+      levels[index] += entry.level
+    }
+  }
+  const entries = []
+  for (let index = 0; index < levels.length; index += 1) {
+    const table = dataset.entryTables[index]
+    if (levels[index] > table.maxLevel) levels[index] = table.maxLevel
+    if (levels[index] > 0) {
+      entries.push({
+        id: table.id,
+        name: table.name,
+        level: levels[index],
+        maxLevel: table.maxLevel,
+      })
+    }
+  }
+  return { levels, entries }
 }
 
 export function compatibleSouls(dataset: Dataset, character: Character): Soul[] {

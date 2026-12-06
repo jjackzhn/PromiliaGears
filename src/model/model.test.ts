@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Character, Dataset, Soul } from './types'
 import { finalStats, IDX } from './stats'
-import { characterStats, equipmentStats, soulStats } from './loadout'
+import {
+  characterStats,
+  combinedEntryLevels,
+  entryLevelStats,
+  equipmentMainStats,
+  soulStats,
+  sumEntryStats,
+} from './loadout'
 import { optimize } from './optimize'
 
 const dataset = datasetJson as unknown as Dataset
@@ -58,9 +65,33 @@ describe('dataset scope', () => {
 describe('equipment stats', () => {
   it('reads both legendary main stats', () => {
     const item = dataset.equipment.find((entry) => entry.id === '1460311')!
-    const stats = equipmentStats(item, 'max')
+    const stats = equipmentMainStats(item)
     expect(stats[IDX['1001']]).toBeCloseTo(30, 5) // 1001 attack %
     expect(stats[IDX['58']]).toBeCloseTo(36, 5) // 58 lightning damage
+  })
+
+  it('keeps only the final level of each affix on a piece', () => {
+    const item = dataset.equipment.find((entry) => entry.id === '1460111')!
+    expect(item.entries.map((entry) => [entry.name, entry.level])).toEqual([
+      ['坚守', 6],
+      ['超限强度', 4],
+    ])
+    const stats = equipmentMainStats(item)
+    // Legendary main stats are second-stage flat HP, not a first-stage 31.5% HP roll.
+    expect(stats[IDX['2005']]).toBeCloseTo(3150, 5)
+    expect(stats[IDX['5']]).toBeCloseTo(0, 5)
+  })
+
+  it('sums affix levels across pieces and applies the Lv10 breakpoint', () => {
+    const top = dataset.equipment.find((entry) => entry.id === '1460111')! // 坚守 Lv6
+    const other = dataset.equipment.find((entry) => entry.id === '1460911')! // 坚守 Lv4
+    const { levels, entries } = combinedEntryLevels(dataset, [top, other])
+    const guard = entries.find((entry) => entry.id === '1004')!
+    expect(guard.level).toBe(10)
+    const index = dataset.entryTables.findIndex((table) => table.id === '1004')
+    expect(levels[index]).toBe(10)
+    const stats = sumEntryStats(entryLevelStats(dataset, 'max'), levels)
+    expect(stats[IDX['1003']]).toBeCloseTo(68, 5) // 坚守 Lv10 = DEF +68%
   })
 })
 

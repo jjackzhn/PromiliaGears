@@ -7,7 +7,15 @@ import type {
   OptimizeResponse,
   SlotItem,
 } from './types'
-import { equipmentBySlot, equipmentStats, fixedStats, compatibleSouls } from './loadout'
+import {
+  combinedEntryLevels,
+  compatibleSouls,
+  entryLevelStats,
+  equipmentBySlot,
+  equipmentMainStats,
+  fixedStats,
+  sumEntryStats,
+} from './loadout'
 import { addEffects, damageOf, newStats, N_TOTAL, scoreFast } from './stats'
 
 const TOP_KEEP = 100
@@ -15,13 +23,15 @@ const SLOT_NAMES: Record<number, string> = { 1: '武器', 2: '上装', 3: '下�
 
 interface ArmorCombo {
   items: [Equipment, Equipment, Equipment]
-  stats: Float64Array
+  main: Float64Array
+  levels: Uint8Array
   counts: Uint8Array
 }
 
 interface AccessoryCombo {
   items: [Equipment, Equipment]
-  stats: Float64Array
+  main: Float64Array
+  levels: Uint8Array
   counts: Uint8Array
 }
 
@@ -60,14 +70,32 @@ export function optimize(
 
   const slots = equipmentBySlot(dataset)
   const setIndex = new Map(dataset.sets.map((set, index) => [set.id, index]))
-  const statsCache = new Map<string, Float64Array>()
-  const itemStats = (item: Equipment): Float64Array => {
-    let stats = statsCache.get(item.id)
+  const entryIndex = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
+  const maxLevels = Uint8Array.from(dataset.entryTables.map((table) => table.maxLevel))
+  const levelStats = entryLevelStats(dataset, mode)
+
+  const mainCache = new Map<string, Float64Array>()
+  const itemMain = (item: Equipment): Float64Array => {
+    let stats = mainCache.get(item.id)
     if (!stats) {
-      stats = equipmentStats(item, mode)
-      statsCache.set(item.id, stats)
+      stats = equipmentMainStats(item)
+      mainCache.set(item.id, stats)
     }
     return stats
+  }
+  const itemLevelCache = new Map<string, Uint8Array>()
+  const itemLevels = (item: Equipment): Uint8Array => {
+    let levels = itemLevelCache.get(item.id)
+    if (!levels) {
+      levels = new Uint8Array(dataset.entryTables.length)
+      for (const entry of item.entries) {
+        const index = entryIndex.get(entry.id)
+        if (index === undefined) continue
+        if (entry.level > levels[index]) levels[index] = entry.level
+      }
+      itemLevelCache.set(item.id, levels)
+    }
+    return levels
   }
 
   const fixed = fixedStats(character, soul, grade, level, mode)
@@ -77,14 +105,17 @@ export function optimize(
   for (const weapon of slots[1]) {
     for (const top of slots[2]) {
       for (const bottom of slots[3]) {
-        const stats = newStats()
+        const main = newStats()
+        const levels = new Uint8Array(dataset.entryTables.length)
         const counts = new Uint8Array(dataset.sets.length)
         for (const item of [weapon, top, bottom]) {
-          const part = itemStats(item)
-          for (let i = 0; i < N_TOTAL; i += 1) stats[i] += part[i]
+          const part = itemMain(item)
+          const partLevels = itemLevels(item)
+          for (let i = 0; i < N_TOTAL; i += 1) main[i] += part[i]
+          for (let i = 0; i < levels.length; i += 1) levels[i] += partLevels[i]
           bump(counts, setIndex, item)
         }
-        armor.push({ items: [weapon, top, bottom], stats, counts })
+        armor.push({ items: [weapon, top, bottom], main, levels, counts })
       }
     }
   }
@@ -93,14 +124,17 @@ export function optimize(
   const accessories: AccessoryCombo[] = []
   for (const ring of slots[4]) {
     for (const earring of slots[5]) {
-      const stats = newStats()
+      const main = newStats()
+      const levels = new Uint8Array(dataset.entryTables.length)
       const counts = new Uint8Array(dataset.sets.length)
       for (const item of [ring, earring]) {
-        const part = itemStats(item)
-        for (let i = 0; i < N_TOTAL; i += 1) stats[i] += part[i]
+        const part = itemMain(item)
+        const partLevels = itemLevels(item)
+        for (let i = 0; i < N_TOTAL; i += 1) main[i] += part[i]
+        for (let i = 0; i < levels.length; i += 1) levels[i] += partLevels[i]
         bump(counts, setIndex, item)
       }
-      accessories.push({ items: [ring, earring], stats, counts })
+      accessories.push({ items: [ring, earring], main, levels, counts })
     }
   }
 
@@ -122,9 +156,32 @@ export function optimize(
     return stats
   }
 
+  // Affix levels are shared, so cache the summed affix stats by the combined level
+  // vector.  With at most 24 affix tables the vector packs into two <2^48 keys.
+  const split = Math.ceil(dataset.entryTables.length / 2)
+  const entryCache = new Map<number, Map<number, Float64Array>>()
+  const entryStatsFor = (levels: Uint8Array): Float64Array => {
+    let low = 0
+    let high = 0
+    for (let i = 0; i < split; i += 1) low = low * 16 + levels[i]
+    for (let i = split; i < levels.length; i += 1) high = high * 16 + levels[i]
+    let bucket = entryCache.get(low)
+    if (!bucket) {
+      bucket = new Map()
+      entryCache.set(low, bucket)
+    }
+    let stats = bucket.get(high)
+    if (!stats) {
+      stats = sumEntryStats(levelStats, levels)
+      bucket.set(high, stats)
+    }
+    return stats
+  }
+
   const total = armor.length * accessories.length
   const baseArmor = newStats()
   const combined = newStats()
+  const combinedLevels = new Uint8Array(dataset.entryTables.length)
   const counts = new Uint8Array(dataset.sets.length)
   const topScores: number[] = []
   const topStats: Float64Array[] = []
@@ -134,13 +191,21 @@ export function optimize(
   let done = 0
   let lastReport = 0
   for (let ai = 0; ai < armor.length; ai += 1) {
-    addInto(baseArmor, fixed, armor[ai].stats)
+    addInto(baseArmor, fixed, armor[ai].main)
     for (let bi = 0; bi < accessories.length; bi += 1) {
       for (let s = 0; s < counts.length; s += 1) {
         counts[s] = armor[ai].counts[s] + accessories[bi].counts[s]
       }
+      for (let i = 0; i < combinedLevels.length; i += 1) {
+        const level = armor[ai].levels[i] + accessories[bi].levels[i]
+        combinedLevels[i] = level > maxLevels[i] ? maxLevels[i] : level
+      }
+      const entryStats = entryStatsFor(combinedLevels)
       const setStats = setStatsFor(counts)
-      addInto(combined, baseArmor, accessories[bi].stats, setStats)
+      const accessoryMain = accessories[bi].main
+      for (let i = 0; i < N_TOTAL; i += 1) {
+        combined[i] = baseArmor[i] + accessoryMain[i] + entryStats[i] + setStats[i]
+      }
       const score = scoreFast(combined, character, level)
 
       if (topScores.length < TOP_KEEP || score > topScores[topScores.length - 1]) {
@@ -172,17 +237,19 @@ export function optimize(
   const toCandidate = (rank: number): Candidate => {
     const armorCombo = armor[topArmor[rank]]
     const accessoryCombo = accessories[topAcc[rank]]
-    const items: SlotItem[] = [...armorCombo.items, ...accessoryCombo.items].map((item) => ({
+    const equipped = [...armorCombo.items, ...accessoryCombo.items]
+    const items: SlotItem[] = equipped.map((item) => ({
       slot: item.slot,
       slotName: SLOT_NAMES[item.slot] ?? item.slotName,
       item,
     }))
     const itemCounts = new Uint8Array(dataset.sets.length)
-    for (const item of [...armorCombo.items, ...accessoryCombo.items]) {
+    for (const item of equipped) {
       if (!item.setId) continue
       const index = setIndex.get(item.setId)
       if (index !== undefined) itemCounts[index] += 1
     }
+    const entries = combinedEntryLevels(dataset, equipped).entries
     const setBonuses = dataset.sets
       .map((set, index) => ({ setId: set.id, name: set.name, pieces: itemCounts[index] }))
       .filter((entry) => entry.pieces >= 2)
@@ -195,6 +262,7 @@ export function optimize(
     return {
       score: topScores[rank],
       items,
+      entries,
       stats: damage.stats,
       setBonuses,
       components: damage.components,

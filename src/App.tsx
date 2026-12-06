@@ -141,8 +141,11 @@ function ResultCard({
               </div>
             </div>
             <div className="item-entries">
-              {item.entries.slice(-2).map((entry) => (
-                <span key={`${entry.id}-${entry.star}`}>{entry.name}</span>
+              {item.entries.slice(0, 3).map((entry) => (
+                <span key={`${entry.id}-${entry.star}`}>
+                  {entry.name}
+                  <b>Lv{entry.level}</b>
+                </span>
               ))}
             </div>
           </div>
@@ -199,6 +202,9 @@ function ResultCard({
           ))}
         {candidate.stats.pen > 0 ? (
           <span className="muted-chip">防御穿透 {formatPercent(candidate.stats.pen)}</span>
+        ) : null}
+        {candidate.stats.flatPen > 0 ? (
+          <span className="muted-chip">固定穿透 {formatInt(candidate.stats.flatPen)}</span>
         ) : null}
         {candidate.stats.overloadDmg > 0 ? (
           <span className="muted-chip">超限增伤 {formatPercent(candidate.stats.overloadDmg)}</span>
@@ -260,6 +266,23 @@ function ResultCard({
                 </div>
               ))
             )}
+          </div>
+          <div className="details-panel">
+            <h4>装备词条总等级</h4>
+            <div className="entry-level-list">
+              {candidate.entries.map((entry) => (
+                <div className="entry-level" key={entry.id}>
+                  <span>{entry.name}</span>
+                  <b className={entry.level >= 10 ? 'is-max' : ''}>
+                    Lv{entry.level}
+                    <i>/{entry.maxLevel}</i>
+                  </b>
+                </div>
+              ))}
+            </div>
+            <p className="formula-note">
+              同名装备词条跨五件装备累加等级，Lv10 起解锁额外被动；倍率与增伤均按累计等级结算。
+            </p>
           </div>
         </div>
       ) : null}
@@ -664,7 +687,7 @@ export default function App() {
               <div>
                 <h3>面板与装备</h3>
                 <p>
-                  五星装备按 +15、6 星、传奇品阶计入，主属性取满值，七条固定副词条全部生效。角色星赐按当前等级拉满，临阶与定弦逐级累加；未计入好感度加成。
+                  五星装备按 +15、6 星、传奇品阶计入，主属性取满值；每件只保留各词条的最终等级，同名跨装备累加并按 Lv10 质变表结算。装备固定攻防生与超限强度进入第二阶固定池，不吃局外百分比。
                 </p>
               </div>
               <div>

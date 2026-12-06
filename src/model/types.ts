@@ -136,6 +136,21 @@ export interface EquipmentEntry {
   effects: Effect[]
 }
 
+export interface EntryLevel {
+  level: number
+  name: string
+  desc: string
+  attrs: AttrMap
+  effects: Effect[]
+}
+
+export interface EntryTable {
+  id: string
+  name: string
+  maxLevel: number
+  levels: EntryLevel[]
+}
+
 export interface Equipment {
   id: string
   name: string
@@ -162,11 +177,19 @@ export interface EquipmentSet {
 }
 
 export interface Dataset {
-  meta: { version: string; source: string; generatedAt: string }
+  meta: {
+    schema?: string
+    version: string
+    source: string
+    sourceVersion?: string
+    fetchedAt?: string
+    notes?: string[]
+  }
   stats: Record<string, { name: string; ratio?: boolean; damage?: boolean }>
   characters: Character[]
   souls: Soul[]
   equipment: Equipment[]
+  entryTables: EntryTable[]
   sets: EquipmentSet[]
 }
 
@@ -207,6 +230,7 @@ export interface FinalStats {
   overload: number
   overloadCrit: number
   pen: number
+  flatPen: number
   damageBonus: number
   elements: Record<string, number>
   allElement: number
@@ -215,9 +239,17 @@ export interface FinalStats {
   vulnerability: number
 }
 
+export interface CandidateEntry {
+  id: string
+  name: string
+  level: number
+  maxLevel: number
+}
+
 export interface Candidate {
   score: number
   items: SlotItem[]
+  entries: CandidateEntry[]
   stats: FinalStats
   setBonuses: { setId: string; name: string; pieces: number }[]
   components: DamageComponentResult[]
