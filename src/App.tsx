@@ -534,12 +534,21 @@ export default function App() {
                   >
                     <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
                     <span className="character-name">{entry.name}</span>
-                    <span
-                      className="character-element"
-                      style={elementStyle(entry.mainElement)}
-                      title={elements}
-                    >
-                      {elements}
+                    <span className="character-elements" title={elements}>
+                      <span
+                        className="character-element"
+                        style={elementStyle(entry.mainElement)}
+                      >
+                        {entry.mainElement}
+                      </span>
+                      {entry.subElement ? (
+                        <span
+                          className="character-element"
+                          style={elementStyle(entry.subElement)}
+                        >
+                          {entry.subElement}
+                        </span>
+                      ) : null}
                     </span>
                   </button>
                 )
