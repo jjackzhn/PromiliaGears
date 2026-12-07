@@ -447,7 +447,7 @@ export default function App() {
   }, [runSolve])
 
   useLayoutEffect(() => {
-    if (!dirty) return
+    if (!dirty || !result) return
     const updateBannerPosition = () => {
       const panel = resultsRef.current
       const banner = bannerRef.current
@@ -479,7 +479,7 @@ export default function App() {
       window.removeEventListener('resize', updateBannerPosition)
       observer.disconnect()
     }
-  }, [dirty])
+  }, [dirty, result])
 
   useEffect(() => {
     if (!dataset || bootstrapped.current) return
@@ -856,7 +856,7 @@ export default function App() {
         </aside>
 
         <section className="results-panel" ref={resultsRef}>
-          {dirty ? (
+          {dirty && result ? (
             <div
               className="refresh-banner"
               ref={bannerRef}
