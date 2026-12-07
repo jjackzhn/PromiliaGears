@@ -427,6 +427,241 @@ def main_stat_id(name: str) -> str:
     return "0"
 
 
+def _section(text: str, label: str) -> str:
+    """Return the body of a 【label】 section, stopping at the next section."""
+    match = re.search(rf"【{label}】(.*?)(?=【|$)", text, re.S)
+    return match.group(1).strip() if match else ""
+
+
+def _damage_sentence(body: str) -> str:
+    """First sentence that both mentions damage and contains a percentage."""
+    for sentence in re.split(r"[。\n]", body):
+        if "造成" in sentence and "%" in sentence:
+            return sentence
+    return ""
+
+
+def _percent_sum(sentence: str) -> float:
+    """Sum the damage percentages in a sentence.
+
+    Normal-attack and star-skill descriptions state the total once per element,
+    so 225% fire + 84% earth is a 309% hit.  Requiring the percentage to be
+    followed by 攻击力/防御力/生命值 keeps healing, shields and crit-rate
+    riders out of the total.
+    """
+    matched = re.findall(
+        r"(\d+(?:\.\d+)?)%(?=(?:攻击力|防御力|生命值))",
+        sentence,
+    )
+    if matched:
+        return sum(float(value) for value in matched)
+    # Some descriptions omit the stat word ("造成126%冰属性伤害").
+    return sum(float(value) for value in re.findall(r"(\d+(?:\.\d+)?)%", sentence))
+
+
+def _mark_cost(body: str) -> int:
+    """Maximum number of marks a cast can consume, if the text says so."""
+    total = 0
+    for sentence in re.split(r"[。\n]", body):
+        if "消耗" not in sentence:
+            continue
+        # "每消耗1枚" describes the per-mark rider, not an extra mark cost.
+        cleaned = re.sub(r"每(?:次)?消耗\d+枚", "", sentence)
+        costs = [int(value) for value in re.findall(r"(\d+)枚", cleaned)]
+        if not costs:
+            continue
+        # "2 water or 2 wood" is still at most two marks; two different
+        # elements joined by 与 can both be consumed in the same cast.
+        total += max(costs) if "或" in sentence else sum(costs)
+    return total
+
+
+def _mark_gain(body: str) -> int:
+    gains = [int(value) for value in re.findall(r"获得(\d+)枚[^。]*?印记", body)]
+    return max(gains) if gains else 0
+
+
+def _basis_of(sentence: str) -> str:
+    return "DEF" if "%防御力" in sentence else "ATK"
+
+
+def _heavy_total(body: str) -> float:
+    """Heavy attacks often list hit count × per-hit percentage."""
+    # A two-stage heavy (e.g. 寒悠悠 4×32% + 6×32%) is described stage by
+    # stage, so the counts are meaningful.  A single cast with a conditional
+    # extra hit (e.g. 枫糖 1×2% true damage) must not replace the base total.
+    if "第一段重击" in body and "第二段重击" in body:
+        head = re.split(r"引爆|引发", body)[0]
+        hits = re.findall(r"(\d+)次(\d+(?:\.\d+)?)%", head)
+        if len(hits) >= 2:
+            return sum(int(count) * float(value) for count, value in hits[:2])
+    return _percent_sum(_damage_sentence(body))
+
+
+def _abi_heavy_forms(body: str) -> list[dict]:
+    """阿比's heavy attack is explicitly split into three forms in the text."""
+    first = body.split("重击第二型")[0]
+    base = _percent_sum(_damage_sentence(first))
+    second_match = re.search(r"重击第二型[\s\S]{0,120}?造成(\d+(?:\.\d+)?)%", body)
+    third_match = re.search(
+        r"重击第三型[\s\S]{0,180}?每段造成(\d+(?:\.\d+)?)%/(\d+(?:\.\d+)?)%/(\d+(?:\.\d+)?)%",
+        body,
+    )
+    forms = []
+    if base:
+        forms.append({"label": "基础", "value": base, "cost": 0})
+    if second_match:
+        forms.append({"label": "第二型", "value": float(second_match.group(1)), "cost": 0})
+    if third_match:
+        forms.append({
+            "label": "第三型",
+            "value": sum(float(third_match.group(i)) for i in (1, 2, 3)),
+            "cost": 2,
+        })
+    return forms
+
+
+def build_combos(hid: str, hero_detail: dict) -> list[dict]:
+    """Extract one cast of each skill/combo from the skill text.
+
+    The site's per-action damage groups do not add up to the text total (they
+    contain conditional branches, duplicates and per-hit values), so the
+    description is the authority here.  The rule is: a combo is one full
+    sequence that returns to the initial state.  Enhanced/derived forms are
+    separate rows rather than being folded into the base combo.
+    """
+    skills = hero_detail.get("skills", [])
+    combos: list[dict] = []
+    basis_override = BASIS_OVERRIDES.get(hid, {})
+
+    def add_combo(
+        combo_id: str,
+        name: str,
+        category: str,
+        multipliers: list[float],
+        *,
+        basis: str = "ATK",
+        mark_cost: int = 0,
+        mark_gain: int = 0,
+        note: str = "",
+    ) -> None:
+        if not any(value > 0 for value in multipliers):
+            return
+        combos.append({
+            "id": combo_id,
+            "name": name,
+            "category": category,
+            "basis": basis,
+            "multipliers": [round(value, 4) for value in multipliers],
+            "markCost": mark_cost,
+            "markMax": mark_cost,
+            "markGain": mark_gain,
+            "note": note,
+        })
+
+    # The first active skill owns 普攻/重击/闪击/跃击 sections.  A second
+    # 普攻 entry is the passive copy and is skipped by the id suffix.
+    normal_skill = next(
+        (sk for sk in skills if sk.get("kind") == "普攻" and str(sk.get("id", "")).endswith("01")),
+        None,
+    )
+    if normal_skill:
+        normal_levels: list[float] = []
+        heavy_levels: list[float] = []
+        enhanced_levels: list[float] = []
+        normal_gain = 0
+        for index in range(12):
+            description = normal_skill["levels"][index]["description"]
+            normal_body = _section(description, "普攻")
+            heavy_body = _section(description, "重击")
+            normal_levels.append(_percent_sum(_damage_sentence(normal_body)))
+            heavy_levels.append(_heavy_total(heavy_body))
+            enhanced = re.search(r"强化普攻[^。]*?造成(\d+(?:\.\d+)?)%", normal_body)
+            enhanced_levels.append(float(enhanced.group(1)) if enhanced else 0.0)
+            normal_gain = max(normal_gain, _mark_gain(normal_body))
+
+        normal_note = "打完一套回到初始连段状态" if normal_gain == 0 else "普攻命中获得印记"
+        if hid == "101010":
+            normal_note = "第五段命中获得印记"
+        add_combo(
+            f"{hid}-normal",
+            f"普攻 · {normal_skill['title']}",
+            "普攻",
+            normal_levels,
+            mark_gain=normal_gain,
+            note=normal_note,
+        )
+
+        if enhanced_levels[0] > 0 and max(enhanced_levels) != max(normal_levels):
+            add_combo(
+                f"{hid}-normal-enhanced",
+                "强化普攻 · 12连段",
+                "普攻",
+                enhanced_levels,
+                note="消耗1发弹药；长按自动连续施放不计入同一连段",
+            )
+
+        if hid == "107003":
+            forms = _abi_heavy_forms(_section(normal_skill["levels"][-1]["description"], "重击"))
+            for form in forms:
+                form_levels = []
+                for index in range(12):
+                    form_body = _section(normal_skill["levels"][index]["description"], "重击")
+                    per_level = _abi_heavy_forms(form_body)
+                    match = next((entry for entry in per_level if entry["label"] == form["label"]), None)
+                    form_levels.append(match["value"] if match else form["value"])
+                add_combo(
+                    f"{hid}-heavy-{form['label']}",
+                    f"重击 · {form['label']}" if form["label"] != "基础" else "重击 · 基础",
+                    "重击",
+                    form_levels,
+                    mark_cost=form["cost"],
+                    note="第三型最后一段消耗2枚水/木印记" if form["cost"] else "",
+                )
+        elif heavy_levels[0] > 0:
+            add_combo(
+                f"{hid}-heavy",
+                "重击 · 完整",
+                "重击",
+                heavy_levels,
+                basis=basis_override.get("重击", "ATK"),
+                note="按技能文本的完整重击段数计算",
+            )
+
+    for skill in skills:
+        category = skill.get("kind")
+        if category not in ("星鸣技", "星决技", "星携技"):
+            continue
+        multipliers: list[float] = []
+        mark_costs: list[int] = []
+        mark_gains: list[int] = []
+        bases: list[str] = []
+        for index in range(12):
+            description = skill["levels"][index]["description"]
+            body = _section(description, category)
+            sentence = _damage_sentence(body)
+            multipliers.append(_percent_sum(sentence))
+            mark_costs.append(_mark_cost(body))
+            mark_gains.append(_mark_gain(body))
+            bases.append(_basis_of(sentence))
+
+        cost = max(mark_costs)
+        gain = max(mark_gains)
+        basis = bases[-1] if bases else "ATK"
+        add_combo(
+            f"{hid}-{category}-{skill['id']}",
+            f"{category} · {skill['title']}",
+            category,
+            multipliers,
+            basis=basis,
+            mark_cost=cost,
+            mark_gain=gain,
+            note="可消耗印记追加超限伤害" if cost else "",
+        )
+
+    return combos
+
+
 def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: dict):
     entry = hero_catalog[hid]
     numeric = hero_detail["numeric"]
@@ -559,6 +794,7 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
         "ranks": ranks,
         "grades": grades,
         "skills": skills,
+        "combos": build_combos(hid, hero_detail),
         "passives": passives,
         "rotation": {
             "nominal": 3000,
@@ -759,7 +995,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",
@@ -771,6 +1007,7 @@ def main() -> None:
                 "靶标为同等级、防御=500+5×等级、无抗性、无弱点、未破架势的敌人。",
                 "装备按 5 星、+15 强化、6 星、传奇品阶计算；灵子 4 星按满星、5 星按 0 星计算。",
                 "条件型装备/套装/定弦效果默认按“满层、触发后保持”计入，可在界面切换为“仅常驻”。",
+                "技能明细按技能文本的整段总倍率拆分；强化/派生/多形态单独成行，动作分组数据不参与求和。",
                 "未计入奇波、好感度、武器技能等级、队伍其他角色与架势破坏。",
             ],
         },

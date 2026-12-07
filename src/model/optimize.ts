@@ -17,7 +17,7 @@ import {
   fixedStats,
   sumEntryStats,
 } from './loadout'
-import { addEffects, damageOf, newStats, N_TOTAL, scoreFast } from './stats'
+import { addEffects, comboDamage, damageOf, newStats, N_TOTAL, scoreFast } from './stats'
 
 const TOP_KEEP = 100
 const SLOT_NAMES: Record<number, string> = { 1: '武器', 2: '上装', 3: '下装', 4: '戒指', 5: '耳环' }
@@ -271,6 +271,7 @@ export function optimize(
       .join('|')
     const stats = topStats[rank]
     const damage = damageOf(stats, character, level)
+    const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
     return {
       score: topScores[rank],
       items,
@@ -278,6 +279,10 @@ export function optimize(
       stats: damage.stats,
       setBonuses,
       components: damage.components,
+      combos: (character.combos ?? []).map((combo) =>
+        comboDamage(stats, character, level, combo, skillLevel),
+      ),
+      skillLevel,
       signature,
     }
   }

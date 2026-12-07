@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Character, Dataset, Soul } from './types'
-import { finalStats, IDX } from './stats'
+import { comboDamage, finalStats, IDX } from './stats'
 import {
   characterStats,
   combinedEntryLevels,
@@ -131,6 +131,48 @@ describe('equipment stats', () => {
     expect(levels[index]).toBe(10)
     const stats = sumEntryStats(entryLevelStats(dataset, 'max'), levels)
     expect(stats[IDX['1003']]).toBeCloseTo(68, 5) // 坚守 Lv10 = DEF +68%
+  })
+})
+
+describe('skill combos', () => {
+  function combo(characterId: string, namePart: string) {
+    const found = character(characterId).combos?.find((entry) => entry.name.includes(namePart))
+    if (!found) throw new Error(`missing combo ${characterId} ${namePart}`)
+    return found
+  }
+
+  it('reads full-combo totals from the skill text', () => {
+    expect(combo('101003', '鸢回影').multipliers.at(-1)).toBe(798)
+    expect(combo('101010', '画扇春').multipliers.at(-1)).toBe(752)
+    expect(combo('101010', '画扇春').markGain).toBe(1)
+    expect(combo('103002', '灵感的火花').multipliers.at(-1)).toBe(189)
+    expect(combo('103002', '强化普攻').multipliers.at(-1)).toBe(1932)
+  })
+
+  it('splits 阿比 heavy attack into base / second / third forms', () => {
+    const forms = character('107003').combos?.filter((entry) => entry.category === '重击') ?? []
+    expect(forms.map((entry) => entry.name)).toEqual([
+      '重击 · 基础',
+      '重击 · 第二型',
+      '重击 · 第三型',
+    ])
+    expect(forms.map((entry) => entry.multipliers.at(-1))).toEqual([252, 336, 1302])
+    expect(forms[2].markMax).toBe(2)
+  })
+
+  it('adds overload damage for a full-mark cast but not for mark generation', () => {
+    const hero = character('107003')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const third = combo('107003', '第三型')
+    const result = comboDamage(stats, hero, 100, third, 12)
+    expect(result.multiplier).toBe(1302)
+    expect(result.fullDamage).toBeGreaterThan(result.baseDamage)
+
+    const wind = character('101010')
+    const normal = combo('101010', '画扇春')
+    const normalResult = comboDamage(characterStats(wind, 0, 100, 'max'), wind, 100, normal, 12)
+    expect(normalResult.fullDamage).toBe(normalResult.baseDamage)
+    expect(normalResult.markGain).toBe(1)
   })
 })
 

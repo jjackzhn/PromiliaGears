@@ -52,6 +52,11 @@ function formatPercent(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits)}%`
 }
 
+function comboLabel(name: string, category: string): string {
+  const prefix = `${category} · `
+  return name.startsWith(prefix) ? name.slice(prefix.length) : name
+}
+
 function elementStyle(element: string): CSSProperties {
   const color = ELEMENT_COLOR[element] ?? '#cbd5e1'
   return { color, borderColor: `${color}55`, background: `${color}14` }
@@ -274,7 +279,7 @@ function ResultCard({
       </div>
 
       <button className="details-toggle" onClick={onToggle} aria-expanded={expanded}>
-        {expanded ? '收起细节' : '查看伤害构成与套装效果'}
+        {expanded ? '收起细节' : '查看伤害、技能与套装'}
         <span>{expanded ? '−' : '+'}</span>
       </button>
 
@@ -354,6 +359,58 @@ function ResultCard({
             </div>
             <p className="formula-note">
               同名装备词条跨五件装备累加等级，Lv10 起解锁额外被动；倍率与增伤均按累计等级结算。
+            </p>
+          </div>
+          <div className="details-panel skill-panel">
+            <div className="skill-panel-head">
+              <h4>技能明细</h4>
+              <span>技能 Lv{candidate.skillLevel}</span>
+            </div>
+            {candidate.combos.length === 0 ? (
+              <p className="formula-note">当前角色没有可拆分的主动技能数据。</p>
+            ) : (
+              <table className="skill-table">
+                <thead>
+                  <tr>
+                    <th>技能 / 连段</th>
+                    <th>倍率</th>
+                    <th>无印记</th>
+                    <th>满印记</th>
+                    <th>印记</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {candidate.combos.map((combo) => (
+                    <tr key={combo.id}>
+                      <td>
+                        <span className="combo-category">{combo.category}</span>
+                        <span className="combo-name">{comboLabel(combo.name, combo.category)}</span>
+                        {combo.note ? <small className="combo-note">{combo.note}</small> : null}
+                      </td>
+                      <td>{combo.multiplier.toFixed(1)}%</td>
+                      <td>{formatInt(combo.baseDamage)}</td>
+                      <td>
+                        {combo.markMax > 0
+                          ? formatInt(combo.fullDamage)
+                          : combo.markGain > 0
+                            ? '相同'
+                            : '—'}
+                      </td>
+                      <td>
+                        {combo.markMax > 0
+                          ? `消耗 ${combo.markMax}`
+                          : combo.markGain > 0
+                            ? `+${combo.markGain}`
+                            : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p className="formula-note">
+              连段按技能文本判定：打完一套回到初始连段状态才合并；强化、派生与多形态招式单独分列。
+              受印记影响的技能按“无印记 / 满印记”分别计算，印记追加伤害沿用 40% 攻击力的超限乘区。
             </p>
           </div>
         </div>

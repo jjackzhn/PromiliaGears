@@ -75,6 +75,19 @@ export interface Rotation {
   marks: number
 }
 
+export interface CharacterCombo {
+  id: string
+  name: string
+  category: string
+  basis: 'ATK' | 'DEF' | 'HP'
+  /** One entry per skill level (index 0 = Lv1). */
+  multipliers: number[]
+  markCost: number
+  markMax: number
+  markGain: number
+  note?: string
+}
+
 export interface Character {
   id: string
   name: string
@@ -90,6 +103,7 @@ export interface Character {
   ranks: Rank[]
   grades: Grade[]
   skills: Skill[]
+  combos?: CharacterCombo[]
   passives: Passive[]
   rotation: Rotation
 }
@@ -225,6 +239,19 @@ export interface DamageResult {
   setBonuses: { setId: string; name: string; pieces: number }[]
 }
 
+export interface ComboDamageResult {
+  id: string
+  name: string
+  category: string
+  multiplier: number
+  baseDamage: number
+  fullDamage: number
+  markCost: number
+  markMax: number
+  markGain: number
+  note: string
+}
+
 export interface FinalStats {
   atk: number
   def: number
@@ -258,6 +285,8 @@ export interface Candidate {
   stats: FinalStats
   setBonuses: { setId: string; name: string; pieces: number }[]
   components: DamageComponentResult[]
+  combos: ComboDamageResult[]
+  skillLevel: number
   signature: string
 }
 

@@ -1,5 +1,7 @@
 import type {
   Character,
+  CharacterCombo,
+  ComboDamageResult,
   DamageComponentResult,
   DamageResult,
   Effect,
@@ -211,6 +213,59 @@ function defenseFactor(stats: Float64Array, level: number): number {
   return scale / (scale + effective)
 }
 
+function evaluateComponent(
+  stats: Float64Array,
+  final: FinalStats,
+  defFactor: number,
+  rawRatio: number,
+  category: string,
+  basisType: 'ATK' | 'DEF' | 'HP',
+  elements: [string, number][],
+  overload: boolean,
+  share: number,
+): DamageComponentResult {
+  let ratio = rawRatio
+  const multIndex = MULT_INDEX[category]
+  if (multIndex !== undefined) ratio *= 1 + stats[multIndex] / 100
+
+  const basis = basisType === 'DEF' ? final.def : basisType === 'HP' ? final.hp : final.atk
+  const base = (basis * ratio) / 100
+  const elemFactor = elementFactor(stats, elements)
+  const categoryStat = overload ? null : CATEGORY_STAT[category]
+  const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
+  const generalFactor = Math.max(
+    0,
+    1 +
+      (final.damageBonus +
+        categoryBonus +
+        (overload ? final.overloadDmg : 0) +
+        final.vulnerability) /
+        100,
+  )
+  const strengthFactor = overload
+    ? Math.max(1, 1 + final.overload / 100)
+    : 1 + final.overload / 4000
+  const critRate = overload ? final.overloadCrit : final.critRate
+  const critMult = overload ? 2 : final.critDmg
+  const critFactor = 1 + critRate * (critMult - 1)
+  const damage = base * defFactor * elemFactor * generalFactor * strengthFactor * critFactor
+
+  return {
+    category,
+    share,
+    ratio,
+    basis: basisType,
+    damage,
+    defFactor,
+    elementFactor: elemFactor,
+    generalFactor,
+    strengthFactor,
+    critFactor,
+    critRate,
+    critMult,
+  }
+}
+
 export function damageOf(stats: Float64Array, character: Character, level: number): DamageResult {
   const final = finalStats(stats)
   const rotation = character.rotation
@@ -220,53 +275,90 @@ export function damageOf(stats: Float64Array, character: Character, level: numbe
   for (const component of rotation.components as RotationComponent[]) {
     const overload = component.category === '超限'
     const marks = component.overloadMarks ?? 0
-    let ratio = overload ? 40 * marks : rotation.nominal * component.share
+    const ratio = overload ? 40 * marks : rotation.nominal * component.share
     if (ratio <= 0) continue
 
-    const multIndex = MULT_INDEX[component.category]
-    if (multIndex !== undefined) ratio *= 1 + stats[multIndex] / 100
-
-    const basis =
-      component.basis === 'DEF' ? final.def : component.basis === 'HP' ? final.hp : final.atk
-    const base = (basis * ratio) / 100
-    const elemFactor = elementFactor(stats, component.elements)
-    const categoryStat = overload ? null : CATEGORY_STAT[component.category]
-    const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
-    const generalFactor = Math.max(
-      0,
-      1 +
-        (final.damageBonus +
-          categoryBonus +
-          (overload ? final.overloadDmg : 0) +
-          final.vulnerability) /
-          100,
+    components.push(
+      evaluateComponent(
+        stats,
+        final,
+        defFactor,
+        ratio,
+        component.category,
+        component.basis,
+        component.elements,
+        overload,
+        component.share,
+      ),
     )
-    const strengthFactor = overload
-      ? Math.max(1, 1 + final.overload / 100)
-      : 1 + final.overload / 4000
-    const critRate = overload ? final.overloadCrit : final.critRate
-    const critMult = overload ? 2 : final.critDmg
-    const critFactor = 1 + critRate * (critMult - 1)
-    const damage = base * defFactor * elemFactor * generalFactor * strengthFactor * critFactor
-
-    components.push({
-      category: component.category,
-      share: component.share,
-      ratio,
-      basis: component.basis,
-      damage,
-      defFactor,
-      elementFactor: elemFactor,
-      generalFactor,
-      strengthFactor,
-      critFactor,
-      critRate,
-      critMult,
-    })
   }
 
   const total = components.reduce((sum, component) => sum + component.damage, 0)
   return { total, components, stats: final, setBonuses: [] }
+}
+
+/**
+ * Damage of one skill/combo cast, plus the same cast at the skill's full
+ * consumable-mark count.  Mark riders are the same 40%-ATK overload hit used
+ * by the rotation, so no separate formula is introduced.
+ */
+export function comboDamage(
+  stats: Float64Array,
+  character: Character,
+  level: number,
+  combo: CharacterCombo,
+  skillLevel: number,
+): ComboDamageResult {
+  const final = finalStats(stats)
+  const defFactor = defenseFactor(stats, level)
+  const index = Math.max(1, Math.min(combo.multipliers.length, Math.round(skillLevel))) - 1
+  const multiplier = combo.multipliers[index] ?? combo.multipliers[combo.multipliers.length - 1] ?? 0
+  const elements =
+    character.rotation.components.find((component) => component.category === combo.category)
+      ?.elements ??
+    character.rotation.components[0]?.elements ??
+    ([[character.mainElement, 1]] as [string, number][])
+
+  const base = evaluateComponent(
+    stats,
+    final,
+    defFactor,
+    multiplier,
+    combo.category,
+    combo.basis,
+    elements,
+    false,
+    0,
+  )
+  const marks = Math.max(0, Math.min(99, combo.markMax || combo.markCost || 0))
+  let fullDamage = base.damage
+  if (marks > 0) {
+    const overload = evaluateComponent(
+      stats,
+      final,
+      defFactor,
+      40 * marks,
+      '超限',
+      'ATK',
+      elements,
+      true,
+      0,
+    )
+    fullDamage += overload.damage
+  }
+
+  return {
+    id: combo.id,
+    name: combo.name,
+    category: combo.category,
+    multiplier,
+    baseDamage: base.damage,
+    fullDamage,
+    markCost: combo.markCost || 0,
+    markMax: combo.markMax || 0,
+    markGain: combo.markGain || 0,
+    note: combo.note || '',
+  }
 }
 
 /**
