@@ -114,7 +114,16 @@ export function sumEntryStats(levelStats: Float64Array[][], levels: Uint8Array):
 export function combinedEntryLevels(
   dataset: Dataset,
   items: Equipment[],
-): { levels: Uint8Array; entries: { id: string; name: string; level: number; maxLevel: number }[] } {
+): {
+  levels: Uint8Array
+  entries: {
+    id: string
+    name: string
+    level: number
+    maxLevel: number
+    hasLv10Passive: boolean
+  }[]
+} {
   const levels = new Uint8Array(dataset.entryTables.length)
   const indexOf = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
   for (const item of items) {
@@ -134,6 +143,7 @@ export function combinedEntryLevels(
         name: table.name,
         level: levels[index],
         maxLevel: table.maxLevel,
+        hasLv10Passive: table.hasLv10Passive,
       })
     }
   }

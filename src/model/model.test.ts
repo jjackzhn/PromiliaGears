@@ -94,6 +94,18 @@ describe('equipment stats', () => {
     expect(stats[IDX['5']]).toBeCloseTo(0, 5)
   })
 
+  it('flags only affixes with a Lv10 extra passive', () => {
+    const flags = Object.fromEntries(
+      dataset.entryTables.map((table) => [table.id, table.hasLv10Passive]),
+    )
+    expect(flags['1001']).toBe(true) // 累势
+    expect(flags['1003']).toBe(true) // 壁立
+    expect(flags['1005']).toBe(true) // 生息
+    expect(flags['1007']).toBe(true) // 超限强度
+    expect(flags['1002']).toBe(false) // 猛击：纯数值成长
+    expect(flags['1004']).toBe(false) // 坚守：纯数值成长
+  })
+
   it('sums affix levels across pieces and applies the Lv10 breakpoint', () => {
     const top = dataset.equipment.find((entry) => entry.id === '1460111')! // 坚守 Lv6
     const other = dataset.equipment.find((entry) => entry.id === '1460911')! // 坚守 Lv4

@@ -151,6 +151,7 @@ export interface EntryTable {
   id: string
   name: string
   maxLevel: number
+  hasLv10Passive: boolean
   levels: EntryLevel[]
 }
 
@@ -247,6 +248,7 @@ export interface CandidateEntry {
   name: string
   level: number
   maxLevel: number
+  hasLv10Passive: boolean
 }
 
 export interface Candidate {

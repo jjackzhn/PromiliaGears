@@ -636,10 +636,20 @@ def build_entry_tables(loadout: dict, used_ids: set[str]) -> list[dict]:
             })
         if not levels:
             continue
+        # A few affixes add an extra passive sentence at Lv10 (累势/壁立/生息/
+        # 超限强度).  Pure numeric growth keeps the same sentence count.
+        before = next((x for x in levels if x["level"] == 9), None)
+        at_ten = next((x for x in levels if x["level"] == 10), None)
+        has_lv10_passive = False
+        if before and at_ten:
+            before_parts = [part for part in CLAUSE_SPLIT.split(before["desc"]) if part.strip()]
+            ten_parts = [part for part in CLAUSE_SPLIT.split(at_ten["desc"]) if part.strip()]
+            has_lv10_passive = len(ten_parts) > len(before_parts)
         tables.append({
             "id": eid,
             "name": levels[-1]["name"],
             "maxLevel": levels[-1]["level"],
+            "hasLv10Passive": has_lv10_passive,
             "levels": levels,
         })
     return sorted(tables, key=lambda x: int(x["id"]))

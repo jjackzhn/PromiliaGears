@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, soulElementCompatible } from './model/loadout'
 import type {
@@ -79,6 +79,23 @@ type WorkerMessage =
   | { type: 'result'; result: OptimizeResponse; seq?: number }
   | { type: 'error'; message: string; seq?: number }
 
+interface AffixHoverPayload {
+  id: string
+  level: number
+  scope: '单件' | '合计'
+}
+
+interface AffixTooltipState {
+  name: string
+  level: number
+  maxLevel: number
+  desc: string
+  scope: '单件' | '合计'
+  hasLv10Passive: boolean
+  x: number
+  y: number
+}
+
 interface ResultCardProps {
   candidate: Candidate
   rank: number
@@ -87,6 +104,8 @@ interface ResultCardProps {
   dataset: Dataset
   expanded: boolean
   onToggle: () => void
+  onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
+  onEntryLeave: () => void
 }
 
 function ResultCard({
@@ -97,6 +116,8 @@ function ResultCard({
   dataset,
   expanded,
   onToggle,
+  onEntryHover,
+  onEntryLeave,
 }: ResultCardProps) {
   const relative = bestScore > 0 ? (candidate.score / bestScore) * 100 : 100
   const setDetails = candidate.setBonuses.map((bonus) => {
@@ -161,12 +182,27 @@ function ResultCard({
               </div>
             </div>
             <div className="item-entries">
-              {item.entries.slice(0, 3).map((entry) => (
-                <span key={`${entry.id}-${entry.star}`}>
-                  {entry.name}
-                  <b>Lv{entry.level}</b>
-                </span>
-              ))}
+              {item.entries.slice(0, 3).map((entry) => {
+                const table = dataset.entryTables.find((item) => item.id === entry.id)
+                const unlocked = Boolean(
+                  table?.hasLv10Passive && entry.level >= 10,
+                )
+                return (
+                  <span
+                    key={`${entry.id}-${entry.star}`}
+                    onMouseEnter={(event) =>
+                      onEntryHover(
+                        { id: entry.id, level: entry.level, scope: '单件' },
+                        event,
+                      )
+                    }
+                    onMouseLeave={onEntryLeave}
+                  >
+                    {entry.name}
+                    <b className={unlocked ? 'is-unlocked' : ''}>Lv{entry.level}</b>
+                  </span>
+                )
+              })}
             </div>
           </div>
         ))}
@@ -291,9 +327,23 @@ function ResultCard({
             <h4>装备词条总等级</h4>
             <div className="entry-level-list">
               {candidate.entries.map((entry) => (
-                <div className="entry-level" key={entry.id}>
+                <div
+                  className="entry-level"
+                  key={entry.id}
+                  onMouseEnter={(event) =>
+                    onEntryHover(
+                      { id: entry.id, level: entry.level, scope: '合计' },
+                      event,
+                    )
+                  }
+                  onMouseLeave={onEntryLeave}
+                >
                   <span>{entry.name}</span>
-                  <b className={entry.level >= 10 ? 'is-max' : ''}>
+                  <b
+                    className={
+                      entry.hasLv10Passive && entry.level >= 10 ? 'is-max' : ''
+                    }
+                  >
                     Lv{entry.level}
                     <i>/{entry.maxLevel}</i>
                   </b>
@@ -323,6 +373,7 @@ export default function App() {
   const [result, setResult] = useState<OptimizeResponse | null>(null)
   const [expanded, setExpanded] = useState<number | null>(0)
   const [dirty, setDirty] = useState(false)
+  const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
   const workerRef = useRef<Worker | null>(null)
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
@@ -475,6 +526,35 @@ export default function App() {
   }
 
   const bestScore = result?.candidates[0]?.score ?? 0
+
+  const showAffixTip = useCallback(
+    (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
+      if (!dataset) return
+      const table = dataset.entryTables.find((item) => item.id === entry.id)
+      const maxLevel = table?.maxLevel ?? entry.level
+      const level = Math.max(1, Math.min(entry.level, maxLevel))
+      setAffixTip({
+        name: table?.name ?? entry.id,
+        level,
+        maxLevel,
+        desc: table?.levels[level - 1]?.desc ?? '暂无该等级描述',
+        scope: entry.scope,
+        hasLv10Passive: table?.hasLv10Passive ?? false,
+        x: event.clientX,
+        y: event.clientY,
+      })
+    },
+    [dataset],
+  )
+  const hideAffixTip = useCallback(() => setAffixTip(null), [])
+  const tipLeft = affixTip
+    ? Math.min(affixTip.x + 14, Math.max(8, window.innerWidth - 330))
+    : 0
+  const tipTop = affixTip
+    ? affixTip.y > window.innerHeight - 220
+      ? Math.max(8, affixTip.y - 180)
+      : affixTip.y + 16
+    : 0
 
   if (error && !dataset) {
     return (
@@ -743,6 +823,8 @@ export default function App() {
                   dataset={dataset!}
                   expanded={expanded === index}
                   onToggle={() => setExpanded(expanded === index ? null : index)}
+                  onEntryHover={showAffixTip}
+                  onEntryLeave={hideAffixTip}
                 />
               ))}
             </div>
@@ -785,6 +867,28 @@ export default function App() {
           </section>
         </section>
       </main>
+
+      {affixTip ? (
+        <div className="affix-tooltip" style={{ left: tipLeft, top: tipTop }} role="tooltip">
+          <div className="affix-tooltip-name">
+            <span>{affixTip.name}</span>
+            <b>
+              Lv{affixTip.level}
+              <i>/{affixTip.maxLevel}</i> · {affixTip.scope}
+            </b>
+          </div>
+          <div className="affix-tooltip-effect">{affixTip.desc}</div>
+          {affixTip.hasLv10Passive ? (
+            <div
+              className={`affix-tooltip-note ${
+                affixTip.level >= 10 ? 'is-active' : ''
+              }`}
+            >
+              {affixTip.level >= 10 ? 'Lv10 额外被动已生效' : 'Lv10 解锁额外被动'}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
