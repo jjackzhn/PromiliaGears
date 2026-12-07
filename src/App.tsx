@@ -32,6 +32,17 @@ const RARITY_LABEL: Record<number, string> = { 4: '四星', 5: '五星' }
 // 大月卡（付费战令）灵子，按名称固定标记；id 对照 promilia.wiki。
 const DELUXE_SOUL_IDS = new Set(['10237', '10238', '10239', '10240', '10241'])
 
+// Fixed level stops.  Rank IX stops before the three level-100 ascensions;
+// rank XII includes all twelve ranks.
+const LEVEL_STOPS = [
+  { level: 60, rankLimit: 12, short: '60', label: 'Lv.60' },
+  { level: 70, rankLimit: 12, short: '70', label: 'Lv.70' },
+  { level: 80, rankLimit: 12, short: '80', label: 'Lv.80' },
+  { level: 90, rankLimit: 12, short: '90', label: 'Lv.90' },
+  { level: 100, rankLimit: 9, short: '100 IX', label: 'Lv.100 · 临阶IX' },
+  { level: 100, rankLimit: 12, short: '100 XII', label: 'Lv.100 · 临阶XII' },
+] as const
+
 function formatInt(value: number): string {
   return Math.round(value).toLocaleString('zh-CN')
 }
@@ -358,7 +369,7 @@ export default function App() {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [characterId, setCharacterId] = useState('101003')
-  const [level, setLevel] = useState(100)
+  const [levelIndex, setLevelIndex] = useState(LEVEL_STOPS.length - 1)
   const [grade, setGrade] = useState(0)
   const [soulId, setSoulId] = useState<string | null>(null)
   const [soulStar, setSoulStar] = useState(0)
@@ -373,6 +384,10 @@ export default function App() {
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
   const pendingRequest = useRef<OptimizeRequest | null>(null)
+
+  const levelStage = LEVEL_STOPS[levelIndex]
+  const level = levelStage.level
+  const rankLimit = levelStage.rankLimit
 
   useEffect(() => {
     loadDataset()
@@ -450,6 +465,7 @@ export default function App() {
       soulId: preferred?.id ?? null,
       soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
       level,
+      rankLimit,
       mode,
     })
     // Only bootstrap once per dataset load; later changes are explicit.
@@ -520,7 +536,15 @@ export default function App() {
 
   const solve = () => {
     if (!character) return
-    runSolve({ characterId: character.id, grade, soulId, soulStar, level, mode })
+    runSolve({
+      characterId: character.id,
+      grade,
+      soulId,
+      soulStar,
+      level,
+      rankLimit,
+      mode,
+    })
   }
 
   const bestScore = result?.candidates[0]?.score ?? 0
@@ -640,31 +664,40 @@ export default function App() {
               <h2>等级与定弦</h2>
             </div>
             <div className="level-row">
-              <div className="level-badge">Lv.{level}</div>
+              <div className="level-badge">{levelStage.label}</div>
               <input
                 className="level-range"
                 type="range"
-                min={1}
-                max={100}
-                value={level}
-                style={{ '--level-progress': `${level}%` } as CSSProperties}
+                min={0}
+                max={LEVEL_STOPS.length - 1}
+                step={1}
+                value={levelIndex}
+                aria-valuetext={levelStage.label}
+                style={
+                  {
+                    '--level-progress': `${(levelIndex / (LEVEL_STOPS.length - 1)) * 100}%`,
+                  } as CSSProperties
+                }
                 onChange={(event) => {
-                  setLevel(Number(event.target.value))
+                  setLevelIndex(Number(event.target.value))
                   markDirty()
                 }}
               />
-              <input
-                className="level-input"
-                type="number"
-                min={1}
-                max={100}
-                value={level}
-                onChange={(event) => {
-                  const next = Math.max(1, Math.min(100, Number(event.target.value) || 1))
-                  setLevel(next)
-                  markDirty()
-                }}
-              />
+            </div>
+            <div className="level-stops">
+              {LEVEL_STOPS.map((stop, index) => (
+                <button
+                  key={stop.label}
+                  className={index === levelIndex ? 'active' : ''}
+                  title={stop.label}
+                  onClick={() => {
+                    setLevelIndex(index)
+                    markDirty()
+                  }}
+                >
+                  {stop.short}
+                </button>
+              ))}
             </div>
             <div className="grade-row">
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
@@ -683,7 +716,7 @@ export default function App() {
             </div>
             <p className="field-hint">
               {grade === 0
-                ? '未定弦。角色星赐、临阶按当前等级拉满。'
+                ? '未定弦。角色星赐与临阶按当前挡位计入。'
                 : `${selectedGrade?.name ?? `定弦 ${grade}`}：${selectedGrade?.desc || '已计入定弦属性与效果。'}`}
             </p>
           </section>
@@ -812,7 +845,7 @@ export default function App() {
               <h2>最优五套装备</h2>
               <p>
                 {character
-                  ? `${character.name} · ${character.profession} · Lv.${level} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
+                  ? `${character.name} · ${character.profession} · ${levelStage.label} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
                   : '选择角色后开始解算'}
               </p>
             </div>

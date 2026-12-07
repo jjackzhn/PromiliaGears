@@ -17,6 +17,7 @@ export function characterStats(
   grade: number,
   level: number,
   mode: OptimizeMode,
+  rankLimit = 12,
 ): Float64Array {
   const stats = newStats()
   const clamped = Math.max(1, Math.min(100, Math.round(level)))
@@ -24,7 +25,7 @@ export function characterStats(
   addRawMap(stats, character.base[clamped - 1])
 
   for (const rank of character.ranks) {
-    if (rank.levelLimit > clamped) break
+    if (rank.levelLimit > clamped || rank.rank > rankLimit) break
     addRawMap(stats, rank.attrs)
     for (const rune of rank.runes) addRawMap(stats, rune.attrs)
   }
@@ -192,8 +193,9 @@ export function fixedStats(
   level: number,
   mode: OptimizeMode,
   soulStar?: number,
+  rankLimit = 12,
 ): Float64Array {
-  const stats = characterStats(character, grade, level, mode)
+  const stats = characterStats(character, grade, level, mode, rankLimit)
   const soulPart = soulStats(soul, level, mode, character, soulStar)
   for (let index = 0; index < stats.length; index += 1) stats[index] += soulPart[index]
   return stats

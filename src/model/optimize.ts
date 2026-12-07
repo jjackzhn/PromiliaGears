@@ -100,7 +100,15 @@ export function optimize(
     return levels
   }
 
-  const fixed = fixedStats(character, soul, grade, level, mode, request.soulStar)
+  const fixed = fixedStats(
+    character,
+    soul,
+    grade,
+    level,
+    mode,
+    request.soulStar,
+    request.rankLimit,
+  )
 
   // 16 weapons × 10 tops × 10 bottoms = 1600
   const armor: ArmorCombo[] = []

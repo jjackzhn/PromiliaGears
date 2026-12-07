@@ -54,6 +54,13 @@ describe('character panel', () => {
     expect(stable.elements['火']).toBeCloseTo(0, 3)
   })
 
+  it('stops at rank IX for the Lv100 rank-IX stage', () => {
+    const full = finalStats(characterStats(character('101003'), 0, 100, 'max', 12))
+    const rankNine = finalStats(characterStats(character('101003'), 0, 100, 'max', 9))
+    expect(rankNine.atk).toBeLessThan(full.atk)
+    expect(rankNine.hp).toBeLessThan(full.hp)
+  })
+
   it('uses the selected soul star grade', () => {
     const dark = character('101014')
     const zero = finalStats(soulStats(soul('10083'), 100, 'max', dark, 0))

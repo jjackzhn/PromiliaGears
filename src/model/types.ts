@@ -269,6 +269,7 @@ export interface OptimizeRequest {
   soulId: string | null
   soulStar?: number
   level: number
+  rankLimit?: number
   mode: OptimizeMode
   seq?: number
 }

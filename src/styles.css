@@ -312,7 +312,7 @@ a:hover {
 
 .level-row {
   display: grid;
-  grid-template-columns: auto 1fr 58px;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 12px;
 }
@@ -361,6 +361,36 @@ a:hover {
   background: var(--gold-bright);
   box-shadow: 0 0 12px rgba(231, 195, 124, 0.55);
   cursor: pointer;
+}
+
+.level-stops {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+  margin-top: 9px;
+}
+
+.level-stops button {
+  flex: 1;
+  padding: 3px 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 9px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.level-stops button:hover {
+  color: var(--gold-dim);
+}
+
+.level-stops button.active {
+  border-color: rgba(212, 175, 55, 0.28);
+  background: rgba(212, 175, 55, 0.08);
+  color: var(--gold);
 }
 
 .level-input {
