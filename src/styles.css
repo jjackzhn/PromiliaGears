@@ -317,12 +317,11 @@ a:hover {
   gap: 12px;
 }
 
-.level-badge {
-  font-family: "Noto Serif SC", "Songti SC", serif;
-  font-size: 18px;
-  color: var(--gold);
+.level-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted-2);
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .level-range {
@@ -363,51 +362,26 @@ a:hover {
   cursor: pointer;
 }
 
-.level-stops {
-  display: flex;
-  justify-content: space-between;
-  gap: 3px;
-  margin-top: 9px;
-}
-
-.level-stops button {
-  flex: 1;
-  padding: 3px 2px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
+.level-rank-note {
+  margin: 9px 0 0;
+  font-size: 9.5px;
+  line-height: 1.65;
   color: var(--muted-2);
-  font-size: 9px;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: all 140ms ease;
-}
-
-.level-stops button:hover {
-  color: var(--gold-dim);
-}
-
-.level-stops button.active {
-  border-color: rgba(212, 175, 55, 0.28);
-  background: rgba(212, 175, 55, 0.08);
-  color: var(--gold);
-}
-
-.level-input {
-  width: 58px;
-  padding: 6px 7px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(5, 9, 19, 0.75);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 .grade-row {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: auto repeat(7, 1fr);
+  align-items: center;
   gap: 6px;
   margin-top: 14px;
+}
+
+.grade-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--muted-2);
+  white-space: nowrap;
 }
 
 .grade-chip {

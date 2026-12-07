@@ -35,12 +35,12 @@ const DELUXE_SOUL_IDS = new Set(['10237', '10238', '10239', '10240', '10241'])
 // Fixed level stops.  Rank IX stops before the three level-100 ascensions;
 // rank XII includes all twelve ranks.
 const LEVEL_STOPS = [
-  { level: 60, rankLimit: 12, short: '60', label: 'Lv.60' },
-  { level: 70, rankLimit: 12, short: '70', label: 'Lv.70' },
-  { level: 80, rankLimit: 12, short: '80', label: 'Lv.80' },
-  { level: 90, rankLimit: 12, short: '90', label: 'Lv.90' },
-  { level: 100, rankLimit: 9, short: '100 IX', label: 'Lv.100 · 临阶IX' },
-  { level: 100, rankLimit: 12, short: '100 XII', label: 'Lv.100 · 临阶XII' },
+  { level: 60, rankLimit: 5, rankLabel: 'V', label: 'Lv.60' },
+  { level: 70, rankLimit: 6, rankLabel: 'VI', label: 'Lv.70' },
+  { level: 80, rankLimit: 7, rankLabel: 'VII', label: 'Lv.80' },
+  { level: 90, rankLimit: 8, rankLabel: 'VIII', label: 'Lv.90' },
+  { level: 100, rankLimit: 9, rankLabel: 'IX', label: 'Lv.100' },
+  { level: 100, rankLimit: 12, rankLabel: 'XII', label: 'Lv.100' },
 ] as const
 
 function formatInt(value: number): string {
@@ -661,10 +661,10 @@ export default function App() {
           <section className="control-section">
             <div className="section-heading">
               <span className="eyebrow">02</span>
-              <h2>等级与定弦</h2>
+              <h2>角色练度</h2>
             </div>
             <div className="level-row">
-              <div className="level-badge">{levelStage.label}</div>
+              <span className="level-label">等级</span>
               <input
                 className="level-range"
                 type="range"
@@ -672,7 +672,7 @@ export default function App() {
                 max={LEVEL_STOPS.length - 1}
                 step={1}
                 value={levelIndex}
-                aria-valuetext={levelStage.label}
+                aria-valuetext={`${levelStage.label}，临阶${levelStage.rankLabel}`}
                 style={
                   {
                     '--level-progress': `${(levelIndex / (LEVEL_STOPS.length - 1)) * 100}%`,
@@ -684,22 +684,11 @@ export default function App() {
                 }}
               />
             </div>
-            <div className="level-stops">
-              {LEVEL_STOPS.map((stop, index) => (
-                <button
-                  key={stop.label}
-                  className={index === levelIndex ? 'active' : ''}
-                  title={stop.label}
-                  onClick={() => {
-                    setLevelIndex(index)
-                    markDirty()
-                  }}
-                >
-                  {stop.short}
-                </button>
-              ))}
-            </div>
+            <p className="level-rank-note">
+              角色星赐与临阶按当前等级计入。目前临阶{levelStage.rankLabel}。
+            </p>
             <div className="grade-row">
+              <span className="grade-label">定弦</span>
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
                 <button
                   key={value}
@@ -716,7 +705,7 @@ export default function App() {
             </div>
             <p className="field-hint">
               {grade === 0
-                ? '未定弦。角色星赐与临阶按当前挡位计入。'
+                ? '未定弦。'
                 : `${selectedGrade?.name ?? `定弦 ${grade}`}：${selectedGrade?.desc || '已计入定弦属性与效果。'}`}
             </p>
           </section>
@@ -845,7 +834,7 @@ export default function App() {
               <h2>最优五套装备</h2>
               <p>
                 {character
-                  ? `${character.name} · ${character.profession} · ${levelStage.label} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
+                  ? `${character.name} · ${character.profession} · ${levelStage.label} · 临阶${levelStage.rankLabel} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
                   : '选择角色后开始解算'}
               </p>
             </div>
