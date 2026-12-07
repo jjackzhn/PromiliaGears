@@ -361,6 +361,7 @@ export default function App() {
   const [level, setLevel] = useState(100)
   const [grade, setGrade] = useState(0)
   const [soulId, setSoulId] = useState<string | null>(null)
+  const [soulStar, setSoulStar] = useState(0)
   const [mode, setMode] = useState<OptimizeMode>('max')
   const [solving, setSolving] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -440,12 +441,14 @@ export default function App() {
       souls[0] ??
       null
     setSoulId(preferred?.id ?? null)
+    setSoulStar(preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0)
     if (bootstrapped.current) return
     bootstrapped.current = true
     runSolve({
       characterId: character.id,
       grade,
       soulId: preferred?.id ?? null,
+      soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
       level,
       mode,
     })
@@ -479,7 +482,7 @@ export default function App() {
   )
   const selectedGrade = character?.grades.find((entry) => entry.grade === grade)
   const selectedSoulGrade = selectedSoul
-    ? selectedSoul.grades.find((entry) => entry.grade === (selectedSoul.rarity >= 5 ? 0 : 4))
+    ? selectedSoul.grades.find((entry) => entry.grade === soulStar)
     : null
   const selectedSoulTags =
     selectedSoul && character ? soulTags(selectedSoul, character) : []
@@ -510,13 +513,14 @@ export default function App() {
       nextSouls[0] ??
       null
     setSoulId(preferred?.id ?? null)
+    setSoulStar(preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0)
     setResult(null)
     setDirty(true)
   }
 
   const solve = () => {
     if (!character) return
-    runSolve({ characterId: character.id, grade, soulId, level, mode })
+    runSolve({ characterId: character.id, grade, soulId, soulStar, level, mode })
   }
 
   const bestScore = result?.candidates[0]?.score ?? 0
@@ -693,7 +697,10 @@ export default function App() {
               <select
                 value={soulId ?? ''}
                 onChange={(event) => {
-                  setSoulId(event.target.value || null)
+                  const value = event.target.value
+                  const next = souls.find((entry) => entry.id === value) ?? null
+                  setSoulId(value || null)
+                  setSoulStar(next ? (next.rarity >= 5 ? 0 : 4) : 0)
                   markDirty()
                 }}
               >
@@ -710,19 +717,41 @@ export default function App() {
                 })}
               </select>
               {selectedSoul ? (
-                <div className="soul-preview">
-                  <img src={soulUrl(selectedSoul)} alt={selectedSoul.name} />
-                  <div>
-                    <div className="soul-name">
-                      {selectedSoul.name}
-                      <span>
-                        {RARITY_LABEL[selectedSoul.rarity]} · Lv.{level}
-                        {selectedSoulTags.length ? ` · ${selectedSoulTags.join(' · ')}` : ''}
-                      </span>
+                <>
+                  <div className="soul-preview">
+                    <img src={soulUrl(selectedSoul)} alt={selectedSoul.name} />
+                    <div>
+                      <div className="soul-name">
+                        {selectedSoul.name}
+                        <span>
+                          {RARITY_LABEL[selectedSoul.rarity]} · Lv.{level} · ★{soulStar}
+                          {selectedSoulTags.length ? ` · ${selectedSoulTags.join(' · ')}` : ''}
+                        </span>
+                      </div>
+                      <p>{selectedSoulGrade?.desc ?? selectedSoul.text}</p>
                     </div>
-                    <p>{selectedSoulGrade?.desc ?? selectedSoul.text}</p>
                   </div>
-                </div>
+                  <div className="soul-star-row">
+                    <span>升星</span>
+                    <input
+                      className="level-range soul-star-range"
+                      type="range"
+                      min={0}
+                      max={4}
+                      step={1}
+                      value={soulStar}
+                      style={{ '--level-progress': `${(soulStar / 4) * 100}%` } as CSSProperties}
+                      onChange={(event) => {
+                        setSoulStar(Number(event.target.value))
+                        markDirty()
+                      }}
+                    />
+                    <b>★{soulStar}</b>
+                  </div>
+                  <p className="field-hint">
+                    四星灵子默认满星（★4），五星灵子默认 0 星（★0）；可拖动调整当前技能阶段。
+                  </p>
+                </>
               ) : (
                 <p className="field-hint">不携带灵子时，仅计算角色本体与装备。</p>
               )}

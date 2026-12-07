@@ -46,6 +46,7 @@ export function soulStats(
   level: number,
   mode: OptimizeMode,
   character?: Character,
+  star?: number,
 ): Float64Array {
   const stats = newStats()
   if (!soul) return stats
@@ -61,7 +62,8 @@ export function soulStats(
     addRawMap(stats, rank.bonus)
   }
 
-  const wanted = soul.rarity >= 5 ? 0 : 4
+  const fallback = soul.rarity >= 5 ? 0 : 4
+  const wanted = Math.max(0, Math.min(4, Math.round(star ?? fallback)))
   for (const grade of soul.grades) {
     if (grade.grade !== wanted) continue
     addRawMap(stats, grade.attrs)
@@ -189,9 +191,10 @@ export function fixedStats(
   grade: number,
   level: number,
   mode: OptimizeMode,
+  soulStar?: number,
 ): Float64Array {
   const stats = characterStats(character, grade, level, mode)
-  const soulPart = soulStats(soul, level, mode, character)
+  const soulPart = soulStats(soul, level, mode, character, soulStar)
   for (let index = 0; index < stats.length; index += 1) stats[index] += soulPart[index]
   return stats
 }

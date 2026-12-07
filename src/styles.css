@@ -465,6 +465,27 @@ a:hover {
   overflow: hidden;
 }
 
+.soul-star-row {
+  display: grid;
+  grid-template-columns: auto 1fr 34px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.soul-star-row > span {
+  font-size: 10px;
+  color: var(--muted-2);
+}
+
+.soul-star-row b {
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gold);
+  text-align: right;
+}
+
 .mode-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

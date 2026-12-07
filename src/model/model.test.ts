@@ -54,6 +54,14 @@ describe('character panel', () => {
     expect(stable.elements['火']).toBeCloseTo(0, 3)
   })
 
+  it('uses the selected soul star grade', () => {
+    const dark = character('101014')
+    const zero = finalStats(soulStats(soul('10083'), 100, 'max', dark, 0))
+    const four = finalStats(soulStats(soul('10083'), 100, 'max', dark, 4))
+    expect(zero.atk).toBeCloseTo(635 * 1.22, 0)
+    expect(four.atk).toBeCloseTo(635 * 1.44, 0)
+  })
+
   it('gates element-triggered soul buffs', () => {
     const fire = character('101003') // 火 / 木
     const dark = character('101014') // 冰 / 暗

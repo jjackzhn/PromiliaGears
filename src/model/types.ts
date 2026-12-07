@@ -267,6 +267,7 @@ export interface OptimizeRequest {
   characterId: string
   grade: number
   soulId: string | null
+  soulStar?: number
   level: number
   mode: OptimizeMode
   seq?: number
