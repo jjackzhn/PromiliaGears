@@ -365,7 +365,7 @@ function ResultCard({
 export default function App() {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [characterId, setCharacterId] = useState('101003')
+  const [characterId, setCharacterId] = useState('')
   const [levelIndex, setLevelIndex] = useState(LEVEL_STOPS.length - 1)
   const [grade, setGrade] = useState(0)
   const [soulId, setSoulId] = useState<string | null>(null)
@@ -482,31 +482,22 @@ export default function App() {
   }, [dirty])
 
   useEffect(() => {
-    if (!dataset) return
-    const character = dataset.characters.find((entry) => entry.id === characterId)
-    if (!character) return
-    const souls = compatibleSouls(dataset, character)
+    if (!dataset || bootstrapped.current) return
+    const first = [...dataset.characters].sort((a, b) => b.rarity - a.rarity)[0]
+    if (!first) return
+    bootstrapped.current = true
+    setCharacterId(first.id)
+    const souls = compatibleSouls(dataset, first)
     const preferred =
-      souls.find((entry) => entry.id === character.signatureSoulId) ??
-      souls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, character)) ??
+      souls.find((entry) => entry.id === first.signatureSoulId) ??
+      souls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, first)) ??
       souls.find((entry) => entry.rarity === 5) ??
       souls[0] ??
       null
     setSoulId(preferred?.id ?? null)
     setSoulStar(preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0)
-    if (bootstrapped.current) return
-    bootstrapped.current = true
-    runSolve({
-      characterId: character.id,
-      grade,
-      soulId: preferred?.id ?? null,
-      soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
-      level,
-      rankLimit,
-      mode,
-    })
-    // Only bootstrap once per dataset load; later changes are explicit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The first solve is explicit: this effect only establishes the initial
+    // character/soul selection and never starts the optimizer.
   }, [dataset])
 
   const character = useMemo(
