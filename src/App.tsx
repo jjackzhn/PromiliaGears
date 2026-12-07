@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, soulElementCompatible } from './model/loadout'
@@ -378,6 +378,8 @@ export default function App() {
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
   const workerRef = useRef<Worker | null>(null)
+  const resultsRef = useRef<HTMLElement | null>(null)
+  const bannerRef = useRef<HTMLDivElement | null>(null)
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
   const pendingRequest = useRef<OptimizeRequest | null>(null)
@@ -420,6 +422,9 @@ export default function App() {
         setSolving(false)
         setProgress(1)
         setExpanded(0)
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        })
       } else {
         setError(message.message)
         setSolving(false)
@@ -440,6 +445,41 @@ export default function App() {
       workerRef.current = null
     }
   }, [runSolve])
+
+  useLayoutEffect(() => {
+    if (!dirty) return
+    const updateBannerPosition = () => {
+      const panel = resultsRef.current
+      const banner = bannerRef.current
+      if (!panel || !banner) return
+      const rect = panel.getBoundingClientRect()
+      const header = document.querySelector<HTMLElement>('.site-header')
+      const headerBottom = header?.getBoundingClientRect().bottom ?? 0
+      // The desktop header's right side is empty at the top; a full-width
+      // single-column layout would put the banner over the brand instead.
+      const top =
+        window.innerWidth <= 1000 ? Math.max(12, headerBottom + 12) : 12
+      banner.style.left = `${rect.left}px`
+      banner.style.width = `${rect.width}px`
+      banner.style.top = `${top}px`
+    }
+    updateBannerPosition()
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(updateBannerPosition)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', updateBannerPosition)
+    const observer = new ResizeObserver(updateBannerPosition)
+    if (resultsRef.current) observer.observe(resultsRef.current)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', updateBannerPosition)
+      observer.disconnect()
+    }
+  }, [dirty])
 
   useEffect(() => {
     if (!dataset) return
@@ -821,11 +861,30 @@ export default function App() {
             )}
             {solving ? <i className="progress-fill" style={{ width: `${progress * 100}%` }} /> : null}
           </button>
-          {dirty && result ? <p className="dirty-note">参数已变化，点击上方按钮重新解算。</p> : null}
           {error ? <p className="error-note">{error}</p> : null}
         </aside>
 
-        <section className="results-panel">
+        <section className="results-panel" ref={resultsRef}>
+          {dirty ? (
+            <div
+              className="refresh-banner"
+              ref={bannerRef}
+              style={{ left: 0, top: 0, width: 0 }}
+              role="status"
+            >
+              <div className="refresh-banner-copy">
+                <b>参数已变更</b>
+                <span>请重新计算当前条件下的最优装备。</span>
+              </div>
+              <button
+                className="refresh-banner-button"
+                onClick={solve}
+                disabled={!dataset || solving}
+              >
+                重新计算
+              </button>
+            </div>
+          ) : null}
           <div className="results-heading">
             <div>
               <span className="eyebrow">SOLUTION</span>

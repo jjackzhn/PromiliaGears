@@ -587,19 +587,88 @@ a:hover {
   transition: width 120ms linear;
 }
 
-.dirty-note,
 .error-note {
   margin: 10px 0 0;
   font-size: 11px;
   line-height: 1.5;
-}
-
-.dirty-note {
-  color: var(--gold-dim);
-}
-
-.error-note {
   color: var(--danger);
+}
+
+.refresh-banner {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid rgba(231, 195, 124, 0.42);
+  border-radius: 13px;
+  background:
+    linear-gradient(135deg, rgba(31, 34, 36, 0.97), rgba(9, 16, 30, 0.97)),
+    radial-gradient(500px 120px at 0% 0%, rgba(231, 195, 124, 0.12), transparent 70%);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px);
+  animation: banner-in 180ms ease both;
+}
+
+.refresh-banner-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.refresh-banner-copy b {
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+.refresh-banner-copy span {
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.refresh-banner-button {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid rgba(231, 195, 124, 0.55);
+  border-radius: 8px;
+  background: linear-gradient(160deg, rgba(231, 195, 124, 0.95), rgba(177, 132, 62, 0.9));
+  color: #191307;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.refresh-banner-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.refresh-banner-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .results-panel {
