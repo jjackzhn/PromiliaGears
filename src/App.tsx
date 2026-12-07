@@ -14,16 +14,17 @@ import type {
 
 const BASE = import.meta.env.BASE_URL
 
+// Sampled from the in-game element marks (promilia.wiki /media/element-marks).
 const ELEMENT_COLOR: Record<string, string> = {
-  火: '#ff7a59',
-  风: '#6ee7b7',
-  地: '#d6a35c',
-  木: '#86efac',
-  冰: '#7dd3fc',
-  水: '#60a5fa',
-  雷: '#c084fc',
-  光: '#fde68a',
-  暗: '#a78bfa',
+  火: '#ff6363',
+  风: '#ff9637',
+  地: '#ce875a',
+  木: '#a2db52',
+  冰: '#5ad7d3',
+  水: '#68beff',
+  雷: '#708bff',
+  光: '#e1ca29',
+  暗: '#8b64d9',
   无: '#cbd5e1',
 }
 
@@ -35,12 +36,12 @@ const DELUXE_SOUL_IDS = new Set(['10237', '10238', '10239', '10240', '10241'])
 // Fixed level stops.  Rank IX stops before the three level-100 ascensions;
 // rank XII includes all twelve ranks.
 const LEVEL_STOPS = [
-  { level: 60, rankLimit: 5, rankLabel: 'V', label: 'Lv.60' },
-  { level: 70, rankLimit: 6, rankLabel: 'VI', label: 'Lv.70' },
-  { level: 80, rankLimit: 7, rankLabel: 'VII', label: 'Lv.80' },
-  { level: 90, rankLimit: 8, rankLabel: 'VIII', label: 'Lv.90' },
-  { level: 100, rankLimit: 9, rankLabel: 'IX', label: 'Lv.100' },
-  { level: 100, rankLimit: 12, rankLabel: 'XII', label: 'Lv.100' },
+  { level: 60, rankLimit: 5, rankLabel: 'V', label: 'Lv.60', valueLabel: 'Lv.60' },
+  { level: 70, rankLimit: 6, rankLabel: 'VI', label: 'Lv.70', valueLabel: 'Lv.70' },
+  { level: 80, rankLimit: 7, rankLabel: 'VII', label: 'Lv.80', valueLabel: 'Lv.80' },
+  { level: 90, rankLimit: 8, rankLabel: 'VIII', label: 'Lv.90', valueLabel: 'Lv.90' },
+  { level: 100, rankLimit: 9, rankLabel: 'IX', label: 'Lv.100', valueLabel: 'Lv.100' },
+  { level: 100, rankLimit: 12, rankLabel: 'XII', label: 'Lv.100', valueLabel: 'Lv.100+' },
 ] as const
 
 function formatInt(value: number): string {
@@ -193,25 +194,21 @@ function ResultCard({
               </div>
             </div>
             <div className="item-entries">
-              {item.entries.slice(0, 3).map((entry) => {
-                const table = dataset.entryTables.find((item) => item.id === entry.id)
-                const special = Boolean(table?.hasLv10Passive)
-                return (
-                  <span
-                    key={`${entry.id}-${entry.star}`}
-                    onMouseEnter={(event) =>
-                      onEntryHover(
-                        { id: entry.id, level: entry.level, scope: '单件' },
-                        event,
-                      )
-                    }
-                    onMouseLeave={onEntryLeave}
-                  >
-                    {entry.name}
-                    <b className={special ? 'is-special' : ''}>Lv{entry.level}</b>
-                  </span>
-                )
-              })}
+              {item.entries.slice(0, 3).map((entry) => (
+                <span
+                  key={`${entry.id}-${entry.star}`}
+                  onMouseEnter={(event) =>
+                    onEntryHover(
+                      { id: entry.id, level: entry.level, scope: '单件' },
+                      event,
+                    )
+                  }
+                  onMouseLeave={onEntryLeave}
+                >
+                  {entry.name}
+                  <b>Lv{entry.level}</b>
+                </span>
+              ))}
             </div>
           </div>
         ))}
@@ -348,7 +345,7 @@ function ResultCard({
                   onMouseLeave={onEntryLeave}
                 >
                   <span>{entry.name}</span>
-                  <b className={entry.hasLv10Passive ? 'is-special' : ''}>
+                  <b className={entry.hasLv10Passive && entry.level >= 10 ? 'is-special' : ''}>
                     Lv{entry.level}
                     <i>/{entry.maxLevel}</i>
                   </b>
@@ -664,7 +661,7 @@ export default function App() {
               <h2>角色练度</h2>
             </div>
             <div className="level-row">
-              <span className="level-label">等级</span>
+              <span className="control-label">等级</span>
               <input
                 className="level-range"
                 type="range"
@@ -683,12 +680,13 @@ export default function App() {
                   markDirty()
                 }}
               />
+              <b className="level-value">{levelStage.valueLabel}</b>
             </div>
             <p className="level-rank-note">
               角色星赐与临阶按当前等级计入。目前临阶{levelStage.rankLabel}。
             </p>
             <div className="grade-row">
-              <span className="grade-label">定弦</span>
+              <span className="control-label">定弦</span>
               {[0, 1, 2, 3, 4, 5, 6].map((value) => (
                 <button
                   key={value}
@@ -754,7 +752,7 @@ export default function App() {
                     </div>
                   </div>
                   <div className="soul-star-row">
-                    <span>升星</span>
+                    <span className="control-label">升星</span>
                     <input
                       className="level-range soul-star-range"
                       type="range"
@@ -926,10 +924,12 @@ export default function App() {
           {affixTip.hasLv10Passive ? (
             <div
               className={`affix-tooltip-note ${
-                affixTip.level >= 10 ? 'is-active' : ''
+                affixTip.scope === '合计' && affixTip.level >= 10 ? 'is-active' : ''
               }`}
             >
-              {affixTip.level >= 10 ? 'Lv10 额外被动已生效' : 'Lv10 解锁额外被动'}
+              {affixTip.scope === '合计' && affixTip.level >= 10
+                ? 'Lv10 额外被动已生效'
+                : 'Lv10 解锁额外被动'}
             </div>
           ) : null}
         </div>
