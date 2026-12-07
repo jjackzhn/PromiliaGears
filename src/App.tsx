@@ -184,9 +184,7 @@ function ResultCard({
             <div className="item-entries">
               {item.entries.slice(0, 3).map((entry) => {
                 const table = dataset.entryTables.find((item) => item.id === entry.id)
-                const unlocked = Boolean(
-                  table?.hasLv10Passive && entry.level >= 10,
-                )
+                const special = Boolean(table?.hasLv10Passive)
                 return (
                   <span
                     key={`${entry.id}-${entry.star}`}
@@ -199,7 +197,7 @@ function ResultCard({
                     onMouseLeave={onEntryLeave}
                   >
                     {entry.name}
-                    <b className={unlocked ? 'is-unlocked' : ''}>Lv{entry.level}</b>
+                    <b className={special ? 'is-special' : ''}>Lv{entry.level}</b>
                   </span>
                 )
               })}
@@ -339,11 +337,7 @@ function ResultCard({
                   onMouseLeave={onEntryLeave}
                 >
                   <span>{entry.name}</span>
-                  <b
-                    className={
-                      entry.hasLv10Passive && entry.level >= 10 ? 'is-max' : ''
-                    }
-                  >
+                  <b className={entry.hasLv10Passive ? 'is-special' : ''}>
                     Lv{entry.level}
                     <i>/{entry.maxLevel}</i>
                   </b>

@@ -863,7 +863,7 @@ a:hover {
   font-weight: 500;
 }
 
-.item-entries b.is-unlocked {
+.item-entries b.is-special {
   color: var(--gold);
 }
 
@@ -1050,7 +1050,7 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.entry-level b.is-max {
+.entry-level b.is-special {
   color: var(--gold);
 }
 
