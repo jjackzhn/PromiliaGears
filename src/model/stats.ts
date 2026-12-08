@@ -1,7 +1,11 @@
 import type {
+  ActiveBuff,
   Character,
   CharacterCombo,
+  ComboBuffView,
   ComboDamageResult,
+  ComboElementDamage,
+  ComboFactors,
   DamageComponentResult,
   DamageResult,
   Effect,
@@ -297,10 +301,97 @@ export function damageOf(stats: Float64Array, character: Character, level: numbe
   return { total, components, stats: final, setBonuses: [] }
 }
 
+const STAT_CATEGORY: Record<string, string> = Object.fromEntries(
+  Object.entries(CATEGORY_STAT).map(([category, stat]) => [stat, category]),
+)
+
+function normalizeElements(
+  elements: [string, number][] | undefined,
+  fallback: [string, number][],
+): [string, number][] {
+  if (!elements?.length) return fallback
+  const total = elements.reduce((sum, [, share]) => sum + Math.max(0, share), 0)
+  if (total <= 0) return fallback
+  return elements.map(([element, share]) => [element, Math.max(0, share) / total])
+}
+
+function buffApplies(buff: ActiveBuff, combo: CharacterCombo, full: boolean): boolean {
+  if (buff.kind === 'overloadDmg') return full && (combo.markMax > 0 || combo.markCost > 0)
+  if (buff.kind === 'mult') return buff.skill === combo.category
+  if (buff.kind === 'elementVuln') {
+    return combo.elements.some(([element]) => element === buff.element)
+  }
+  if (buff.kind === 'stat' || buff.kind === 'main') {
+    const element = ELEMENT_NAMES[buff.stat ?? '']
+    if (element) return combo.elements.some(([name]) => name === element)
+    const category = STAT_CATEGORY[buff.stat ?? '']
+    if (category) return category === combo.category
+  }
+  return true
+}
+
+function buffViews(
+  buffs: ActiveBuff[],
+  combo: CharacterCombo,
+): ComboBuffView[] {
+  const views: ComboBuffView[] = []
+  for (const buff of buffs) {
+    const base = buffApplies(buff, combo, false)
+    const full = buffApplies(buff, combo, true)
+    if (!base && !full) continue
+    views.push({
+      label: buff.label,
+      value: buff.value,
+      source: buff.source,
+      scope: base ? 'base' : 'full',
+    })
+  }
+  return views
+}
+
+function comboFactors(
+  stats: Float64Array,
+  final: FinalStats,
+  defFactor: number,
+  category: string,
+  basisType: 'ATK' | 'DEF' | 'HP',
+  multiplier: number,
+  elementFactor: number,
+): ComboFactors {
+  const multIndex = MULT_INDEX[category]
+  const ratio = multiplier * (multIndex === undefined ? 1 : 1 + stats[multIndex] / 100)
+  const categoryStat = CATEGORY_STAT[category]
+  const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
+  const generalFactor = Math.max(
+    0,
+    1 + (final.damageBonus + categoryBonus + final.vulnerability) / 100,
+  )
+  const strengthFactor = 1 + final.overload / 4000
+  const critRate = final.critRate
+  const critMult = final.critDmg
+  return {
+    basis: basisType,
+    basisValue:
+      basisType === 'DEF' ? final.def : basisType === 'HP' ? final.hp : final.atk,
+    multiplier,
+    ratio,
+    defenseFactor: defFactor,
+    elementFactor,
+    generalFactor,
+    strengthFactor,
+    critFactor: 1 + critRate * (critMult - 1),
+    critRate,
+    critMult,
+  }
+}
+
 /**
  * Damage of one skill/combo cast, plus the same cast at the skill's full
  * consumable-mark count.  Mark riders are the same 40%-ATK overload hit used
  * by the rotation, so no separate formula is introduced.
+ *
+ * The full column also assumes "持有 N 枚 X 印记" conditionals are active.
+ * Holding/spending marks themselves are deliberately not modelled here.
  */
 export function comboDamage(
   stats: Float64Array,
@@ -308,30 +399,93 @@ export function comboDamage(
   level: number,
   combo: CharacterCombo,
   skillLevel: number,
+  buffs: ActiveBuff[] = [],
 ): ComboDamageResult {
   const final = finalStats(stats)
   const defFactor = defenseFactor(stats, level)
   const index = Math.max(1, Math.min(combo.multipliers.length, Math.round(skillLevel))) - 1
   const multiplier = combo.multipliers[index] ?? combo.multipliers[combo.multipliers.length - 1] ?? 0
-  const elements =
+  const fallbackElements =
     character.rotation.components.find((component) => component.category === combo.category)
       ?.elements ??
     character.rotation.components[0]?.elements ??
     ([[character.mainElement, 1]] as [string, number][])
-
-  const base = evaluateComponent(
-    stats,
-    final,
-    defFactor,
-    multiplier,
-    combo.category,
-    combo.basis,
-    elements,
-    false,
+  const elements = normalizeElements(combo.elements, fallbackElements)
+  const conditionals = combo.conditionals ?? []
+  const multIndex = MULT_INDEX[combo.category]
+  const categoryMultiplier = multIndex === undefined ? 1 : 1 + stats[multIndex] / 100
+  const basisValue =
+    combo.basis === 'DEF' ? final.def : combo.basis === 'HP' ? final.hp : final.atk
+  const categoryStat = CATEGORY_STAT[combo.category]
+  const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
+  const generalFactor = Math.max(
     0,
+    1 + (final.damageBonus + categoryBonus + final.vulnerability) / 100,
   )
+  const strengthFactor = 1 + final.overload / 4000
+  const critRate = final.critRate
+  const critMult = final.critDmg
+  const critFactor = 1 + critRate * (critMult - 1)
+  const unit =
+    (basisValue / 100) * defFactor * generalFactor * strengthFactor * critFactor
+
+  const split = (
+    elementBonusFor: (element: string) => number,
+    elementMultiplierFor: (element: string) => number,
+  ): { list: ComboElementDamage[]; total: number; weightedFactor: number } => {
+    const list = elements.map(([element, share]) => {
+      const elementBonus = elementBonusFor(element)
+      const elementFactor = Math.max(0, 1 + elementBonus / 100)
+      const elementMultiplier = elementMultiplierFor(element)
+      const damage = unit * elementMultiplier * categoryMultiplier * elementFactor
+      return {
+        element,
+        share,
+        multiplier: elementMultiplier,
+        damage,
+        elementFactor,
+        elementBonus,
+      }
+    })
+    const total = list.reduce((sum, entry) => sum + entry.damage, 0)
+    const weightedFactor = list.reduce(
+      (sum, entry) => sum + entry.share * entry.elementFactor,
+      0,
+    )
+    return { list, total, weightedFactor }
+  }
+
+  const base = split(
+    (element) => (final.elements[element] ?? 0) * 100,
+    (element) => multiplier * (elements.find(([name]) => name === element)?.[1] ?? 0),
+  )
+
+  const globalAdd = conditionals
+    .filter((entry) => entry.kind === 'multiplier' && !entry.element)
+    .reduce((sum, entry) => sum + entry.value, 0)
+  const elementAdds = new Map<string, number>()
+  const elementBonuses = new Map<string, number>()
+  for (const entry of conditionals) {
+    if (entry.kind === 'multiplier' && entry.element) {
+      elementAdds.set(entry.element, (elementAdds.get(entry.element) ?? 0) + entry.value)
+    }
+    if (entry.kind === 'elementBonus' && entry.element) {
+      elementBonuses.set(
+        entry.element,
+        (elementBonuses.get(entry.element) ?? 0) + entry.value,
+      )
+    }
+  }
+  const fullRaw = multiplier + globalAdd
+  const full = split(
+    (element) => (final.elements[element] ?? 0) * 100 + (elementBonuses.get(element) ?? 0),
+    (element) =>
+      fullRaw * (elements.find(([name]) => name === element)?.[1] ?? 0) +
+      (elementAdds.get(element) ?? 0),
+  )
+
   const marks = Math.max(0, Math.min(99, combo.markMax || combo.markCost || 0))
-  let fullDamage = base.damage
+  let markDamage = 0
   if (marks > 0) {
     const overload = evaluateComponent(
       stats,
@@ -344,7 +498,44 @@ export function comboDamage(
       true,
       0,
     )
-    fullDamage += overload.damage
+    markDamage = overload.damage
+  }
+
+  const baseFactors = comboFactors(
+    stats,
+    final,
+    defFactor,
+    combo.category,
+    combo.basis,
+    multiplier,
+    base.weightedFactor,
+  )
+  const fullFactors = comboFactors(
+    stats,
+    final,
+    defFactor,
+    combo.category,
+    combo.basis,
+    fullRaw,
+    full.weightedFactor,
+  )
+
+  const views = buffViews(buffs, combo)
+  for (const conditional of conditionals) {
+    views.push({
+      label: conditional.label,
+      value: '',
+      source: '技能条件',
+      scope: 'full',
+    })
+  }
+  if (marks > 0) {
+    views.push({
+      label: '满印记追加超限伤害',
+      value: `${marks}枚 × 40%`,
+      source: '印记结算',
+      scope: 'full',
+    })
   }
 
   return {
@@ -352,12 +543,20 @@ export function comboDamage(
     name: combo.name,
     category: combo.category,
     multiplier,
-    baseDamage: base.damage,
-    fullDamage,
+    fullMultiplier: fullRaw,
+    baseDamage: base.total,
+    fullDamage: full.total + markDamage,
+    markDamage,
     markCost: combo.markCost || 0,
     markMax: combo.markMax || 0,
     markGain: combo.markGain || 0,
     note: combo.note || '',
+    elements: base.list,
+    fullElements: full.list,
+    factors: baseFactors,
+    fullFactors,
+    conditionals: conditionals.map((entry) => entry.label),
+    buffs: views,
   }
 }
 

@@ -1112,6 +1112,221 @@ a:hover {
   line-height: 1.4;
 }
 
+.combo-elements {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: 7px;
+  vertical-align: middle;
+}
+
+.combo-element {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid;
+  border-radius: 3px;
+  font-size: 8.5px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.combo-element i {
+  font-style: normal;
+  font-size: 8px;
+  opacity: 0.72;
+}
+
+.skill-tooltip-position {
+  position: fixed;
+  z-index: 1001;
+  pointer-events: auto;
+}
+
+.skill-tooltip {
+  width: min(430px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  border-radius: 8px;
+  background: rgba(8, 15, 29, 0.98);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.58);
+  color: #c5d0e4;
+  font-size: 10px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-tooltip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+
+.skill-tooltip-head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.skill-tooltip-head b {
+  color: #e7eefb;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.skill-tooltip-head strong {
+  flex: none;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.skill-tooltip-category {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid rgba(148, 170, 210, 0.16);
+  border-radius: 3px;
+  color: var(--muted-2);
+  font-size: 8.5px;
+}
+
+.skill-tooltip h5 {
+  margin: 11px 0 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 170, 210, 0.1);
+  color: var(--gold-dim);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.skill-tooltip h5:first-of-type {
+  margin-top: 8px;
+}
+
+.skill-factor-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.06);
+}
+
+.skill-factor-list span {
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.skill-factor-list b {
+  color: #dbe5f4;
+  font-weight: 500;
+  text-align: right;
+}
+
+.skill-factor-list b small {
+  color: var(--muted-2);
+  font-size: 8.5px;
+  font-weight: 400;
+}
+
+.skill-factor-list .is-total b {
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.skill-factor-list .is-condition {
+  display: block;
+  color: var(--gold-dim);
+}
+
+.skill-factor-list .is-condition span,
+.skill-factor-list .is-condition b {
+  color: inherit;
+  white-space: normal;
+}
+
+.skill-element-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5px;
+}
+
+.skill-element-table th {
+  padding: 0 0 4px;
+  color: var(--muted-2);
+  font-weight: 500;
+  text-align: right;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.1);
+}
+
+.skill-element-table th:first-child,
+.skill-element-table td:first-child {
+  text-align: left;
+}
+
+.skill-element-table td {
+  padding: 3px 0;
+  text-align: right;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.05);
+}
+
+.skill-element-table td small {
+  color: var(--muted-2);
+  font-size: 8px;
+}
+
+.skill-buff-list {
+  padding-bottom: 2px;
+}
+
+.skill-buff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.05);
+}
+
+.skill-buff-row > span {
+  color: #c5d0e4;
+}
+
+.skill-buff-row > b {
+  color: var(--gold-dim);
+  font-weight: 500;
+}
+
+.skill-buff-row > em {
+  grid-column: 1 / -1;
+  color: var(--muted-2);
+  font-size: 8.5px;
+  font-style: normal;
+}
+
+.skill-buff-row i.is-full {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 3px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 2px;
+  color: var(--gold-dim);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.skill-tooltip-empty {
+  margin: 4px 0;
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
 .details-panel table {
   width: 100%;
   border-collapse: collapse;

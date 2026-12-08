@@ -498,6 +498,80 @@ def _heavy_total(body: str) -> float:
     return _percent_sum(_damage_sentence(body))
 
 
+def _element_shares(sentence: str, fallback: str) -> list[list]:
+    """Element split of one damage sentence, normalized to 1."""
+    matches = re.findall(
+        r"(\d+(?:\.\d+)?)%[^%]{0,20}?([火风地木冰水雷光暗])属性",
+        sentence,
+    )
+    if not matches:
+        return [[fallback, 1.0]]
+    total = sum(float(value) for value, _ in matches)
+    if total <= 0:
+        return [[fallback, 1.0]]
+    return [[element, round(float(value) / total, 4)] for value, element in matches]
+
+
+def _mark_conditionals(body: str) -> list[dict]:
+    """Find '拥有 N 枚 X 印记时，...伤害提高 N%' riders in a skill section."""
+    conditionals = []
+    for sentence in re.split(r"[。\n]", body):
+        if "拥有" not in sentence or "印记" not in sentence:
+            continue
+        condition_part, separator, effect_part = sentence.partition("时")
+        if not separator:
+            continue
+        count = re.search(r"拥有(\d+)枚", condition_part)
+        elements = re.findall(r"([火风地木冰水雷光暗])印记", condition_part)
+        if not count or not elements:
+            continue
+        marks = int(count.group(1))
+        element_match = re.search(
+            r"([火风地木冰水雷光暗])属性伤害提高(\d+(?:\.\d+)?)%",
+            effect_part,
+        )
+        if element_match:
+            element = element_match.group(1)
+            value = float(element_match.group(2))
+            conditionals.append({
+                "marks": marks,
+                "elements": elements,
+                "kind": "elementBonus",
+                "element": element,
+                "value": value,
+                "label": f"持有{marks}枚{'/'.join(elements)}印记：{element}属性伤害 +{value:g}%",
+            })
+            continue
+        generic_match = re.search(r"([^，。；]*?)伤害提高(\d+(?:\.\d+)?)%", effect_part)
+        if generic_match:
+            value = float(generic_match.group(2))
+            conditionals.append({
+                "marks": marks,
+                "elements": elements,
+                "kind": "multiplier",
+                "value": value,
+                "label": f"持有{marks}枚{'/'.join(elements)}印记：{generic_match.group(1)}伤害 +{value:g}%",
+            })
+    return conditionals
+
+
+def _pepe_enhanced_heavy(body: str) -> tuple[float, float] | None:
+    """佩佩's enhanced heavy: 1838% earth + 1197% light at Lv12."""
+    match = re.search(
+        r"强化重击[^。]*?造成(\d+(?:\.\d+)?)%攻击力的地属性伤害与(\d+(?:\.\d+)?)%攻击力的光属性伤害",
+        body,
+    )
+    if not match:
+        return None
+    return float(match.group(1)), float(match.group(2))
+
+
+def _xiaer_second_heavy(body: str) -> float | None:
+    """夏儿's second heavy form (the 735% light spear throw at Lv12)."""
+    match = re.search(r"投枪造成(\d+(?:\.\d+)?)%攻击力的光属性伤害", body)
+    return float(match.group(1)) if match else None
+
+
 def _abi_heavy_forms(body: str) -> list[dict]:
     """阿比's heavy attack is explicitly split into three forms in the text."""
     first = body.split("重击第二型")[0]
@@ -521,7 +595,7 @@ def _abi_heavy_forms(body: str) -> list[dict]:
     return forms
 
 
-def build_combos(hid: str, hero_detail: dict) -> list[dict]:
+def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[dict]:
     """Extract one cast of each skill/combo from the skill text.
 
     The site's per-action damage groups do not add up to the text total (they
@@ -544,6 +618,8 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
         mark_cost: int = 0,
         mark_gain: int = 0,
         note: str = "",
+        elements: list[list] | None = None,
+        conditionals: list[dict] | None = None,
     ) -> None:
         if not any(value > 0 for value in multipliers):
             return
@@ -553,9 +629,11 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
             "category": category,
             "basis": basis,
             "multipliers": [round(value, 4) for value in multipliers],
+            "elements": elements or [[main_element or "无", 1.0]],
             "markCost": mark_cost,
             "markMax": mark_cost,
             "markGain": mark_gain,
+            "conditionals": conditionals or [],
             "note": note,
         })
 
@@ -569,20 +647,40 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
         normal_levels: list[float] = []
         heavy_levels: list[float] = []
         enhanced_levels: list[float] = []
+        pepe_heavy_levels: list[float] = []
+        pepe_heavy_element_levels: list[list[list]] = []
+        xiaer_second_levels: list[float] = []
         normal_gain = 0
         for index in range(12):
             description = normal_skill["levels"][index]["description"]
             normal_body = _section(description, "普攻")
             heavy_body = _section(description, "重击")
-            normal_levels.append(_percent_sum(_damage_sentence(normal_body)))
+            normal_sentence = _damage_sentence(normal_body)
+            heavy_sentence = _damage_sentence(heavy_body)
+            normal_levels.append(_percent_sum(normal_sentence))
             heavy_levels.append(_heavy_total(heavy_body))
             enhanced = re.search(r"强化普攻[^。]*?造成(\d+(?:\.\d+)?)%", normal_body)
             enhanced_levels.append(float(enhanced.group(1)) if enhanced else 0.0)
             normal_gain = max(normal_gain, _mark_gain(normal_body))
 
+            pepe_form = _pepe_enhanced_heavy(heavy_body)
+            if pepe_form:
+                pepe_heavy_levels.append(sum(pepe_form))
+                pepe_heavy_element_levels.append([
+                    ["地", pepe_form[0] / sum(pepe_form)],
+                    ["光", pepe_form[1] / sum(pepe_form)],
+                ])
+            else:
+                pepe_heavy_levels.append(0.0)
+                pepe_heavy_element_levels.append([])
+
+            second = _xiaer_second_heavy(heavy_body)
+            xiaer_second_levels.append(second if second is not None else 0.0)
+
         normal_note = "打完一套回到初始连段状态" if normal_gain == 0 else "普攻命中获得印记"
         if hid == "101010":
             normal_note = "第五段命中获得印记"
+        normal_sentence = _damage_sentence(_section(normal_skill["levels"][-1]["description"], "普攻"))
         add_combo(
             f"{hid}-normal",
             f"普攻 · {normal_skill['title']}",
@@ -590,15 +688,45 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
             normal_levels,
             mark_gain=normal_gain,
             note=normal_note,
+            elements=_element_shares(normal_sentence, main_element or "无"),
         )
 
         if enhanced_levels[0] > 0 and max(enhanced_levels) != max(normal_levels):
+            enhanced_body = _section(normal_skill["levels"][-1]["description"], "普攻")
+            enhanced_sentence = re.search(r"强化普攻[^。]*?造成(\d+(?:\.\d+)?)%", enhanced_body)
             add_combo(
                 f"{hid}-normal-enhanced",
                 "强化普攻 · 12连段",
                 "普攻",
                 enhanced_levels,
                 note="消耗1发弹药；长按自动连续施放不计入同一连段",
+                elements=_element_shares(
+                    enhanced_sentence.group(0) if enhanced_sentence else "",
+                    main_element or "无",
+                ),
+            )
+
+        if hid == "101008" and pepe_heavy_levels[0] > 0:
+            heavy_body = _section(normal_skill["levels"][-1]["description"], "重击")
+            add_combo(
+                f"{hid}-heavy-enhanced",
+                "重击 · 强化",
+                "重击",
+                pepe_heavy_levels,
+                elements=pepe_heavy_element_levels[-1],
+                conditionals=_mark_conditionals(heavy_body),
+                note="需「阴阳聚气」；持有2枚地/光印记时获得额外地伤",
+            )
+        elif hid == "109002" and xiaer_second_levels[0] > 0:
+            heavy_body = _section(normal_skill["levels"][-1]["description"], "重击")
+            add_combo(
+                f"{hid}-heavy-second",
+                "重击 · 第二型",
+                "重击",
+                xiaer_second_levels,
+                elements=[["光", 1.0]],
+                conditionals=_mark_conditionals(heavy_body),
+                note="需「勇毅」；持有2枚水/光印记时投枪伤害提高",
             )
 
         if hid == "107003":
@@ -619,6 +747,9 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
                     note="第三型最后一段消耗2枚水/木印记" if form["cost"] else "",
                 )
         elif heavy_levels[0] > 0:
+            heavy_sentence = _damage_sentence(
+                _section(normal_skill["levels"][-1]["description"], "重击")
+            )
             add_combo(
                 f"{hid}-heavy",
                 "重击 · 完整",
@@ -626,6 +757,7 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
                 heavy_levels,
                 basis=basis_override.get("重击", "ATK"),
                 note="按技能文本的完整重击段数计算",
+                elements=_element_shares(heavy_sentence, main_element or "无"),
             )
 
     for skill in skills:
@@ -636,6 +768,8 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
         mark_costs: list[int] = []
         mark_gains: list[int] = []
         bases: list[str] = []
+        last_sentence = ""
+        last_body = ""
         for index in range(12):
             description = skill["levels"][index]["description"]
             body = _section(description, category)
@@ -644,6 +778,8 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
             mark_costs.append(_mark_cost(body))
             mark_gains.append(_mark_gain(body))
             bases.append(_basis_of(sentence))
+            last_sentence = sentence
+            last_body = body
 
         cost = max(mark_costs)
         gain = max(mark_gains)
@@ -657,6 +793,8 @@ def build_combos(hid: str, hero_detail: dict) -> list[dict]:
             mark_cost=cost,
             mark_gain=gain,
             note="可消耗印记追加超限伤害" if cost else "",
+            elements=_element_shares(last_sentence, main_element or "无"),
+            conditionals=_mark_conditionals(last_body),
         )
 
     return combos
@@ -794,7 +932,7 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
         "ranks": ranks,
         "grades": grades,
         "skills": skills,
-        "combos": build_combos(hid, hero_detail),
+        "combos": build_combos(hid, hero_detail, main_el),
         "passives": passives,
         "rotation": {
             "nominal": 3000,
@@ -995,7 +1133,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",

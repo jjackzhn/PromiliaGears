@@ -160,6 +160,39 @@ describe('skill combos', () => {
     expect(forms[2].markMax).toBe(2)
   })
 
+  it('splits mixed elements and applies burst mark-hold conditionals', () => {
+    const pepe = character('101008')
+    const pepeStats = characterStats(pepe, 0, 100, 'max')
+    const ultimate = combo('101008', '佩佩元气弹')
+    const ultimateDamage = comboDamage(pepeStats, pepe, 100, ultimate, 12, [])
+    expect(ultimateDamage.elements.map((entry) => entry.element)).toEqual(['地', '光'])
+    expect(ultimateDamage.elements[0].share).toBeCloseTo(0.7169, 3)
+    expect(ultimateDamage.conditionals).toHaveLength(1)
+    expect(ultimateDamage.fullDamage).toBeGreaterThan(ultimateDamage.baseDamage)
+    expect(ultimateDamage.fullElements[0].damage).toBeGreaterThan(
+      ultimateDamage.elements[0].damage,
+    )
+
+    const heavy = combo('101008', '强化')
+    expect(heavy.multipliers.at(-1)).toBe(3035)
+    expect(heavy.elements.map((entry) => entry[0])).toEqual(['地', '光'])
+    const heavyDamage = comboDamage(pepeStats, pepe, 100, heavy, 12, [])
+    expect(heavyDamage.fullDamage).toBeGreaterThan(heavyDamage.baseDamage)
+
+    const xiaer = character('109002')
+    const second = combo('109002', '第二型')
+    const secondDamage = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      12,
+      [],
+    )
+    expect(secondDamage.fullMultiplier).toBe(1365)
+    expect(secondDamage.fullDamage).toBeGreaterThan(secondDamage.baseDamage)
+  })
+
   it('adds overload damage for a full-mark cast but not for mark generation', () => {
     const hero = character('107003')
     const stats = characterStats(hero, 0, 100, 'max')

@@ -75,6 +75,16 @@ export interface Rotation {
   marks: number
 }
 
+export interface ComboConditional {
+  /** Minimum number of the listed marks that must be held. */
+  marks: number
+  elements: string[]
+  kind: 'elementBonus' | 'multiplier'
+  element?: string
+  value: number
+  label: string
+}
+
 export interface CharacterCombo {
   id: string
   name: string
@@ -82,9 +92,12 @@ export interface CharacterCombo {
   basis: 'ATK' | 'DEF' | 'HP'
   /** One entry per skill level (index 0 = Lv1). */
   multipliers: number[]
+  /** Actual element split of this combo, normalized to 1. */
+  elements: [string, number][]
   markCost: number
   markMax: number
   markGain: number
+  conditionals?: ComboConditional[]
   note?: string
 }
 
@@ -203,7 +216,7 @@ export interface Dataset {
     fetchedAt?: string
     notes?: string[]
   }
-  stats: Record<string, { name: string; ratio?: boolean; damage?: boolean }>
+  stats: Record<string, string>
   characters: Character[]
   souls: Soul[]
   equipment: Equipment[]
@@ -239,17 +252,65 @@ export interface DamageResult {
   setBonuses: { setId: string; name: string; pieces: number }[]
 }
 
+export interface ComboFactors {
+  basis: 'ATK' | 'DEF' | 'HP'
+  basisValue: number
+  multiplier: number
+  ratio: number
+  defenseFactor: number
+  elementFactor: number
+  generalFactor: number
+  strengthFactor: number
+  critFactor: number
+  critRate: number
+  critMult: number
+}
+
+export interface ComboElementDamage {
+  element: string
+  share: number
+  multiplier: number
+  damage: number
+  elementFactor: number
+  elementBonus: number
+}
+
+export interface ComboBuffView {
+  label: string
+  value: string
+  source: string
+  scope: 'base' | 'full'
+}
+
+export interface ActiveBuff {
+  label: string
+  value: string
+  source: string
+  stat?: string
+  skill?: string
+  element?: string
+  kind: EffectKind | 'main'
+}
+
 export interface ComboDamageResult {
   id: string
   name: string
   category: string
   multiplier: number
+  fullMultiplier: number
   baseDamage: number
   fullDamage: number
+  markDamage: number
   markCost: number
   markMax: number
   markGain: number
   note: string
+  elements: ComboElementDamage[]
+  fullElements: ComboElementDamage[]
+  factors: ComboFactors
+  fullFactors: ComboFactors
+  conditionals: string[]
+  buffs: ComboBuffView[]
 }
 
 export interface FinalStats {

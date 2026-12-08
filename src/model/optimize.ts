@@ -1,11 +1,15 @@
 import type {
+  ActiveBuff,
   Candidate,
+  Character,
   Dataset,
+  Effect,
   Equipment,
   OptimizeMode,
   OptimizeRequest,
   OptimizeResponse,
   SlotItem,
+  Soul,
 } from './types'
 import {
   characterElements,
@@ -17,7 +21,15 @@ import {
   fixedStats,
   sumEntryStats,
 } from './loadout'
-import { addEffects, comboDamage, damageOf, newStats, N_TOTAL, scoreFast } from './stats'
+import {
+  addEffects,
+  comboDamage,
+  damageOf,
+  newStats,
+  N_TOTAL,
+  RATIO_STATS,
+  scoreFast,
+} from './stats'
 
 const TOP_KEEP = 100
 const SLOT_NAMES: Record<number, string> = { 1: '武器', 2: '上装', 3: '下装', 4: '戒指', 5: '耳环' }
@@ -51,6 +63,201 @@ function addInto(target: Float64Array, a: Float64Array, b?: Float64Array, c?: Fl
   } else {
     target.set(a)
   }
+}
+
+const FLAT_STAT_IDS = new Set(['107', '230', '2001', '2003', '2005', '2229'])
+
+function effectBuffs(
+  dataset: Dataset,
+  effects: Effect[] | undefined,
+  source: string,
+  mode: OptimizeMode,
+  allowedElements: Set<string>,
+): ActiveBuff[] {
+  if (!effects) return []
+  const result: ActiveBuff[] = []
+  for (const effect of effects) {
+    if (effect.condition !== 'self') continue
+    if (mode === 'stable' && effect.triggered) continue
+    if (
+      effect.requiredElements?.length &&
+      !effect.requiredElements.some((element) => allowedElements.has(element))
+    ) {
+      continue
+    }
+    const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+    const value = effect.value * stacks
+
+    if (effect.kind === 'stat' && effect.stat) {
+      const name = dataset.stats[effect.stat] ?? effect.stat
+      const flat = FLAT_STAT_IDS.has(effect.stat)
+      result.push({
+        label: name,
+        value: `${Number(value.toFixed(2))}${flat ? '' : '%'}`,
+        source,
+        stat: effect.stat,
+        kind: 'stat',
+      })
+      continue
+    }
+    if (effect.kind === 'mult' && effect.skill) {
+      result.push({
+        label: `${effect.skill}伤害倍率`,
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        skill: effect.skill,
+        kind: 'mult',
+      })
+      continue
+    }
+    if (effect.kind === 'allElement') {
+      result.push({
+        label: '全属性增伤',
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        kind: 'allElement',
+      })
+      continue
+    }
+    if (effect.kind === 'overloadDmg') {
+      result.push({
+        label: '超限伤害',
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        kind: 'overloadDmg',
+      })
+      continue
+    }
+    if (effect.kind === 'enemyDef') {
+      result.push({
+        label: '敌方防御降低',
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        kind: 'enemyDef',
+      })
+      continue
+    }
+    if (effect.kind === 'vuln') {
+      result.push({
+        label: '易伤',
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        kind: 'vuln',
+      })
+      continue
+    }
+    if (effect.kind === 'elementVuln' && effect.element) {
+      result.push({
+        label: `${effect.element}抗性降低`,
+        value: `${Number(value.toFixed(2))}%`,
+        source,
+        element: effect.element,
+        kind: 'elementVuln',
+      })
+    }
+  }
+  return result
+}
+
+function collectBuffs(
+  dataset: Dataset,
+  character: Character,
+  soul: Soul | null,
+  grade: number,
+  soulStar: number | undefined,
+  mode: OptimizeMode,
+  allowedElements: Set<string>,
+  items: SlotItem[],
+  entries: Candidate['entries'],
+  setBonuses: Candidate['setBonuses'],
+): ActiveBuff[] {
+  const buffs: ActiveBuff[] = []
+  for (const { item } of items) {
+    for (const main of item.main) {
+      const ratio = RATIO_STATS.has(main.stat)
+      buffs.push({
+        label: main.name,
+        value: `${ratio ? Number((main.value / 100).toFixed(2)) : main.value}${ratio ? '%' : ''}`,
+        source: `${item.slotName}·${item.name}`,
+        stat: main.stat,
+        kind: 'main',
+      })
+    }
+  }
+
+  for (const entry of entries) {
+    const table = dataset.entryTables.find((item) => item.id === entry.id)
+    const level = table?.levels[entry.level - 1]
+    if (!table || !level) continue
+    buffs.push(
+      ...effectBuffs(
+        dataset,
+        level.effects,
+        `词条·${table.name} Lv${entry.level}`,
+        mode,
+        allowedElements,
+      ),
+    )
+  }
+
+  for (const gradeEntry of character.grades) {
+    if (gradeEntry.grade > grade) break
+    buffs.push(
+      ...effectBuffs(
+        dataset,
+        gradeEntry.effects,
+        `定弦·${gradeEntry.name}`,
+        mode,
+        allowedElements,
+      ),
+    )
+  }
+  for (const passive of character.passives) {
+    buffs.push(
+      ...effectBuffs(
+        dataset,
+        passive.effects,
+        `天赋·${passive.title}`,
+        mode,
+        allowedElements,
+      ),
+    )
+  }
+
+  if (soul) {
+    const wanted = Math.max(0, Math.min(4, Math.round(soulStar ?? (soul.rarity >= 5 ? 0 : 4))))
+    const soulGrade = soul.grades.find((entry) => entry.grade === wanted)
+    if (soulGrade) {
+      buffs.push(
+        ...effectBuffs(
+          dataset,
+          soulGrade.effects,
+          `灵子·${soul.name} ★${wanted}`,
+          mode,
+          allowedElements,
+        ),
+      )
+    }
+  }
+
+  for (const bonus of setBonuses) {
+    const set = dataset.sets.find((entry) => entry.id === bonus.setId)
+    if (!set) continue
+    for (const effect of set.effects) {
+      if (effect.pieces > bonus.pieces) continue
+      buffs.push(
+        ...effectBuffs(
+          dataset,
+          effect.effects,
+          `套装·${set.name} ${bonus.pieces}件`,
+          mode,
+          allowedElements,
+        ),
+      )
+    }
+  }
+
+  return buffs
 }
 
 export function optimize(
@@ -272,6 +479,18 @@ export function optimize(
     const stats = topStats[rank]
     const damage = damageOf(stats, character, level)
     const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
+    const buffs = collectBuffs(
+      dataset,
+      character,
+      soul,
+      grade,
+      request.soulStar,
+      mode,
+      allowedElements,
+      items,
+      entries,
+      setBonuses,
+    )
     return {
       score: topScores[rank],
       items,
@@ -280,7 +499,7 @@ export function optimize(
       setBonuses,
       components: damage.components,
       combos: (character.combos ?? []).map((combo) =>
-        comboDamage(stats, character, level, combo, skillLevel),
+        comboDamage(stats, character, level, combo, skillLevel, buffs),
       ),
       skillLevel,
       signature,

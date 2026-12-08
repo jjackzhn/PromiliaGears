@@ -5,6 +5,8 @@ import { compatibleSouls, soulElementCompatible } from './model/loadout'
 import type {
   Candidate,
   Character,
+  ComboDamageResult,
+  ComboElementDamage,
   Dataset,
   OptimizeMode,
   OptimizeRequest,
@@ -56,6 +58,188 @@ function comboLabel(name: string, category: string): string {
   const prefix = `${category} · `
   return name.startsWith(prefix) ? name.slice(prefix.length) : name
 }
+
+function ComboElements({ elements }: { elements: ComboElementDamage[] }) {
+  return (
+    <span className="combo-elements">
+      {elements.map((entry) => (
+        <span
+          className="combo-element"
+          key={entry.element}
+          style={elementStyle(entry.element)}
+          title={`${entry.element}属性 ${(entry.share * 100).toFixed(0)}%`}
+        >
+          {entry.element}
+          {entry.share < 0.999 ? <i>{Math.round(entry.share * 100)}%</i> : null}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function ComboElementTable({ elements }: { elements: ComboElementDamage[] }) {
+  return (
+    <table className="skill-element-table">
+      <thead>
+        <tr>
+          <th>元素</th>
+          <th>占比</th>
+          <th>倍率</th>
+          <th>属性系数</th>
+          <th>伤害</th>
+        </tr>
+      </thead>
+      <tbody>
+        {elements.map((entry) => (
+          <tr key={entry.element}>
+            <td>
+              <span className="combo-element" style={elementStyle(entry.element)}>
+                {entry.element}
+              </span>
+            </td>
+            <td>{(entry.share * 100).toFixed(0)}%</td>
+            <td>{entry.multiplier.toFixed(1)}%</td>
+            <td>
+              ×{entry.elementFactor.toFixed(3)}
+              {entry.elementBonus !== 0 ? (
+                <small>（{entry.elementBonus > 0 ? '+' : ''}{entry.elementBonus.toFixed(0)}%）</small>
+              ) : null}
+            </td>
+            <td>{formatInt(entry.damage)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function SkillTooltip({
+  combo,
+  maxHeight,
+}: {
+  combo: ComboDamageResult
+  maxHeight?: number
+}) {
+  const factors = combo.factors
+  const fullChanged =
+    combo.fullMultiplier !== combo.multiplier ||
+    combo.conditionals.length > 0 ||
+    combo.markDamage > 0
+  const baseBuffs = combo.buffs.filter((buff) => buff.scope === 'base')
+  const fullBuffs = combo.buffs.filter((buff) => buff.scope === 'full')
+
+  return (
+    <div className="skill-tooltip" role="tooltip" style={maxHeight ? { maxHeight } : undefined}>
+      <div className="skill-tooltip-head">
+        <div>
+          <span className="skill-tooltip-category">{combo.category}</span>
+          <b>{comboLabel(combo.name, combo.category)}</b>
+        </div>
+        <strong>{combo.multiplier.toFixed(1)}%</strong>
+      </div>
+      <ComboElements elements={combo.elements} />
+
+      <h5>乘区明细</h5>
+      <div className="skill-factor-list">
+        <div>
+          <span>基础属性</span>
+          <b>
+            {factors.basis} {formatInt(factors.basisValue)}
+          </b>
+        </div>
+        <div>
+          <span>技能倍率</span>
+          <b>
+            {factors.multiplier.toFixed(1)}% → {factors.ratio.toFixed(1)}%
+          </b>
+        </div>
+        <div>
+          <span>防御系数</span>
+          <b>×{factors.defenseFactor.toFixed(3)}</b>
+        </div>
+        <div>
+          <span>属性系数</span>
+          <b>×{factors.elementFactor.toFixed(3)}</b>
+        </div>
+        <div>
+          <span>通用系数</span>
+          <b>×{factors.generalFactor.toFixed(3)}</b>
+        </div>
+        <div>
+          <span>超限强度系数</span>
+          <b>×{factors.strengthFactor.toFixed(3)}</b>
+        </div>
+        <div>
+          <span>暴击期望</span>
+          <b>
+            ×{factors.critFactor.toFixed(3)}
+            <small>
+              （{(factors.critRate * 100).toFixed(1)}% /{' '}
+              {(factors.critMult * 100).toFixed(0)}%）
+            </small>
+          </b>
+        </div>
+        <div className="is-total">
+          <span>期望伤害</span>
+          <b>{formatInt(combo.baseDamage)}</b>
+        </div>
+      </div>
+
+      <h5>混色伤害</h5>
+      <ComboElementTable elements={combo.elements} />
+
+      {fullChanged ? (
+        <>
+          <h5>满印记 / 条件触发</h5>
+          <div className="skill-factor-list">
+            <div>
+              <span>满印记倍率</span>
+              <b>
+                {combo.fullMultiplier.toFixed(1)}% → {combo.fullFactors.ratio.toFixed(1)}%
+              </b>
+            </div>
+            <div>
+              <span>满印记伤害</span>
+              <b>{formatInt(combo.fullDamage)}</b>
+            </div>
+            {combo.markDamage > 0 ? (
+              <div>
+                <span>其中印记追加</span>
+                <b>{formatInt(combo.markDamage)}</b>
+              </div>
+            ) : null}
+            {combo.conditionals.map((condition) => (
+              <div key={condition} className="is-condition">
+                <span>条件</span>
+                <b>{condition}</b>
+              </div>
+            ))}
+          </div>
+          <ComboElementTable elements={combo.fullElements} />
+        </>
+      ) : null}
+
+      <h5>有效 buff</h5>
+      {combo.buffs.length === 0 ? (
+        <p className="skill-tooltip-empty">当前装备没有可展示的增益效果。</p>
+      ) : (
+        <div className="skill-buff-list">
+          {[...baseBuffs, ...fullBuffs].map((buff, index) => (
+            <div className="skill-buff-row" key={`${buff.label}-${buff.source}-${index}`}>
+              <span>
+                {buff.scope === 'full' ? <i className="is-full">满</i> : null}
+                {buff.label}
+              </span>
+              <b>{buff.value}</b>
+              <em>{buff.source}</em>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 
 function elementStyle(element: string): CSSProperties {
   const color = ELEMENT_COLOR[element] ?? '#cbd5e1'
@@ -113,6 +297,12 @@ interface AffixTooltipState {
   y: number
 }
 
+interface SkillTooltipState {
+  combo: ComboDamageResult
+  x: number
+  y: number
+}
+
 interface ResultCardProps {
   candidate: Candidate
   rank: number
@@ -123,6 +313,8 @@ interface ResultCardProps {
   onToggle: () => void
   onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
   onEntryLeave: () => void
+  onSkillHover: (combo: ComboDamageResult, event: ReactMouseEvent<HTMLElement>) => void
+  onSkillLeave: () => void
 }
 
 function ResultCard({
@@ -135,6 +327,8 @@ function ResultCard({
   onToggle,
   onEntryHover,
   onEntryLeave,
+  onSkillHover,
+  onSkillLeave,
 }: ResultCardProps) {
   const relative = bestScore > 0 ? (candidate.score / bestScore) * 100 : 100
   const setDetails = candidate.setBonuses.map((bonus) => {
@@ -380,31 +574,35 @@ function ResultCard({
                   </tr>
                 </thead>
                 <tbody>
-                  {candidate.combos.map((combo) => (
-                    <tr key={combo.id}>
-                      <td>
-                        <span className="combo-category">{combo.category}</span>
-                        <span className="combo-name">{comboLabel(combo.name, combo.category)}</span>
-                        {combo.note ? <small className="combo-note">{combo.note}</small> : null}
-                      </td>
-                      <td>{combo.multiplier.toFixed(1)}%</td>
-                      <td>{formatInt(combo.baseDamage)}</td>
-                      <td>
-                        {combo.markMax > 0
-                          ? formatInt(combo.fullDamage)
-                          : combo.markGain > 0
-                            ? '相同'
-                            : '—'}
-                      </td>
-                      <td>
-                        {combo.markMax > 0
-                          ? `消耗 ${combo.markMax}`
-                          : combo.markGain > 0
-                            ? `+${combo.markGain}`
-                            : '—'}
-                      </td>
-                    </tr>
-                  ))}
+                  {candidate.combos.map((combo) => {
+                    const hasFullScenario = combo.markMax > 0 || combo.conditionals.length > 0
+                    return (
+                      <tr
+                        key={combo.id}
+                        onMouseEnter={(event) => onSkillHover(combo, event)}
+                        onMouseLeave={onSkillLeave}
+                      >
+                        <td>
+                          <span className="combo-category">{combo.category}</span>
+                          <span className="combo-name">{comboLabel(combo.name, combo.category)}</span>
+                          <ComboElements elements={combo.elements} />
+                          {combo.note ? <small className="combo-note">{combo.note}</small> : null}
+                        </td>
+                        <td>{combo.multiplier.toFixed(1)}%</td>
+                        <td>{formatInt(combo.baseDamage)}</td>
+                        <td>{hasFullScenario ? formatInt(combo.fullDamage) : '—'}</td>
+                        <td>
+                          {combo.conditionals.length > 0
+                            ? '条件'
+                            : combo.markMax > 0
+                              ? `消耗 ${combo.markMax}`
+                              : combo.markGain > 0
+                                ? `+${combo.markGain}`
+                                : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             )}
@@ -434,9 +632,11 @@ export default function App() {
   const [expanded, setExpanded] = useState<number | null>(0)
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
+  const [skillTip, setSkillTip] = useState<SkillTooltipState | null>(null)
   const workerRef = useRef<Worker | null>(null)
   const resultsRef = useRef<HTMLElement | null>(null)
   const bannerRef = useRef<HTMLDivElement | null>(null)
+  const skillTipTimer = useRef<number | null>(null)
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
   const pendingRequest = useRef<OptimizeRequest | null>(null)
@@ -654,6 +854,27 @@ export default function App() {
     [dataset],
   )
   const hideAffixTip = useCallback(() => setAffixTip(null), [])
+  const cancelSkillTipHide = useCallback(() => {
+    if (skillTipTimer.current !== null) {
+      window.clearTimeout(skillTipTimer.current)
+      skillTipTimer.current = null
+    }
+  }, [])
+  const showSkillTip = useCallback(
+    (combo: ComboDamageResult, event: ReactMouseEvent<HTMLElement>) => {
+      cancelSkillTipHide()
+      setAffixTip(null)
+      setSkillTip({ combo, x: event.clientX, y: event.clientY })
+    },
+    [cancelSkillTipHide],
+  )
+  const scheduleSkillTipHide = useCallback(() => {
+    cancelSkillTipHide()
+    skillTipTimer.current = window.setTimeout(() => {
+      skillTipTimer.current = null
+      setSkillTip(null)
+    }, 160)
+  }, [cancelSkillTipHide])
   const tipLeft = affixTip
     ? Math.min(affixTip.x + 14, Math.max(8, window.innerWidth - 330))
     : 0
@@ -662,6 +883,14 @@ export default function App() {
       ? Math.max(8, affixTip.y - 180)
       : affixTip.y + 16
     : 0
+  const skillTipLeft = skillTip
+    ? Math.min(skillTip.x + 16, Math.max(8, window.innerWidth - 460))
+    : 0
+  const skillTipAbove = skillTip ? skillTip.y > window.innerHeight / 2 : false
+  const skillTipTop = skillTip && !skillTipAbove ? skillTip.y + 16 : 0
+  const skillTipMaxHeight = skillTip
+    ? Math.min(640, Math.max(220, (skillTipAbove ? skillTip.y : window.innerHeight - skillTip.y) - 24))
+    : undefined
 
   if (error && !dataset) {
     return (
@@ -975,6 +1204,8 @@ export default function App() {
                   onToggle={() => setExpanded(expanded === index ? null : index)}
                   onEntryHover={showAffixTip}
                   onEntryLeave={hideAffixTip}
+                  onSkillHover={showSkillTip}
+                  onSkillLeave={scheduleSkillTipHide}
                 />
               ))}
             </div>
@@ -1039,6 +1270,21 @@ export default function App() {
                 : 'Lv10 解锁额外被动'}
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {skillTip ? (
+        <div
+          className="skill-tooltip-position"
+          style={{
+            left: skillTipLeft,
+            ...(skillTipAbove
+              ? { bottom: window.innerHeight - skillTip.y + 20 }
+              : { top: skillTipTop }),
+          }}
+          onMouseEnter={cancelSkillTipHide}
+          onMouseLeave={scheduleSkillTipHide}
+        >
+          <SkillTooltip combo={skillTip.combo} maxHeight={skillTipMaxHeight} />
         </div>
       ) : null}
     </div>
