@@ -549,6 +549,38 @@ def _heavy_total(body: str) -> float:
     return _percent_sum(_damage_sentence(body))
 
 
+_CN_DIGITS = {
+    "一": 1,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+}
+
+
+def _cn_number(value: str) -> int | None:
+    if value.isdigit():
+        return int(value)
+    if value == "十":
+        return 10
+    if "十" in value:
+        tens, _, ones = value.partition("十")
+        return (_CN_DIGITS.get(tens, 1) if tens else 1) * 10 + (
+            _CN_DIGITS.get(ones, 0) if ones else 0
+        )
+    return _CN_DIGITS.get(value)
+
+
+def _normal_segments(body: str) -> int | None:
+    """Read the maximum normal-attack segment count from its text."""
+    match = re.search(r"至多([一二三四五六七八九十]+|\d+)段", body)
+    return _cn_number(match.group(1)) if match else None
+
+
 def _element_shares(sentence: str, fallback: str) -> list[list]:
     """Element split of one damage sentence, normalized to 1."""
     matches = re.findall(
@@ -740,10 +772,15 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
         normal_note = "打完一套回到初始连段状态" if normal_gain == 0 else "普攻命中获得印记"
         if hid == "101010":
             normal_note = "第五段命中获得印记"
-        normal_sentence = _damage_sentence(_section(normal_skill["levels"][-1]["description"], "普攻"))
+        normal_body_last = _section(normal_skill["levels"][-1]["description"], "普攻")
+        normal_sentence = _damage_sentence(normal_body_last)
+        normal_segments = _normal_segments(normal_body_last)
+        normal_name = f"普攻 · {normal_skill['title']}"
+        if normal_segments:
+            normal_name += f"（{normal_segments}段）"
         add_combo(
             f"{hid}-normal",
-            f"普攻 · {normal_skill['title']}",
+            normal_name,
             "普攻",
             normal_levels,
             mark_gain=normal_gain,
@@ -775,7 +812,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
                 pepe_heavy_levels,
                 elements=pepe_heavy_element_levels[-1],
                 conditionals=_mark_conditionals(heavy_body),
-                note="需「阴阳聚气」；持有2枚地/光印记时获得额外地伤",
+                note="长按重击蓄力至闪光后松开派生（需「阴阳聚气」）；持有2枚地/光印记时获得额外地伤",
             )
         elif hid == "109002" and xiaer_second_levels[0] > 0:
             heavy_body = _section(normal_skill["levels"][-1]["description"], "重击")
@@ -786,7 +823,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
                 xiaer_second_levels,
                 elements=[["光", 1.0]],
                 conditionals=_mark_conditionals(heavy_body),
-                note="需「勇毅」；持有2枚水/光印记时投枪伤害提高",
+                note="满蓄力突刺派生（需「勇毅」）；持有2枚水/光印记时投枪伤害提高",
             )
 
         if hid == "107003":
@@ -806,6 +843,14 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
                     if form["cost"]
                     else []
                 )
+                if form["label"] == "第二型":
+                    form_note = "普攻第二段后重击派生"
+                elif form["label"] == "第三型":
+                    form_note = "普攻第三/四段后重击派生"
+                    if form["cost"]:
+                        form_note += "；第三型最后一段消耗2枚水/木印记"
+                else:
+                    form_note = ""
                 add_combo(
                     f"{hid}-heavy-{form['label']}",
                     f"重击 · {form['label']}" if form["label"] != "基础" else "重击 · 基础",
@@ -814,7 +859,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
                     mark_cost=form["cost"],
                     mark_plans=mark_plans,
                     mark_deals_damage=bool(form["cost"]),
-                    note="第三型最后一段消耗2枚水/木印记" if form["cost"] else "",
+                    note=form_note,
                 )
         elif heavy_levels[0] > 0:
             heavy_sentence = _damage_sentence(
@@ -822,11 +867,11 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             )
             add_combo(
                 f"{hid}-heavy",
-                "重击 · 完整",
+                "重击 · 基础",
                 "重击",
                 heavy_levels,
                 basis=basis_override.get("重击", "ATK"),
-                note="按技能文本的完整重击段数计算",
+                note="",
                 elements=_element_shares(heavy_sentence, main_element or "无"),
             )
 
@@ -881,6 +926,18 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             conditionals=_mark_conditionals(last_body),
         )
 
+    category_order = {"普攻": 0, "重击": 1, "星鸣技": 2, "星决技": 3, "星携技": 4}
+    heavy_form_order = {"基础": 0, "强化": 1, "第二型": 2, "第三型": 3}
+
+    def combo_order(entry):
+        category = entry["category"]
+        form = entry["name"].rsplit("·", 1)[-1].strip()
+        return (
+            category_order.get(category, 9),
+            heavy_form_order.get(form, 9) if category == "重击" else 0,
+        )
+
+    combos.sort(key=combo_order)
     return combos
 
 
@@ -1217,7 +1274,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.2.1",
+            "version": "1.2.2",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",

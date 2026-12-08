@@ -149,6 +149,18 @@ describe('skill combos', () => {
     expect(combo('103002', '强化普攻').multipliers.at(-1)).toBe(1932)
   })
 
+  it('labels base heavies, normal hit counts, and derived heavy notes', () => {
+    expect(combo('101008', '佩式拳掌').name).toBe('普攻 · 佩式拳掌（4段）')
+    expect(combo('109002', '流水贯石').name).toBe('普攻 · 流水贯石（6段）')
+    expect(combo('103002', '灵感的火花').name).toBe('普攻 · 灵感的火花（3段）')
+    expect(combo('101008', '基础').name).toBe('重击 · 基础')
+    expect(combo('109002', '基础').name).toBe('重击 · 基础')
+    expect(combo('107003', '第二型').note).toContain('普攻第二段后重击派生')
+    expect(combo('107003', '第三型').note).toContain('普攻第三/四段后重击派生')
+    expect(combo('109002', '第二型').note).toContain('满蓄力突刺派生')
+    expect(combo('101008', '强化').note).toContain('长按重击蓄力')
+  })
+
   it('splits 阿比 heavy attack into base / second / third forms', () => {
     const forms = character('107003').combos?.filter((entry) => entry.category === '重击') ?? []
     expect(forms.map((entry) => entry.name)).toEqual([
