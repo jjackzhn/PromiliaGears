@@ -88,10 +88,15 @@ function ComboElements({ elements }: { elements: ComboElementDamage[] }) {
 function ComboElementTable({
   elements,
   marks = [],
+  totalDamage,
 }: {
   elements: ComboElementDamage[]
   marks?: ComboMarkDamage[]
+  /** When set, every row's share is computed against this total (direct + overload). */
+  totalDamage?: number
 }) {
+  const shareOf = (damage: number, fallback: number) =>
+    totalDamage && totalDamage > 0 ? damage / totalDamage : fallback
   return (
     <table className="skill-element-table">
       <thead>
@@ -112,7 +117,7 @@ function ComboElementTable({
               </span>
               <i className="damage-kind is-direct">直伤</i>
             </td>
-            <td>{(entry.share * 100).toFixed(0)}%</td>
+            <td>{(shareOf(entry.damage, entry.share) * 100).toFixed(0)}%</td>
             <td>{entry.multiplier.toFixed(1)}%</td>
             <td>
               ×{entry.elementFactor.toFixed(3)}
@@ -123,25 +128,29 @@ function ComboElementTable({
             <td>{formatInt(entry.damage)}</td>
           </tr>
         ))}
-        {marks.map((entry, index) => (
-          <tr key={`mark-${entry.element}-${entry.count}-${index}`} className="is-overload-row">
-            <td>
-              <span className="combo-element" style={elementStyle(entry.element)}>
-                {entry.element}
-              </span>
-              <i className="damage-kind is-overload">超限</i>
-            </td>
-            <td>—</td>
-            <td>{entry.multiplier.toFixed(1)}%</td>
-            <td>
-              ×{entry.elementFactor.toFixed(3)}
-              {entry.elementBonus !== 0 ? (
-                <small>（{entry.elementBonus > 0 ? '+' : ''}{entry.elementBonus.toFixed(0)}%）</small>
-              ) : null}
-            </td>
-            <td>{formatInt(entry.damage)}</td>
-          </tr>
-        ))}
+        {marks.map((entry, index) => {
+          const share =
+            totalDamage && totalDamage > 0 ? entry.damage / totalDamage : null
+          return (
+            <tr key={`mark-${entry.element}-${entry.count}-${index}`} className="is-overload-row">
+              <td>
+                <span className="combo-element" style={elementStyle(entry.element)}>
+                  {entry.element}
+                </span>
+                <i className="damage-kind is-overload">超限</i>
+              </td>
+              <td>{share === null ? '—' : `${(share * 100).toFixed(0)}%`}</td>
+              <td>{entry.multiplier.toFixed(1)}%</td>
+              <td>
+                ×{entry.elementFactor.toFixed(3)}
+                {entry.elementBonus !== 0 ? (
+                  <small>（{entry.elementBonus > 0 ? '+' : ''}{entry.elementBonus.toFixed(0)}%）</small>
+                ) : null}
+              </td>
+              <td>{formatInt(entry.damage)}</td>
+            </tr>
+          )
+        })}
       </tbody>
     </table>
   )
@@ -213,7 +222,7 @@ function SkillTooltip({
             </small>
           </b>
         </div>
-        <div className="is-total">
+        <div className="is-total is-expected">
           <span>期望伤害</span>
           <b>{formatInt(combo.baseDamage)}</b>
         </div>
@@ -232,14 +241,10 @@ function SkillTooltip({
                 {combo.fullMultiplier.toFixed(1)}% → {combo.fullFactors.ratio.toFixed(1)}%
               </b>
             </div>
-            <div>
-              <span>满印记伤害</span>
-              <b>{formatInt(combo.fullDamage)}</b>
-            </div>
             {combo.markDamage > 0 ? (
               <>
                 <div>
-                  <span>实际消耗</span>
+                  <span>消耗印记</span>
                   <b>
                     {combo.markPlan
                       .map((part) => `${part.count}枚${part.element}`)
@@ -247,7 +252,7 @@ function SkillTooltip({
                   </b>
                 </div>
                 <div>
-                  <span>其中印记追加</span>
+                  <span>超限伤害</span>
                   <b>{formatInt(combo.markDamage)}</b>
                 </div>
               </>
@@ -258,8 +263,16 @@ function SkillTooltip({
                 <b>{condition}</b>
               </div>
             ))}
+            <div className="is-total is-full-damage">
+              <span>满印记伤害</span>
+              <b>{formatInt(combo.fullDamage)}</b>
+            </div>
           </div>
-          <ComboElementTable elements={combo.fullElements} marks={combo.markBreakdown} />
+          <ComboElementTable
+            elements={combo.fullElements}
+            marks={combo.markBreakdown}
+            totalDamage={combo.fullDamage}
+          />
         </>
       ) : null}
 
