@@ -1252,6 +1252,15 @@ a:hover {
   white-space: normal;
 }
 
+.skill-factor-list .is-mark {
+  padding-left: 8px;
+  color: var(--muted-2);
+}
+
+.skill-factor-list .is-mark b {
+  color: var(--gold-dim);
+}
+
 .skill-element-table {
   width: 100%;
   border-collapse: collapse;

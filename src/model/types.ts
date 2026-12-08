@@ -85,6 +85,15 @@ export interface ComboConditional {
   label: string
 }
 
+export interface ComboMarkPart {
+  element: string
+  count: number
+}
+
+export interface ComboMarkDamage extends ComboMarkPart {
+  damage: number
+}
+
 export interface CharacterCombo {
   id: string
   name: string
@@ -97,6 +106,10 @@ export interface CharacterCombo {
   markCost: number
   markMax: number
   markGain: number
+  /** Alternative consumption plans; each plan lists the marks of one cast. */
+  markPlans?: ComboMarkPart[][]
+  /** Whether consuming the marks also deals overload damage. */
+  markDealsDamage?: boolean
   conditionals?: ComboConditional[]
   note?: string
 }
@@ -304,6 +317,9 @@ export interface ComboDamageResult {
   markCost: number
   markMax: number
   markGain: number
+  markPlans: ComboMarkPart[][]
+  markPlan: ComboMarkPart[]
+  markBreakdown: ComboMarkDamage[]
   note: string
   elements: ComboElementDamage[]
   fullElements: ComboElementDamage[]

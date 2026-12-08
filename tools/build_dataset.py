@@ -476,6 +476,57 @@ def _mark_cost(body: str) -> int:
     return total
 
 
+def _mark_plans(body: str) -> list[list[dict]]:
+    """Parse which marks a cast consumes, preserving element and count.
+
+    A sentence may describe two elements joined by 与/和 (both are consumed)
+    or 或// (only one branch is consumed).  Each returned plan is one legal
+    consumption choice for a single cast.
+    """
+    plans: list[list[dict]] = []
+    for sentence in re.split(r"[。\n]", body):
+        if "消耗" not in sentence or "印记" not in sentence:
+            continue
+        normalized = re.sub(
+            r"(\d+)枚([火风地木冰水雷光暗])/([火风地木冰水雷光暗])印记",
+            r"\1枚\2印记或\1枚\3印记",
+            sentence,
+        )
+        sentence_plans: list[list[dict]] = []
+        for branch in re.split(r"或", normalized):
+            matches = re.findall(r"(\d+)枚([火风地木冰水雷光暗])印记", branch)
+            if matches:
+                sentence_plans.append([
+                    {"element": element, "count": int(count)}
+                    for count, element in matches
+                ])
+        if len(sentence_plans) > 1:
+            plans.extend(sentence_plans)
+        elif sentence_plans:
+            plans.append(sentence_plans[0])
+
+    unique: list[list[dict]] = []
+    seen: set[tuple[tuple[str, int], ...]] = set()
+    for plan in plans:
+        key = tuple((part["element"], part["count"]) for part in plan)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(plan)
+    return unique
+
+
+def _mark_plan_total(plan: list[dict]) -> int:
+    return sum(part["count"] for part in plan)
+
+
+def _mark_deals_damage(body: str) -> bool:
+    return any(
+        "消耗" in sentence and "超限伤害" in sentence
+        for sentence in re.split(r"[。\n]", body)
+    )
+
+
 def _mark_gain(body: str) -> int:
     gains = [int(value) for value in re.findall(r"获得(\d+)枚[^。]*?印记", body)]
     return max(gains) if gains else 0
@@ -617,12 +668,19 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
         basis: str = "ATK",
         mark_cost: int = 0,
         mark_gain: int = 0,
+        mark_plans: list[list[dict]] | None = None,
+        mark_deals_damage: bool = True,
         note: str = "",
         elements: list[list] | None = None,
         conditionals: list[dict] | None = None,
     ) -> None:
         if not any(value > 0 for value in multipliers):
             return
+        plans = mark_plans or []
+        if plans:
+            mark_cost = max(
+                _mark_plan_total(plan) for plan in plans
+            )
         combos.append({
             "id": combo_id,
             "name": name,
@@ -633,6 +691,8 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             "markCost": mark_cost,
             "markMax": mark_cost,
             "markGain": mark_gain,
+            "markPlans": plans,
+            "markDealsDamage": mark_deals_damage,
             "conditionals": conditionals or [],
             "note": note,
         })
@@ -738,12 +798,22 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
                     per_level = _abi_heavy_forms(form_body)
                     match = next((entry for entry in per_level if entry["label"] == form["label"]), None)
                     form_levels.append(match["value"] if match else form["value"])
+                mark_plans = (
+                    [
+                        [{"element": "水", "count": form["cost"]}],
+                        [{"element": "木", "count": form["cost"]}],
+                    ]
+                    if form["cost"]
+                    else []
+                )
                 add_combo(
                     f"{hid}-heavy-{form['label']}",
                     f"重击 · {form['label']}" if form["label"] != "基础" else "重击 · 基础",
                     "重击",
                     form_levels,
                     mark_cost=form["cost"],
+                    mark_plans=mark_plans,
+                    mark_deals_damage=bool(form["cost"]),
                     note="第三型最后一段消耗2枚水/木印记" if form["cost"] else "",
                 )
         elif heavy_levels[0] > 0:
@@ -781,9 +851,21 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             last_sentence = sentence
             last_body = body
 
-        cost = max(mark_costs)
+        plans = _mark_plans(last_body)
+        cost = max(
+            (_mark_plan_total(plan) for plan in plans),
+            default=max(mark_costs),
+        )
         gain = max(mark_gains)
         basis = bases[-1] if bases else "ATK"
+        deals = _mark_deals_damage(last_body)
+        note = (
+            "可消耗印记追加超限伤害"
+            if cost and deals
+            else "消耗印记提供增益"
+            if cost
+            else ""
+        )
         add_combo(
             f"{hid}-{category}-{skill['id']}",
             f"{category} · {skill['title']}",
@@ -792,7 +874,9 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             basis=basis,
             mark_cost=cost,
             mark_gain=gain,
-            note="可消耗印记追加超限伤害" if cost else "",
+            mark_plans=plans,
+            mark_deals_damage=deals,
+            note=note,
             elements=_element_shares(last_sentence, main_element or "无"),
             conditionals=_mark_conditionals(last_body),
         )
@@ -1133,7 +1217,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.2.0",
+            "version": "1.2.1",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",

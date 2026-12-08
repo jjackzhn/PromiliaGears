@@ -7,6 +7,7 @@ import type {
   Character,
   ComboDamageResult,
   ComboElementDamage,
+  ComboMarkPart,
   Dataset,
   OptimizeMode,
   OptimizeRequest,
@@ -57,6 +58,12 @@ function formatPercent(value: number, digits = 1): string {
 function comboLabel(name: string, category: string): string {
   const prefix = `${category} · `
   return name.startsWith(prefix) ? name.slice(prefix.length) : name
+}
+
+function markPlanLabel(plans: ComboMarkPart[][]): string {
+  return plans
+    .map((plan) => plan.map((part) => `${part.count}${part.element}`).join('+'))
+    .join(' / ')
 }
 
 function ComboElements({ elements }: { elements: ComboElementDamage[] }) {
@@ -203,10 +210,28 @@ function SkillTooltip({
               <b>{formatInt(combo.fullDamage)}</b>
             </div>
             {combo.markDamage > 0 ? (
-              <div>
-                <span>其中印记追加</span>
-                <b>{formatInt(combo.markDamage)}</b>
-              </div>
+              <>
+                <div>
+                  <span>实际消耗</span>
+                  <b>
+                    {combo.markPlan
+                      .map((part) => `${part.count}枚${part.element}`)
+                      .join(' + ')}
+                  </b>
+                </div>
+                <div>
+                  <span>其中印记追加</span>
+                  <b>{formatInt(combo.markDamage)}</b>
+                </div>
+                {combo.markBreakdown.map((part) => (
+                  <div key={`${part.element}-${part.count}`} className="is-mark">
+                    <span>
+                      {part.count}枚{part.element}印记
+                    </span>
+                    <b>{formatInt(part.damage)}</b>
+                  </div>
+                ))}
+              </>
             ) : null}
             {combo.conditionals.map((condition) => (
               <div key={condition} className="is-condition">
@@ -575,7 +600,8 @@ function ResultCard({
                 </thead>
                 <tbody>
                   {candidate.combos.map((combo) => {
-                    const hasFullScenario = combo.markMax > 0 || combo.conditionals.length > 0
+                    const hasFullScenario =
+                      combo.markDamage > 0 || combo.conditionals.length > 0
                     return (
                       <tr
                         key={combo.id}
@@ -595,7 +621,11 @@ function ResultCard({
                           {combo.conditionals.length > 0
                             ? '条件'
                             : combo.markMax > 0
-                              ? `消耗 ${combo.markMax}`
+                              ? `消耗 ${
+                                  combo.markPlans.length > 0
+                                    ? markPlanLabel(combo.markPlans)
+                                    : combo.markMax
+                                }`
                               : combo.markGain > 0
                                 ? `+${combo.markGain}`
                                 : '—'}
@@ -608,7 +638,7 @@ function ResultCard({
             )}
             <p className="formula-note">
               连段按技能文本判定：打完一套回到初始连段状态才合并；强化、派生与多形态招式单独分列。
-              受印记影响的技能按“无印记 / 满印记”分别计算，印记追加伤害沿用 40% 攻击力的超限乘区。
+              受印记影响的技能按“无印记 / 满印记”分别计算，每枚印记按自身属性结算 40% 攻击力的超限伤害。
             </p>
           </div>
         </div>

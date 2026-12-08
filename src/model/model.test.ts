@@ -207,6 +207,46 @@ describe('skill combos', () => {
     expect(normalResult.fullDamage).toBe(normalResult.baseDamage)
     expect(normalResult.markGain).toBe(1)
   })
+
+  it('settles each consumed mark with its own element', () => {
+    const tushan = character('101010')
+    const tushanStats = characterStats(tushan, 0, 100, 'max')
+    const ultimate = combo('101010', '世间缘')
+    const result = comboDamage(tushanStats, tushan, 100, ultimate, 12)
+    expect(result.markPlans).toHaveLength(1)
+    expect(result.markPlan.map((part) => `${part.count}${part.element}`)).toEqual([
+      '3风',
+      '3光',
+    ])
+    expect(result.markBreakdown).toHaveLength(2)
+    expect(result.markBreakdown.map((part) => part.element).sort()).toEqual(['光', '风'])
+    expect(
+      result.markBreakdown.reduce((sum, part) => sum + part.damage, 0),
+    ).toBeCloseTo(result.markDamage, 5)
+
+    const abi = character('107003')
+    const abiResult = comboDamage(
+      characterStats(abi, 0, 100, 'max'),
+      abi,
+      100,
+      combo('107003', '饿龙吐息'),
+      12,
+    )
+    expect(abiResult.markPlans).toHaveLength(2)
+    expect(abiResult.markPlan).toHaveLength(1)
+    expect(abiResult.markPlan[0].count).toBe(2)
+
+    const anise = character('112002')
+    const aniseResult = comboDamage(
+      characterStats(anise, 0, 100, 'max'),
+      anise,
+      100,
+      combo('112002', '治疗时间到'),
+      12,
+    )
+    expect(aniseResult.markDamage).toBe(0)
+    expect(aniseResult.fullDamage).toBeCloseTo(aniseResult.baseDamage, 5)
+  })
 })
 
 describe('optimizer', () => {

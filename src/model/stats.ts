@@ -6,6 +6,8 @@ import type {
   ComboDamageResult,
   ComboElementDamage,
   ComboFactors,
+  ComboMarkDamage,
+  ComboMarkPart,
   DamageComponentResult,
   DamageResult,
   Effect,
@@ -316,7 +318,13 @@ function normalizeElements(
 }
 
 function buffApplies(buff: ActiveBuff, combo: CharacterCombo, full: boolean): boolean {
-  if (buff.kind === 'overloadDmg') return full && (combo.markMax > 0 || combo.markCost > 0)
+  if (buff.kind === 'overloadDmg') {
+    return (
+      full &&
+      combo.markDealsDamage !== false &&
+      (combo.markMax > 0 || combo.markCost > 0)
+    )
+  }
   if (buff.kind === 'mult') return buff.skill === combo.category
   if (buff.kind === 'elementVuln') {
     return combo.elements.some(([element]) => element === buff.element)
@@ -484,21 +492,43 @@ export function comboDamage(
       (elementAdds.get(element) ?? 0),
   )
 
-  const marks = Math.max(0, Math.min(99, combo.markMax || combo.markCost || 0))
+  const markPlans: ComboMarkPart[][] =
+    combo.markPlans?.length
+      ? combo.markPlans
+      : (() => {
+          const count = Math.max(0, Math.min(99, combo.markMax || combo.markCost || 0))
+          if (!count) return []
+          return [[{ element: elements[0]?.[0] ?? '无', count }]]
+        })()
   let markDamage = 0
-  if (marks > 0) {
-    const overload = evaluateComponent(
-      stats,
-      final,
-      defFactor,
-      40 * marks,
-      '超限',
-      'ATK',
-      elements,
-      true,
-      0,
-    )
-    markDamage = overload.damage
+  let markPlan: ComboMarkPart[] = []
+  let markBreakdown: ComboMarkDamage[] = []
+  if (combo.markDealsDamage !== false) {
+    for (const plan of markPlans) {
+      const parts = plan.filter((part) => part.count > 0)
+      if (!parts.length) continue
+      let total = 0
+      const breakdown = parts.map((part) => {
+        const overload = evaluateComponent(
+          stats,
+          final,
+          defFactor,
+          40 * part.count,
+          '超限',
+          'ATK',
+          [[part.element, 1]],
+          true,
+          0,
+        )
+        total += overload.damage
+        return { ...part, damage: overload.damage }
+      })
+      if (total > markDamage) {
+        markDamage = total
+        markPlan = parts
+        markBreakdown = breakdown
+      }
+    }
   }
 
   const baseFactors = comboFactors(
@@ -529,10 +559,10 @@ export function comboDamage(
       scope: 'full',
     })
   }
-  if (marks > 0) {
+  if (markBreakdown.length > 0) {
     views.push({
       label: '满印记追加超限伤害',
-      value: `${marks}枚 × 40%`,
+      value: markBreakdown.map((part) => `${part.count}枚${part.element}`).join(' + '),
       source: '印记结算',
       scope: 'full',
     })
@@ -550,6 +580,9 @@ export function comboDamage(
     markCost: combo.markCost || 0,
     markMax: combo.markMax || 0,
     markGain: combo.markGain || 0,
+    markPlans,
+    markPlan,
+    markBreakdown,
     note: combo.note || '',
     elements: base.list,
     fullElements: full.list,
