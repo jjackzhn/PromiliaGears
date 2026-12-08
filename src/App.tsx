@@ -67,6 +67,32 @@ function markPlanLabel(plans: ComboMarkPart[][]): string {
     .join(' / ')
 }
 
+function markGainLabel(parts: ComboMarkPart[]): string {
+  return parts
+    .map((part) =>
+      part.element === '上次' ? `${part.count}枚上次印记` : `${part.count}${part.element}`,
+    )
+    .join('+')
+}
+
+function comboMarkLabel(combo: ComboDamageResult): string {
+  const parts: string[] = []
+  if (combo.conditionals.length > 0) parts.push('条件')
+  if (combo.markMax > 0) {
+    parts.push(
+      `消耗 ${
+        combo.markPlans.length > 0 ? markPlanLabel(combo.markPlans) : combo.markMax
+      }`,
+    )
+  }
+  if (combo.markGainParts.length > 0) {
+    parts.push(`生成 ${markGainLabel(combo.markGainParts)}`)
+  } else if (combo.markGain > 0) {
+    parts.push(`生成 ${combo.markGain}`)
+  }
+  return parts.length > 0 ? parts.join(' · ') : '—'
+}
+
 function ComboElements({ elements }: { elements: ComboElementDamage[] }) {
   return (
     <span className="combo-elements">
@@ -181,6 +207,16 @@ function SkillTooltip({
         <strong>{combo.multiplier.toFixed(1)}%</strong>
       </div>
       <ComboElements elements={combo.elements} />
+      {combo.markGain > 0 ? (
+        <div className="skill-gain-line">
+          <span>生成印记</span>
+          <b>
+            {combo.markGainParts.length > 0
+              ? markGainLabel(combo.markGainParts)
+              : combo.markGain}
+          </b>
+        </div>
+      ) : null}
 
       <h5>乘区明细</h5>
       <div className="skill-factor-list">
@@ -656,19 +692,7 @@ function ResultCard({
                         <td>{combo.multiplier.toFixed(1)}%</td>
                         <td>{formatInt(combo.baseDamage)}</td>
                         <td>{hasFullScenario ? formatInt(combo.fullDamage) : '—'}</td>
-                        <td>
-                          {combo.conditionals.length > 0
-                            ? '条件'
-                            : combo.markMax > 0
-                              ? `消耗 ${
-                                  combo.markPlans.length > 0
-                                    ? markPlanLabel(combo.markPlans)
-                                    : combo.markMax
-                                }`
-                              : combo.markGain > 0
-                                ? `+${combo.markGain}`
-                                : '—'}
-                        </td>
+                        <td>{comboMarkLabel(combo)}</td>
                       </tr>
                     )
                   })}

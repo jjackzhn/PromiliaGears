@@ -1231,6 +1231,23 @@ a:hover {
   font-size: 8.5px;
 }
 
+.skill-gain-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 3px 0 4px;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.08);
+  color: var(--muted-2);
+  font-size: 9.5px;
+}
+
+.skill-gain-line b {
+  color: var(--gold-dim);
+  font-weight: 500;
+}
+
 .skill-tooltip h5 {
   margin: 11px 0 5px;
   padding-top: 7px;

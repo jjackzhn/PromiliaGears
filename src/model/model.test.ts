@@ -149,6 +149,35 @@ describe('skill combos', () => {
     expect(combo('103002', '强化普攻').multipliers.at(-1)).toBe(1932)
   })
 
+  it('keeps generated mark types and counts', () => {
+    const jiser = combo('112001', '女仆的问候礼')
+    expect(jiser.markGain).toBe(2)
+    expect(jiser.markGainParts).toEqual([
+      { element: '雷', count: 1 },
+      { element: '暗', count: 1 },
+    ])
+    expect(combo('107002', '森之祈愿').markGainParts).toEqual([
+      { element: '木', count: 1 },
+      { element: '风', count: 1 },
+    ])
+    expect(combo('199008', '肉垫冲击').markGainParts).toEqual([
+      { element: '光', count: 2 },
+      { element: '木', count: 1 },
+    ])
+    expect(combo('101010', '画扇春').markGainParts).toEqual([
+      { element: '风', count: 1 },
+    ])
+
+    const jiserResult = comboDamage(
+      characterStats(character('112001'), 0, 100, 'max'),
+      character('112001'),
+      100,
+      jiser,
+      12,
+    )
+    expect(jiserResult.markGainParts).toEqual(jiser.markGainParts)
+  })
+
   it('labels base heavies, normal hit counts, and derived heavy notes', () => {
     expect(combo('101008', '佩式拳掌').name).toBe('普攻 · 佩式拳掌（4段）')
     expect(combo('109002', '流水贯石').name).toBe('普攻 · 流水贯石（6段）')

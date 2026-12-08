@@ -527,9 +527,42 @@ def _mark_deals_damage(body: str) -> bool:
     )
 
 
+_MARK_ELEMENTS = "火风地木冰水雷光暗"
+
+
+def _mark_gain_parts(body: str) -> list[dict]:
+    """Best single generation path: keep the most marks, split by element."""
+    best: list[dict] = []
+    best_total = 0
+    for sentence in re.split(r"[。；\n]", body):
+        if "获得" not in sentence or "印记" not in sentence:
+            continue
+        gain_tail = sentence[sentence.find("获得") :]
+        matches = re.findall(
+            rf"(\d+)枚([{_MARK_ELEMENTS}])印记", gain_tail
+        )
+        if matches:
+            merged: dict[str, int] = {}
+            order: list[str] = []
+            for count, element in matches:
+                if element not in merged:
+                    order.append(element)
+                merged[element] = merged.get(element, 0) + int(count)
+            parts = [{"element": element, "count": merged[element]} for element in order]
+        else:
+            fallback = re.search(r"获得(\d+)枚[^。]*?印记", sentence)
+            if not fallback:
+                continue
+            parts = [{"element": "上次", "count": int(fallback.group(1))}]
+        total = sum(part["count"] for part in parts)
+        if total > best_total:
+            best_total = total
+            best = parts
+    return best
+
+
 def _mark_gain(body: str) -> int:
-    gains = [int(value) for value in re.findall(r"获得(\d+)枚[^。]*?印记", body)]
-    return max(gains) if gains else 0
+    return sum(part["count"] for part in _mark_gain_parts(body))
 
 
 def _basis_of(sentence: str) -> str:
@@ -700,6 +733,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
         basis: str = "ATK",
         mark_cost: int = 0,
         mark_gain: int = 0,
+        mark_gain_parts: list[dict] | None = None,
         mark_plans: list[list[dict]] | None = None,
         mark_deals_damage: bool = True,
         note: str = "",
@@ -723,6 +757,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             "markCost": mark_cost,
             "markMax": mark_cost,
             "markGain": mark_gain,
+            "markGainParts": mark_gain_parts or [],
             "markPlans": plans,
             "markDealsDamage": mark_deals_damage,
             "conditionals": conditionals or [],
@@ -775,6 +810,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
         normal_body_last = _section(normal_skill["levels"][-1]["description"], "普攻")
         normal_sentence = _damage_sentence(normal_body_last)
         normal_segments = _normal_segments(normal_body_last)
+        normal_gain_parts = _mark_gain_parts(normal_body_last)
         normal_name = f"普攻 · {normal_skill['title']}"
         if normal_segments:
             normal_name += f"（{normal_segments}段）"
@@ -784,6 +820,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             "普攻",
             normal_levels,
             mark_gain=normal_gain,
+            mark_gain_parts=normal_gain_parts,
             note=normal_note,
             elements=_element_shares(normal_sentence, main_element or "无"),
         )
@@ -901,7 +938,8 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             (_mark_plan_total(plan) for plan in plans),
             default=max(mark_costs),
         )
-        gain = max(mark_gains)
+        gain_parts = _mark_gain_parts(last_body)
+        gain = sum(part["count"] for part in gain_parts) if gain_parts else max(mark_gains)
         basis = bases[-1] if bases else "ATK"
         deals = _mark_deals_damage(last_body)
         note = (
@@ -919,6 +957,7 @@ def build_combos(hid: str, hero_detail: dict, main_element: str | None) -> list[
             basis=basis,
             mark_cost=cost,
             mark_gain=gain,
+            mark_gain_parts=gain_parts,
             mark_plans=plans,
             mark_deals_damage=deals,
             note=note,
@@ -1274,7 +1313,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.2.2",
+            "version": "1.2.3",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",

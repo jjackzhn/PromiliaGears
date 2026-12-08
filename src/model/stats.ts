@@ -577,6 +577,7 @@ export function comboDamage(
     markCost: combo.markCost || 0,
     markMax: combo.markMax || 0,
     markGain: combo.markGain || 0,
+    markGainParts: combo.markGainParts ?? [],
     markPlans,
     markPlan,
     markBreakdown,
