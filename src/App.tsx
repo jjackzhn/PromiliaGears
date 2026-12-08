@@ -7,6 +7,7 @@ import type {
   Character,
   ComboDamageResult,
   ComboElementDamage,
+  ComboMarkDamage,
   ComboMarkPart,
   Dataset,
   OptimizeMode,
@@ -84,7 +85,13 @@ function ComboElements({ elements }: { elements: ComboElementDamage[] }) {
   )
 }
 
-function ComboElementTable({ elements }: { elements: ComboElementDamage[] }) {
+function ComboElementTable({
+  elements,
+  marks = [],
+}: {
+  elements: ComboElementDamage[]
+  marks?: ComboMarkDamage[]
+}) {
   return (
     <table className="skill-element-table">
       <thead>
@@ -98,13 +105,33 @@ function ComboElementTable({ elements }: { elements: ComboElementDamage[] }) {
       </thead>
       <tbody>
         {elements.map((entry) => (
-          <tr key={entry.element}>
+          <tr key={`direct-${entry.element}`}>
             <td>
               <span className="combo-element" style={elementStyle(entry.element)}>
                 {entry.element}
               </span>
+              <i className="damage-kind is-direct">直伤</i>
             </td>
             <td>{(entry.share * 100).toFixed(0)}%</td>
+            <td>{entry.multiplier.toFixed(1)}%</td>
+            <td>
+              ×{entry.elementFactor.toFixed(3)}
+              {entry.elementBonus !== 0 ? (
+                <small>（{entry.elementBonus > 0 ? '+' : ''}{entry.elementBonus.toFixed(0)}%）</small>
+              ) : null}
+            </td>
+            <td>{formatInt(entry.damage)}</td>
+          </tr>
+        ))}
+        {marks.map((entry, index) => (
+          <tr key={`mark-${entry.element}-${entry.count}-${index}`} className="is-overload-row">
+            <td>
+              <span className="combo-element" style={elementStyle(entry.element)}>
+                {entry.element}
+              </span>
+              <i className="damage-kind is-overload">超限</i>
+            </td>
+            <td>—</td>
             <td>{entry.multiplier.toFixed(1)}%</td>
             <td>
               ×{entry.elementFactor.toFixed(3)}
@@ -192,7 +219,7 @@ function SkillTooltip({
         </div>
       </div>
 
-      <h5>混色伤害</h5>
+      <h5>元素构成</h5>
       <ComboElementTable elements={combo.elements} />
 
       {fullChanged ? (
@@ -223,14 +250,6 @@ function SkillTooltip({
                   <span>其中印记追加</span>
                   <b>{formatInt(combo.markDamage)}</b>
                 </div>
-                {combo.markBreakdown.map((part) => (
-                  <div key={`${part.element}-${part.count}`} className="is-mark">
-                    <span>
-                      {part.count}枚{part.element}印记
-                    </span>
-                    <b>{formatInt(part.damage)}</b>
-                  </div>
-                ))}
               </>
             ) : null}
             {combo.conditionals.map((condition) => (
@@ -240,7 +259,7 @@ function SkillTooltip({
               </div>
             ))}
           </div>
-          <ComboElementTable elements={combo.fullElements} />
+          <ComboElementTable elements={combo.fullElements} marks={combo.markBreakdown} />
         </>
       ) : null}
 
@@ -250,13 +269,13 @@ function SkillTooltip({
       ) : (
         <div className="skill-buff-list">
           {[...baseBuffs, ...fullBuffs].map((buff, index) => (
-            <div className="skill-buff-row" key={`${buff.label}-${buff.source}-${index}`}>
-              <span>
+            <div className="skill-buff-card" key={`${buff.label}-${buff.source}-${index}`}>
+              <span className="skill-buff-card-name">
                 {buff.scope === 'full' ? <i className="is-full">满</i> : null}
                 {buff.label}
               </span>
-              <b>{buff.value}</b>
-              <em>{buff.source}</em>
+              <b className="skill-buff-card-value">{buff.value}</b>
+              <em className="skill-buff-card-source">{buff.source}</em>
             </div>
           ))}
         </div>
@@ -663,10 +682,12 @@ export default function App() {
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
   const [skillTip, setSkillTip] = useState<SkillTooltipState | null>(null)
+  const [skillTipSize, setSkillTipSize] = useState({ width: 0, height: 0 })
   const workerRef = useRef<Worker | null>(null)
   const resultsRef = useRef<HTMLElement | null>(null)
   const bannerRef = useRef<HTMLDivElement | null>(null)
   const skillTipTimer = useRef<number | null>(null)
+  const skillTipRef = useRef<HTMLDivElement | null>(null)
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
   const pendingRequest = useRef<OptimizeRequest | null>(null)
@@ -905,6 +926,17 @@ export default function App() {
       setSkillTip(null)
     }, 160)
   }, [cancelSkillTipHide])
+  useLayoutEffect(() => {
+    if (!skillTip) return
+    const rect = skillTipRef.current?.getBoundingClientRect()
+    if (!rect) return
+    setSkillTipSize((previous) =>
+      Math.abs(previous.width - rect.width) < 0.5 &&
+      Math.abs(previous.height - rect.height) < 0.5
+        ? previous
+        : { width: rect.width, height: rect.height },
+    )
+  }, [skillTip])
   const tipLeft = affixTip
     ? Math.min(affixTip.x + 14, Math.max(8, window.innerWidth - 330))
     : 0
@@ -913,14 +945,30 @@ export default function App() {
       ? Math.max(8, affixTip.y - 180)
       : affixTip.y + 16
     : 0
+  const tooltipWidth = skillTipSize.width || 430
+  const tooltipHeight = skillTipSize.height || 420
+  const tooltipGap = 18
+  const spaceRight = skillTip ? window.innerWidth - skillTip.x - tooltipGap : 0
+  const spaceLeft = skillTip ? skillTip.x - tooltipGap : 0
+  const placeRight = spaceRight >= tooltipWidth || spaceRight >= spaceLeft
   const skillTipLeft = skillTip
-    ? Math.min(skillTip.x + 16, Math.max(8, window.innerWidth - 460))
+    ? placeRight
+      ? Math.min(
+          skillTip.x + tooltipGap,
+          Math.max(8, window.innerWidth - tooltipWidth - 8),
+        )
+      : Math.max(8, skillTip.x - tooltipWidth - tooltipGap)
     : 0
-  const skillTipAbove = skillTip ? skillTip.y > window.innerHeight / 2 : false
-  const skillTipTop = skillTip && !skillTipAbove ? skillTip.y + 16 : 0
-  const skillTipMaxHeight = skillTip
-    ? Math.min(640, Math.max(220, (skillTipAbove ? skillTip.y : window.innerHeight - skillTip.y) - 24))
-    : undefined
+  const skillTipTop = skillTip
+    ? Math.max(
+        8,
+        Math.min(
+          skillTip.y - Math.min(96, tooltipHeight * 0.35),
+          window.innerHeight - Math.min(tooltipHeight, window.innerHeight - 16) - 8,
+        ),
+      )
+    : 0
+  const skillTipMaxHeight = skillTip ? Math.min(640, window.innerHeight - 16) : undefined
 
   if (error && !dataset) {
     return (
@@ -1304,13 +1352,9 @@ export default function App() {
       ) : null}
       {skillTip ? (
         <div
+          ref={skillTipRef}
           className="skill-tooltip-position"
-          style={{
-            left: skillTipLeft,
-            ...(skillTipAbove
-              ? { bottom: window.innerHeight - skillTip.y + 20 }
-              : { top: skillTipTop }),
-          }}
+          style={{ left: skillTipLeft, top: skillTipTop }}
           onMouseEnter={cancelSkillTipHide}
           onMouseLeave={scheduleSkillTipHide}
         >

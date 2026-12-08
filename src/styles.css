@@ -1138,6 +1138,30 @@ a:hover {
   opacity: 0.72;
 }
 
+.damage-kind {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 3px;
+  border: 1px solid rgba(148, 170, 210, 0.16);
+  border-radius: 2px;
+  color: var(--muted-2);
+  font-size: 8px;
+  font-style: normal;
+  line-height: 1.45;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.damage-kind.is-overload {
+  border-color: rgba(212, 175, 55, 0.28);
+  color: var(--gold-dim);
+  background: rgba(212, 175, 55, 0.06);
+}
+
+.skill-element-table tr.is-overload-row td {
+  color: #cfd9e9;
+}
+
 .skill-tooltip-position {
   position: fixed;
   z-index: 1001;
@@ -1252,15 +1276,6 @@ a:hover {
   white-space: normal;
 }
 
-.skill-factor-list .is-mark {
-  padding-left: 8px;
-  color: var(--muted-2);
-}
-
-.skill-factor-list .is-mark b {
-  color: var(--gold-dim);
-}
-
 .skill-element-table {
   width: 100%;
   border-collapse: collapse;
@@ -1292,36 +1307,56 @@ a:hover {
 }
 
 .skill-buff-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
   padding-bottom: 2px;
 }
 
-.skill-buff-row {
+.skill-buff-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1px 10px;
-  padding: 3px 0;
-  border-bottom: 1px solid rgba(148, 170, 210, 0.05);
+  grid-template-areas:
+    'name value'
+    'source value';
+  gap: 1px 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid rgba(148, 170, 210, 0.1);
+  border-radius: 4px;
+  background: rgba(148, 170, 210, 0.025);
 }
 
-.skill-buff-row > span {
+.skill-buff-card-name {
+  grid-area: name;
+  min-width: 0;
   color: #c5d0e4;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.skill-buff-row > b {
+.skill-buff-card-value {
+  grid-area: value;
+  align-self: center;
   color: var(--gold-dim);
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.skill-buff-row > em {
-  grid-column: 1 / -1;
+.skill-buff-card-source {
+  grid-area: source;
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted-2);
-  font-size: 8.5px;
+  font-size: 8px;
   font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.skill-buff-row i.is-full {
+.skill-buff-card i.is-full {
   display: inline-block;
-  margin-right: 5px;
+  margin-right: 4px;
   padding: 0 3px;
   border: 1px solid rgba(212, 175, 55, 0.3);
   border-radius: 2px;

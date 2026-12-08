@@ -521,7 +521,13 @@ export function comboDamage(
           0,
         )
         total += overload.damage
-        return { ...part, damage: overload.damage }
+        return {
+          ...part,
+          damage: overload.damage,
+          multiplier: 40 * part.count,
+          elementFactor: overload.elementFactor,
+          elementBonus: (final.elements[part.element] ?? 0) * 100,
+        }
       })
       if (total > markDamage) {
         markDamage = total
@@ -559,15 +565,6 @@ export function comboDamage(
       scope: 'full',
     })
   }
-  if (markBreakdown.length > 0) {
-    views.push({
-      label: '满印记追加超限伤害',
-      value: markBreakdown.map((part) => `${part.count}枚${part.element}`).join(' + '),
-      source: '印记结算',
-      scope: 'full',
-    })
-  }
-
   return {
     id: combo.id,
     name: combo.name,

@@ -92,6 +92,10 @@ export interface ComboMarkPart {
 
 export interface ComboMarkDamage extends ComboMarkPart {
   damage: number
+  /** 40% per mark, before the element/strength/crit factors. */
+  multiplier: number
+  elementFactor: number
+  elementBonus: number
 }
 
 export interface CharacterCombo {
