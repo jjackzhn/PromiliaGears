@@ -364,6 +364,9 @@ export interface Candidate {
   items: SlotItem[]
   entries: CandidateEntry[]
   stats: FinalStats
+  /** Every equipped set, including those below the 2-piece threshold. */
+  equippedSets: { setId: string; name: string; pieces: number }[]
+  /** Equipped sets that actually activate at least the 2-piece effect. */
   setBonuses: { setId: string; name: string; pieces: number }[]
   components: DamageComponentResult[]
   combos: ComboDamageResult[]

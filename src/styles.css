@@ -842,6 +842,17 @@ a:hover {
   color: var(--muted-2);
 }
 
+.set-badge.is-inactive {
+  border-color: var(--line-soft);
+  background: transparent;
+  color: var(--muted-2);
+}
+
+.set-badge.is-inactive b {
+  color: var(--muted-2);
+  opacity: 0.82;
+}
+
 .score-block {
   text-align: right;
 }

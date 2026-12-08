@@ -276,5 +276,17 @@ describe('optimizer', () => {
     expect(result.candidates[0].score).toBeGreaterThan(0)
     expect(result.candidates[0].score).toBeGreaterThanOrEqual(result.candidates[1].score)
     expect(result.candidates[0].signature).not.toBe(result.candidates[1].signature)
+    for (const candidate of result.candidates) {
+      expect(candidate.equippedSets.every((entry) => entry.pieces >= 1)).toBe(true)
+      expect(candidate.setBonuses.every((entry) => entry.pieces >= 2)).toBe(true)
+      expect(candidate.equippedSets.length).toBeGreaterThanOrEqual(
+        candidate.setBonuses.length,
+      )
+    }
+    expect(
+      result.candidates.some((candidate) =>
+        candidate.equippedSets.some((entry) => entry.pieces === 1),
+      ),
+    ).toBe(true)
   }, 60_000)
 })

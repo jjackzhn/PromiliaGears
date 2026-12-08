@@ -395,6 +395,10 @@ function ResultCard({
       descriptions: set ? set.effects.filter((effect) => effect.pieces <= bonus.pieces) : [],
     }
   })
+  const equippedSets = [...candidate.equippedSets].sort((left, right) => {
+    const activeDelta = Number(right.pieces >= 2) - Number(left.pieces >= 2)
+    return activeDelta || right.pieces - left.pieces
+  })
 
   return (
     <article className={`result-card ${rank === 1 ? 'is-best' : ''}`}>
@@ -406,11 +410,14 @@ function ResultCard({
         <div className="result-title">
           <h3>{rank === 1 ? '最高期望组合' : `备选方案 ${rank}`}</h3>
           <div className="set-badges">
-            {candidate.setBonuses.length === 0 ? (
+            {equippedSets.length === 0 ? (
               <span className="set-badge muted">无套装联动</span>
             ) : (
-              setDetails.map((bonus) => (
-                <span className="set-badge" key={bonus.setId}>
+              equippedSets.map((bonus) => (
+                <span
+                  className={`set-badge ${bonus.pieces < 2 ? 'is-inactive' : ''}`}
+                  key={bonus.setId}
+                >
                   {bonus.name}
                   <b>{bonus.pieces}件</b>
                 </span>

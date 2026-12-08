@@ -469,9 +469,10 @@ export function optimize(
       if (index !== undefined) itemCounts[index] += 1
     }
     const entries = combinedEntryLevels(dataset, equipped).entries
-    const setBonuses = dataset.sets
+    const equippedSets = dataset.sets
       .map((set, index) => ({ setId: set.id, name: set.name, pieces: itemCounts[index] }))
-      .filter((entry) => entry.pieces >= 2)
+      .filter((entry) => entry.pieces >= 1)
+    const setBonuses = equippedSets.filter((entry) => entry.pieces >= 2)
     const signature = setBonuses
       .map((entry) => `${entry.setId}x${entry.pieces}`)
       .sort()
@@ -496,6 +497,7 @@ export function optimize(
       items,
       entries,
       stats: damage.stats,
+      equippedSets,
       setBonuses,
       components: damage.components,
       combos: (character.combos ?? []).map((combo) =>
