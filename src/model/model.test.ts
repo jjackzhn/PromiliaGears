@@ -178,6 +178,23 @@ describe('skill combos', () => {
     expect(jiserResult.markGainParts).toEqual(jiser.markGainParts)
   })
 
+  it('applies the overload-crit expectation to mark riders', () => {
+    const hero = character('101010')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const ultimate = combo('101010', '世间缘')
+    const result = comboDamage(stats, hero, 100, ultimate, 12)
+    const final = finalStats(stats)
+    expect(result.overloadCritRate).toBeCloseTo(final.overloadCrit, 5)
+    expect(result.overloadCritMult).toBe(2)
+    expect(result.overloadCritFactor).toBeCloseTo(1 + final.overloadCrit, 5)
+
+    const boosted = new Float64Array(stats)
+    boosted[IDX['231']] += 5000
+    const boostedResult = comboDamage(boosted, hero, 100, ultimate, 12)
+    expect(boostedResult.overloadCritRate).toBeGreaterThan(result.overloadCritRate)
+    expect(boostedResult.markDamage).toBeGreaterThan(result.markDamage)
+  })
+
   it('labels base heavies, normal hit counts, and derived heavy notes', () => {
     expect(combo('101008', '佩式拳掌').name).toBe('普攻 · 佩式拳掌（4段）')
     expect(combo('109002', '流水贯石').name).toBe('普攻 · 流水贯石（6段）')

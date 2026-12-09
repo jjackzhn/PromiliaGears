@@ -280,6 +280,16 @@ function SkillTooltip({
             {combo.markDamage > 0 ? (
               <>
                 <div>
+                  <span>超限会心期望</span>
+                  <b>
+                    ×{combo.overloadCritFactor.toFixed(3)}
+                    <small>
+                      （{(combo.overloadCritRate * 100).toFixed(1)}% /{' '}
+                      {(combo.overloadCritMult * 100).toFixed(0)}%）
+                    </small>
+                  </b>
+                </div>
+                <div>
                   <span>消耗印记</span>
                   <b>
                     {combo.markPlan

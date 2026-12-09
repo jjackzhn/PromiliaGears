@@ -434,6 +434,9 @@ export function comboDamage(
   const critRate = final.critRate
   const critMult = final.critDmg
   const critFactor = 1 + critRate * (critMult - 1)
+  const overloadCritRate = final.overloadCrit
+  const overloadCritMult = 2
+  const overloadCritFactor = 1 + overloadCritRate * (overloadCritMult - 1)
   const unit =
     (basisValue / 100) * defFactor * generalFactor * strengthFactor * critFactor
 
@@ -574,6 +577,9 @@ export function comboDamage(
     baseDamage: base.total,
     fullDamage: full.total + markDamage,
     markDamage,
+    overloadCritFactor,
+    overloadCritRate,
+    overloadCritMult,
     markCost: combo.markCost || 0,
     markMax: combo.markMax || 0,
     markGain: combo.markGain || 0,

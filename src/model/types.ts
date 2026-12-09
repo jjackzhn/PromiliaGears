@@ -320,6 +320,10 @@ export interface ComboDamageResult {
   baseDamage: number
   fullDamage: number
   markDamage: number
+  /** Expected overload-crit multiplier used by the mark riders. */
+  overloadCritFactor: number
+  overloadCritRate: number
+  overloadCritMult: number
   markCost: number
   markMax: number
   markGain: number
