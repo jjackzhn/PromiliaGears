@@ -1121,15 +1121,16 @@ export function solveTeam(
   }))
 
   // Recompute skill details with the team buffs already applied to each member.
+  // Every alternative candidate keeps its own equipment and entry rolls, so
+  // its buffed panel must start from its own raw stats rather than the best
+  // candidate's raw stats.
   for (let index = 0; index < builds.length; index += 1) {
     const build = builds[index]
-    const buffedRaw = applyOps(
-      rawOf(build.candidate),
-      opsForTarget(opsByMember, index),
-      build.character.id === main,
-    )
+    const targetOps = opsForTarget(opsByMember, index)
+    const isMain = build.character.id === main
     const teamBuffs = teamMembers[index].teamBuffs
     for (const candidate of results[index].candidates) {
+      const buffedRaw = applyOps(rawOf(candidate), targetOps, isMain)
       const damage = damageOf(buffedRaw, build.character, build.request.level)
       candidate.baseStats ??= candidate.stats
       candidate.stats = damage.stats

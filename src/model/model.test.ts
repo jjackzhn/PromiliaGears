@@ -4,6 +4,7 @@ import type { Candidate, Character, Dataset, OptimizeRequest, Soul } from './typ
 import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, scoreFast } from './stats'
 import {
   providedBuffViews,
+  solveTeam,
   supportOps,
   supportThresholds,
   teamDamage,
@@ -526,4 +527,33 @@ describe('optimizer', () => {
     expect(luluDef?.source).toContain('直到一切安宁')
     expect(luluDef?.permanent).toBeFalsy()
   })
+
+  it(
+    'recomputes each alternative result from its own raw stats',
+    () => {
+      const request = (id: string): OptimizeRequest => ({
+        characterId: id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+      })
+      const solved = solveTeam(dataset, [request('101008'), request('108002')])
+      const lulu = solved.members[1]
+      const split = lulu.result.candidates.find((candidate) => {
+        const mains = candidate.items.flatMap(({ item }) => item.main)
+        const water = mains.filter(
+          (main) => main.stat === '57' && main.value === 3600,
+        ).length
+        const ice = mains.filter(
+          (main) => main.stat === '56' && main.value === 3600,
+        ).length
+        return water === 2 && ice === 1
+      })
+      expect(split).toBeDefined()
+      expect(split?.stats.elements['水']).toBeCloseTo(0.72, 3)
+      expect(split?.stats.elements['冰']).toBeCloseTo(0.36, 3)
+    },
+    60_000,
+  )
 })
