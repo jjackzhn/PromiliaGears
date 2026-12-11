@@ -560,7 +560,7 @@ describe('optimizer', () => {
 })
 
 describe('buff tags', () => {
-  const cooldowns = { cooldowns: { 星鸣技: 20 } } as Character
+  const cooldowns = { cooldowns: { 星鸣技: 20 } } as unknown as Character
   const effect = (text: string, patch: Partial<Effect> = {}): Effect => ({
     kind: 'stat',
     stat: '1001',
