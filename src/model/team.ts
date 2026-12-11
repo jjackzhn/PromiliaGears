@@ -161,6 +161,29 @@ export function solveTeam(
   const builds: TeamMemberBuild[] = []
   const results: OptimizeResponse[] = []
 
+  if (members.length === 1) {
+    const member = members[0]
+    const result = optimize(dataset, member.request, (done, total) =>
+      onProgress?.(0, done, total),
+    )
+    const candidate = result.candidates[0]
+    return {
+      members: [
+        {
+          request: member.request,
+          result,
+          buffedDamage: scoreFast(
+            rawOf(candidate),
+            member.character,
+            member.request.level,
+          ),
+        },
+      ],
+      teamDamage: scoreFast(rawOf(candidate), member.character, member.request.level),
+      elapsedMs: performance.now() - started,
+    }
+  }
+
   for (let i = 0; i < members.length; i += 1) {
     const member = members[i]
     const result = optimize(dataset, member.request, (done, total) =>
