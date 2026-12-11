@@ -77,15 +77,15 @@ type SupportProfile = (stats: FinalStats, grade: number) => BuffOp[]
 const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 寒悠悠：天赋火伤 16；灼灼超限强度 16；星决继承超限强度 24。
   '101003': () => [
-    perm({ ...element('火', 16), source: '寒悠悠·天赋' }),
-    perm({ ...overloadPercent(16), source: '寒悠悠·灼灼' }),
-    perm({ ...overloadPercent(24), source: '寒悠悠·星决' }),
+    perm({ ...element('火', 16), source: '寒悠悠·星赐6·宝物登场' }),
+    perm({ ...overloadPercent(16), source: '寒悠悠·灼灼（重击/星携）' }),
+    perm({ ...overloadPercent(24), source: '寒悠悠·星决·沐星雨' }),
   ],
   // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
   '101007': () => [
-    perm(from(element('火', 28), '芃芃·星鸣技')),
-    perm(from(element('地', 28), '芃芃·星鸣技')),
-    from(heavyDamage(18), '芃芃·重击'),
+    perm(from(element('火', 28), '芃芃·星决·猛虎扑食 + 星赐2·刚中带柔')),
+    perm(from(element('地', 28), '芃芃·星决·猛虎扑食 + 星赐2·刚中带柔')),
+    from(heavyDamage(18), '芃芃·天赋·连珠拳'),
   ],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
   '101014': (stats) => {
@@ -93,50 +93,55 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     const perStack = 5 + Math.min(5, Math.floor(stats.overload / 240))
     return [
       ...allElements(perStack * 3).map((op) =>
-        from({ ...op, max: 30 }, '兰香子·全属性增幅'),
+        from({ ...op, max: 30 }, '兰香子·天赋·鼓起勇气'),
       ),
-      from(overloadCrit(15), '兰香子·超限会心'),
-      perm(from(damage(32), '兰香子·星决')),
+      from(overloadCrit(15), '兰香子·星赐2·百毒不侵'),
+      perm(from(damage(32), '兰香子·星决·深窟幽兰')),
     ]
   },
   // 莉莉：风伤 20 + 15，主控攻击 10%
   '102001': () => [
-    from(element('风', 35), '莉莉·风伤'),
-    from(mainAttackPercent(10), '莉莉·主控攻击'),
+    from(element('风', 35), '莉莉·星鸣·不屈之心 + 星赐2·随风绒羽'),
+    from(mainAttackPercent(10), '莉莉·星赐4·天翔光耀'),
   ],
   // 米蒂：超限强度 + 雷易伤
   '108003': () => [
-    perm(from(overloadPercent(15), '米蒂·超限增幅')),
-    from(vulnerability(18), '米蒂·雷易伤'),
+    perm(from(overloadPercent(15), '米蒂·星赐4·飞越迷雾')),
+    from(vulnerability(18), '米蒂·星赐2·心脏砰砰直跳'),
   ],
   // 星临者：全属性 + 攻击 + 穿透
   '199001': () => [
-    ...allElements(15).map((op) => perm(from(op, '星临者·全属性增幅'))),
-    from(attackPercent(10.5), '星临者·攻击'),
-    perm(from(pen(10), '星临者·穿透')),
+    ...allElements(15).map((op) =>
+      perm(from(op, '星临者·星赐6·星序微明')),
+    ),
+    from(attackPercent(10.5), '星临者·星携·星辉之环'),
+    perm(from(pen(10), '星临者·辉映（普攻/星鸣）')),
   ],
   '199002': () => [
-    ...allElements(15).map((op) => perm(from(op, '星临者·全属性增幅'))),
-    from(attackPercent(10.5), '星临者·攻击'),
-    perm(from(pen(10), '星临者·穿透')),
+    ...allElements(15).map((op) =>
+      perm(from(op, '星临者·星赐6·星序微明')),
+    ),
+    from(attackPercent(10.5), '星临者·星携·星辉之环'),
+    perm(from(pen(10), '星临者·辉映（普攻/星鸣）')),
   ],
   // 枫糖：攻击 + 增伤 + 光/木 + 超限强度
   '199008': () => [
-    perm(from(attackPercent(5), '枫糖·攻击')),
-    perm(from(damage(5), '枫糖·增伤')),
-    perm(from(element('光', 18), '枫糖·光伤')),
-    perm(from(element('木', 18), '枫糖·木伤')),
-    from(overloadPercent(12), '枫糖·超限增幅'),
+    perm(from(attackPercent(5), '枫糖·星鸣·闪亮旋风')),
+    perm(from(damage(5), '枫糖·星鸣·闪亮旋风')),
+    perm(from(element('光', 18), '枫糖·天赋·喵呜斗志')),
+    perm(from(element('木', 18), '枫糖·天赋·喵呜斗志')),
+    from(overloadPercent(12), '枫糖·星赐6·握紧！星星的连结'),
   ],
   // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
   '107002': (stats) => {
     // 星决初始 16%（总额外上限 32%）；拾取每层初始 4%（总额外上限 8%）。
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
     const passive = (4 + Math.min(4, Math.floor(stats.hp / 4000))) * 4
+    const source = '米砂·星决·森之祈愿 + 天赋·育树之风'
     return [
-      perm(from({ ...element('木', star + passive), max: 64 }, '米砂·星决/拾取种子')),
-      perm(from({ ...element('风', star + passive), max: 64 }, '米砂·星决/拾取种子')),
-      from(vulnerability(21), '米砂·木易伤'),
+      perm(from({ ...element('木', star + passive), max: 64 }, source)),
+      perm(from({ ...element('风', star + passive), max: 64 }, source)),
+      from(vulnerability(21), '米砂·荆棘（普攻4/重击）'),
     ]
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
@@ -145,7 +150,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     perm({
       ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 21),
       max: 41,
-      source: '璐璐卡·智慧之灵',
+      source: '璐璐卡·星鸣·智慧之灵 + 星决·万灵的誓约',
     }),
     // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）；
     // 六定弦使天赋技提供的暴伤增幅额外 +30%，所以 0/6 定分别为 30%/60%。
@@ -154,20 +159,28 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
         15 + Math.min(15, Math.floor(stats.hp / 1000)) + (grade >= 6 ? 30 : 0),
       ),
       max: grade >= 6 ? 60 : 30,
-      source: '璐璐卡·星携治疗',
+      source: '璐璐卡·天赋·萨满的祈愿 + 星赐6·直到一切安宁',
     }),
   ],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
-    from(mainDamage(10), '卡塔露·增伤'),
-    from({ ...mainAttackFlat(stats.def * 0.2), dynamic: true }, '卡塔露·防御转攻击'),
-    from(vulnerability(10), '卡塔露·易伤'),
+    from(mainDamage(10), '卡塔露·星赐2·蹄印轻踏'),
+    from(
+      { ...mainAttackFlat(stats.def * 0.2), dynamic: true },
+      '卡塔露·星携·不屈者',
+    ),
+    from(vulnerability(10), '卡塔露·星鸣·掩身冲锋'),
   ],
   // 艾妮丝：全队攻击 16 + 主控攻击 8，重击 15 + 定弦 10
   '112002': () => [
-    perm(from(attackPercent(16), '艾妮丝·攻击')),
-    from(mainAttackPercent(8), '艾妮丝·主控攻击'),
-    perm(from(heavyDamage(25), '艾妮丝·重击')),
+    perm(from(attackPercent(16), '艾妮丝·星鸣·不许捣乱哦')),
+    from(mainAttackPercent(8), '艾妮丝·星携·后勤保障'),
+    perm(
+      from(
+        heavyDamage(25),
+        '艾妮丝·星决·治疗时间到 + 星赐4·大草原上的红宝虫',
+      ),
+    ),
   ],
 }
 

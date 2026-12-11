@@ -423,5 +423,17 @@ describe('optimizer', () => {
     expect(all).toHaveLength(1)
     expect(all[0].value).toBe('15%')
     expect(all[0].source).toContain('星临者')
+    expect(all[0].source).toContain('星序微明')
+
+    const lanz = character('101014')
+    const lanzViews = providedBuffViews(
+      dataset,
+      lanz,
+      finalStats(characterStats(lanz, 6, 100, 'max')),
+      { grade: 6 },
+    )
+    expect(
+      lanzViews.find((view) => view.label === '超限会心率')?.source,
+    ).toContain('百毒不侵')
   })
 })

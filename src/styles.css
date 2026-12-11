@@ -1833,10 +1833,29 @@ a:hover {
   color: var(--muted-2);
 }
 
+.team-slot-avatar {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+
+.team-slot-avatar .character-elements {
+  top: -4px;
+  right: -5px;
+}
+
+.team-slot-avatar .character-element {
+  width: 14px;
+  height: 14px;
+  font-size: 7.5px;
+}
+
 .team-slot img {
   width: 42px;
   height: 42px;
   flex: none;
+  display: block;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid rgba(231, 195, 124, 0.28);

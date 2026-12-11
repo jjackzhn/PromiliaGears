@@ -398,6 +398,28 @@ function avatarUrl(character: Character): string {
   return `${BASE}avatars/${character.id}.webp`
 }
 
+function CharacterElementBadges({
+  character,
+  className = '',
+}: {
+  character: Character
+  className?: string
+}) {
+  const elements = [character.mainElement, character.subElement].filter(
+    (element, index, list): element is string =>
+      Boolean(element) && list.indexOf(element) === index,
+  )
+  return (
+    <span className={`character-elements ${className}`} title={elements.join('·')}>
+      {elements.map((element) => (
+        <span className="character-element" style={elementStyle(element)} key={element}>
+          {element}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 function equipmentUrl(id: string): string {
   return `${BASE}equipment/${id}.webp`
 }
@@ -488,6 +510,7 @@ function ResultCard({
 }: ResultCardProps) {
   const displayScore = candidate.teamScore ?? candidate.score
   const relative = bestScore > 0 ? (displayScore / bestScore) * 100 : 100
+  const equipmentBuffs = (candidate.buffs ?? []).filter((buff) => buff.kind !== 'main')
   const setDetails = candidate.setBonuses.map((bonus) => {
     const set = dataset.sets.find((entry) => entry.id === bonus.setId)
     return {
@@ -640,11 +663,11 @@ function ResultCard({
         <section className="buff-section">
           <div className="buff-section-head">
             <b>自身装备</b>
-            <span>{candidate.buffs?.length ?? 0} 条</span>
+            <span>{equipmentBuffs.length} 条</span>
           </div>
-          {candidate.buffs?.length ? (
+          {equipmentBuffs.length ? (
             <div className="buff-card-grid">
-              {candidate.buffs.map((buff, index) => (
+              {equipmentBuffs.map((buff, index) => (
                 <div className="buff-card" key={`${buff.label}-${buff.source}-${index}`}>
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
@@ -1293,13 +1316,16 @@ export default function App() {
                     aria-pressed={index === activeSlot}
                   >
                     {member ? (
-                      <img src={avatarUrl(member)} alt={member.name} loading="lazy" />
+                      <span className="team-slot-avatar">
+                        <img src={avatarUrl(member)} alt={member.name} loading="lazy" />
+                        <CharacterElementBadges character={member} className="is-slot" />
+                      </span>
                     ) : (
                       <span className="team-slot-plus">+</span>
                     )}
                     <span className="team-slot-copy">
                       <b>{member?.name ?? '空位'}</b>
-                      <small>{member ? `${member.profession} · ${member.mainElement}` : '点击选择'}</small>
+                      <small>{member ? member.profession : '点击选择'}</small>
                     </span>
                   </button>
                 )
@@ -1330,9 +1356,6 @@ export default function App() {
                 </div>
                 <div className="character-grid team-picker-grid">
                   {sortedCharacters.map((entry) => {
-                    const elements = [entry.mainElement, entry.subElement]
-                      .filter(Boolean)
-                      .join('·')
                     const used = team.some(
                       (slot, index) => index !== pickerSlot && slot.characterId === entry.id,
                     )
@@ -1345,22 +1368,7 @@ export default function App() {
                       >
                         <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
                         <span className="character-name">{entry.name}</span>
-                        <span className="character-elements" title={elements}>
-                          <span
-                            className="character-element"
-                            style={elementStyle(entry.mainElement)}
-                          >
-                            {entry.mainElement}
-                          </span>
-                          {entry.subElement ? (
-                            <span
-                              className="character-element"
-                              style={elementStyle(entry.subElement)}
-                            >
-                              {entry.subElement}
-                            </span>
-                          ) : null}
-                        </span>
+                        <CharacterElementBadges character={entry} />
                       </button>
                     )
                   })}
