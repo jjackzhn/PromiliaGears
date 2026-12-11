@@ -466,7 +466,8 @@ function ResultCard({
   onSkillHover,
   onSkillLeave,
 }: ResultCardProps) {
-  const relative = bestScore > 0 ? (candidate.score / bestScore) * 100 : 100
+  const displayScore = candidate.teamScore ?? candidate.score
+  const relative = bestScore > 0 ? (displayScore / bestScore) * 100 : 100
   const setDetails = candidate.setBonuses.map((bonus) => {
     const set = dataset.sets.find((entry) => entry.id === bonus.setId)
     return {
@@ -505,7 +506,7 @@ function ResultCard({
           </div>
         </div>
         <div className="score-block">
-          <div className="score-value">{formatInt(candidate.score)}</div>
+          <div className="score-value">{formatInt(displayScore)}</div>
           <div className="score-caption">
             {scoreCaption} · {relative.toFixed(2)}%
           </div>
@@ -683,8 +684,8 @@ function ResultCard({
                     <td>{component.ratio.toFixed(1)}%</td>
                     <td>{formatInt(component.damage)}</td>
                     <td>
-                      {candidate.score > 0
-                        ? `${((component.damage / candidate.score) * 100).toFixed(1)}%`
+                      {displayScore > 0
+                        ? `${((component.damage / displayScore) * 100).toFixed(1)}%`
                         : '—'}
                     </td>
                   </tr>
@@ -1072,7 +1073,9 @@ export default function App() {
     runSolve(requests, slots)
   }
 
-  const bestScore = result?.candidates[0]?.score ?? 0
+  const bestScore = result?.candidates[0]
+    ? (result.candidates[0].teamScore ?? result.candidates[0].score)
+    : 0
   const activeTeamBuffs =
     teamResult?.members.find((member) => member.request.characterId === character?.id)?.teamBuffs ?? []
   const isSupportCharacter =
@@ -1472,7 +1475,7 @@ export default function App() {
                 <div className="threshold-list">
                   {supportThresholdRows.map((row) => (
                     <div
-                      className={`threshold-row ${row.capped ? 'is-capped' : row.met ? 'is-met' : ''}`}
+                      className={`threshold-row ${row.met ? 'is-met' : ''}`}
                       key={`${row.label}-${row.step}`}
                     >
                       <div className="threshold-head">
@@ -1480,7 +1483,7 @@ export default function App() {
                         <b>
                           {formatInt(row.current)} / 每 {formatInt(row.step)}
                         </b>
-                        <i>{row.capped ? '已满' : row.met ? '已达标' : '未达标'}</i>
+                        <i>{row.met ? '已达标' : '未达标'}</i>
                       </div>
                       <em>
                         {row.detail} · 当前额外 +{row.bonus}%
@@ -1677,7 +1680,7 @@ export default function App() {
               <div>
                 <h3>队伍与循环</h3>
                 <p>
-                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按“阈值上限 → 装备/套装拐力 → 充能 → 个人输出”排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
                 </p>
               </div>
             </div>

@@ -67,12 +67,28 @@ function addInto(target: Float64Array, a: Float64Array, b?: Float64Array, c?: Fl
 
 const FLAT_STAT_IDS = new Set(['107', '230', '2001', '2003', '2005', '2229'])
 
+function skillCooldown(text: string, character: Character): number {
+  const category = ['星鸣技', '星决技', '星携技', '普攻', '重击'].find((entry) =>
+    text.includes(entry),
+  )
+  return category ? (character.cooldowns?.[category] ?? 0) : 0
+}
+
+function effectIsPermanent(effect: Effect, character: Character): boolean {
+  if (!effect.triggered) return true
+  const duration = effect.text?.match(/持续(\d+(?:\.\d+)?)秒/)?.[1]
+  if (!duration) return false
+  const cd = skillCooldown(effect.text ?? '', character)
+  return cd > 0 && Number(duration) >= cd
+}
+
 function effectBuffs(
   dataset: Dataset,
   effects: Effect[] | undefined,
   source: string,
   mode: OptimizeMode,
   allowedElements: Set<string>,
+  character: Character,
 ): ActiveBuff[] {
   if (!effects) return []
   const result: ActiveBuff[] = []
@@ -87,7 +103,7 @@ function effectBuffs(
     }
     const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
     const value = effect.value * stacks
-    const permanent = !effect.triggered
+    const permanent = effectIsPermanent(effect, character)
 
     if (effect.kind === 'stat' && effect.stat) {
       const name = dataset.stats[effect.stat] ?? effect.stat
@@ -189,7 +205,6 @@ function collectBuffs(
         source: `${item.slotName}·${item.name}`,
         stat: main.stat,
         kind: 'main',
-        permanent: true,
       })
     }
   }
@@ -205,6 +220,7 @@ function collectBuffs(
         `词条·${table.name} Lv${entry.level}`,
         mode,
         allowedElements,
+        character,
       ),
     )
   }
@@ -218,6 +234,7 @@ function collectBuffs(
         `定弦·${gradeEntry.name}`,
         mode,
         allowedElements,
+        character,
       ),
     )
   }
@@ -229,6 +246,7 @@ function collectBuffs(
         `天赋·${passive.title}`,
         mode,
         allowedElements,
+        character,
       ),
     )
   }
@@ -244,6 +262,7 @@ function collectBuffs(
           `灵子·${soul.name} ★${wanted}`,
           mode,
           allowedElements,
+          character,
         ),
       )
     }
@@ -261,6 +280,7 @@ function collectBuffs(
           `套装·${set.name} ${bonus.pieces}件`,
           mode,
           allowedElements,
+          character,
         ),
       )
     }
@@ -269,11 +289,19 @@ function collectBuffs(
   return buffs
 }
 
+type ScoreStats = ((
+  stats: Float64Array,
+  setCounts: Uint8Array,
+) => number) & {
+  /** Actual team score for display when `score` is a lexicographic key. */
+  display?: (stats: Float64Array, setCounts: Uint8Array) => number
+}
+
 export function optimize(
   dataset: Dataset,
   request: OptimizeRequest,
   onProgress?: (done: number, total: number) => void,
-  scoreStats?: (stats: Float64Array, setCounts: Uint8Array) => number,
+  scoreStats?: ScoreStats,
 ): OptimizeResponse {
   const started = performance.now()
   const character = dataset.characters.find((item) => item.id === request.characterId)
@@ -490,6 +518,7 @@ export function optimize(
       .sort()
       .join('|')
     const stats = topStats[rank]
+    const teamScore = scoreStats?.display?.(stats, itemCounts)
     const damage = damageOf(stats, character, level)
     const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
     const buffs = collectBuffs(
@@ -506,6 +535,7 @@ export function optimize(
     )
     return {
       score: topScores[rank],
+      teamScore,
       items,
       entries,
       stats: damage.stats,

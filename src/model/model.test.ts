@@ -385,6 +385,8 @@ describe('optimizer', () => {
     })
     expect(views.some((view) => view.source.startsWith('灵子·'))).toBe(true)
     expect(views.some((view) => view.source.startsWith('套装·'))).toBe(true)
+    const fourPiece = views.find((view) => view.source.includes('4件'))
+    expect(fourPiece?.permanent).toBe(true)
 
     const rows = supportThresholds('108002', stats)
     expect(rows).toHaveLength(2)

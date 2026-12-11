@@ -34,6 +34,8 @@ interface BuffOp {
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
 const rawPct = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
+/** Permanent aura whose duration covers the triggering skill's cooldown. */
+const perm = (op: BuffOp): BuffOp => ({ ...op, permanent: true })
 
 const ELEMENT_STAT_IDS = ['52', '53', '54', '55', '56', '57', '58', '59', '60']
 const element = (name: string, value: number): BuffOp => pctStat(ELEMENT_IDS[name], value)
@@ -60,27 +62,39 @@ type SupportProfile = (stats: FinalStats) => BuffOp[]
  */
 const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 寒悠悠：火伤 16 + 超限强度 8%×2 + 星决 24%
-  '101003': () => [element('火', 16), overloadPercent(40)],
+  '101003': () => [perm(element('火', 16)), perm(overloadPercent(40))],
   // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
-  '101007': () => [element('火', 28), element('地', 28), heavyDamage(18)],
+  '101007': () => [
+    perm(element('火', 28)),
+    perm(element('地', 28)),
+    heavyDamage(18),
+  ],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
   '101014': (stats) => {
     const perStack = 5 + Math.min(10, Math.floor(stats.overload / 240))
-    return [...allElements(perStack * 3), overloadCrit(15), damage(32)]
+    return [...allElements(perStack * 3), overloadCrit(15), perm(damage(32))]
   },
   // 莉莉：风伤 20 + 15，主控攻击 10%
   '102001': () => [element('风', 35), mainAttackPercent(10)],
   // 米蒂：超限强度 + 雷易伤
-  '108003': () => [overloadPercent(15), vulnerability(18)],
+  '108003': () => [perm(overloadPercent(15)), vulnerability(18)],
   // 星临者：全属性 + 攻击 + 穿透
-  '199001': () => [...allElements(15), attackPercent(10.5), pen(10)],
-  '199002': () => [...allElements(15), attackPercent(10.5), pen(10)],
+  '199001': () => [
+    ...allElements(15).map(perm),
+    attackPercent(10.5),
+    perm(pen(10)),
+  ],
+  '199002': () => [
+    ...allElements(15).map(perm),
+    attackPercent(10.5),
+    perm(pen(10)),
+  ],
   // 枫糖：攻击 + 增伤 + 光/木 + 超限强度
   '199008': () => [
-    attackPercent(5),
-    damage(5),
-    element('光', 18),
-    element('木', 18),
+    perm(attackPercent(5)),
+    perm(damage(5)),
+    perm(element('光', 18)),
+    perm(element('木', 18)),
     overloadPercent(12),
   ],
   // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
@@ -88,12 +102,16 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     const star = 16 + Math.min(32, Math.floor(stats.hp / 1000))
     const passive =
       (4 + Math.min(8, Math.floor(stats.hp / 4000))) * 4
-    return [element('木', star + passive), element('风', star + passive), vulnerability(21)]
+    return [
+      perm(element('木', star + passive)),
+      perm(element('风', star + passive)),
+      vulnerability(21),
+    ]
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
   '108002': (stats) => [
-    critRate(10 + Math.min(20, Math.floor(stats.hp / 1600)) + 21),
-    critDamage(15 + Math.min(30, Math.floor(stats.hp / 1000)) + 20),
+    perm(critRate(10 + Math.min(20, Math.floor(stats.hp / 1600)) + 21)),
+    perm(critDamage(15 + Math.min(30, Math.floor(stats.hp / 1000)) + 20)),
   ],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
@@ -102,7 +120,22 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     vulnerability(10),
   ],
   // 艾妮丝：全队攻击 16 + 主控攻击 8，重击 15 + 定弦 10
-  '112002': () => [attackPercent(16), mainAttackPercent(8), heavyDamage(25)],
+  '112002': () => [
+    perm(attackPercent(16)),
+    mainAttackPercent(8),
+    perm(heavyDamage(25)),
+  ],
+}
+
+function teamEffectIsPermanent(effect: Effect, character: Character): boolean {
+  if (!effect.triggered) return true
+  const duration = effect.text?.match(/持续(\d+(?:\.\d+)?)秒/)?.[1]
+  if (!duration) return false
+  const category = ['星鸣技', '星决技', '星携技', '普攻', '重击'].find((entry) =>
+    effect.text?.includes(entry),
+  )
+  const cd = category ? (character.cooldowns?.[category] ?? 0) : 0
+  return cd > 0 && Number(duration) >= cd
 }
 
 function effectOps(
@@ -110,6 +143,7 @@ function effectOps(
   effect: Effect,
   source: string,
   selfApplied: boolean,
+  character: Character,
 ): BuffOp[] {
   const text = effect.text ?? ''
   if (!/全队|主控角色|队友/.test(text)) return []
@@ -120,7 +154,7 @@ function effectOps(
     mainOnly,
     selfApplied,
     source,
-    permanent: !effect.triggered,
+    permanent: teamEffectIsPermanent(effect, character),
   }
   if (effect.kind === 'stat' && effect.stat) {
     const index = IDX[effect.stat]
@@ -156,11 +190,16 @@ function effectOps(
 
 const SOUL_TEAM_CACHE = new WeakMap<Dataset, Map<string, BuffOp[]>>()
 
-function soulTeamOps(dataset: Dataset, soulId: string | null | undefined, star?: number): BuffOp[] {
+function soulTeamOps(
+  dataset: Dataset,
+  character: Character,
+  soulId: string | null | undefined,
+  star?: number,
+): BuffOp[] {
   if (!soulId) return []
   const fallback = dataset.souls.find((entry) => entry.id === soulId)?.rarity ?? 5
   const wanted = Math.max(0, Math.min(4, Math.round(star ?? (fallback >= 5 ? 0 : 4))))
-  const key = `${soulId}:${wanted}`
+  const key = `${character.id}:${soulId}:${wanted}`
   let cache = SOUL_TEAM_CACHE.get(dataset)
   if (!cache) {
     cache = new Map()
@@ -173,7 +212,7 @@ function soulTeamOps(dataset: Dataset, soulId: string | null | undefined, star?:
   const grade = soul.grades.find((entry) => entry.grade === wanted)
   const ops = grade
     ? grade.effects.flatMap((effect) =>
-        effectOps(dataset, effect, `灵子·${soul.name} ★${wanted}`, true),
+        effectOps(dataset, effect, `灵子·${soul.name} ★${wanted}`, true, character),
       )
     : []
   cache.set(key, ops)
@@ -182,6 +221,7 @@ function soulTeamOps(dataset: Dataset, soulId: string | null | undefined, star?:
 
 function setTeamOps(
   dataset: Dataset,
+  character: Character,
   sets: { setId: string; pieces: number }[] | undefined,
 ): BuffOp[] {
   if (!sets?.length) return []
@@ -193,7 +233,13 @@ function setTeamOps(
       if (bundle.pieces > entry.pieces) continue
       for (const effect of bundle.effects) {
         ops.push(
-          ...effectOps(dataset, effect, `套装·${set.name} ${bundle.pieces}件`, true),
+          ...effectOps(
+            dataset,
+            effect,
+            `套装·${set.name} ${bundle.pieces}件`,
+            true,
+            character,
+          ),
         )
       }
     }
@@ -215,8 +261,8 @@ export function supportOps(
 ): BuffOp[] {
   return [
     ...(SUPPORT_PROFILES[character.id]?.(stats) ?? []),
-    ...soulTeamOps(dataset, sources.soulId, sources.soulStar),
-    ...setTeamOps(dataset, sources.sets),
+    ...soulTeamOps(dataset, character, sources.soulId, sources.soulStar),
+    ...setTeamOps(dataset, character, sources.sets),
   ]
 }
 
@@ -365,6 +411,26 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
   return []
 }
 
+/** Allocation-free cap progress used in the 1.44M-candidate support loop. */
+function supportCapRatio(characterId: string, stats: FinalStats): number {
+  if (characterId === '101014') {
+    return Math.min(1, Math.min(10, Math.floor(stats.overload / 240)) / 10)
+  }
+  if (characterId === '107002') {
+    return Math.min(
+      Math.min(1, Math.min(32, Math.floor(stats.hp / 1000)) / 32),
+      Math.min(1, Math.min(8, Math.floor(stats.hp / 4000)) / 8),
+    )
+  }
+  if (characterId === '108002') {
+    return Math.min(
+      Math.min(1, Math.min(20, Math.floor(stats.hp / 1600)) / 20),
+      Math.min(1, Math.min(30, Math.floor(stats.hp / 1000)) / 30),
+    )
+  }
+  return 1
+}
+
 export function providedBuffViews(
   dataset: Dataset,
   character: Character,
@@ -452,7 +518,7 @@ function makeScorer(
   const level = request.level
   const allCharacters = [...fixed.map((member) => member.character), character]
   const main = (allCharacters.find((entry) => !isSupport(entry)) ?? allCharacters[0]).id
-  return (stats: Float64Array, setCounts: ArrayLike<number>) => {
+  const evaluate = (stats: Float64Array, setCounts: ArrayLike<number>) => {
     const candidateOps = supportOps(dataset, character, finalStats(stats), {
       soulId: request.soulId,
       soulStar: request.soulStar,
@@ -473,14 +539,41 @@ function makeScorer(
     }
     const fixedTeamOps = fixedOpsByMember.flat()
     const candidateSelfOps = candidateOps.filter((op) => !op.selfApplied)
-    total += scoreFast(
+    const personal = scoreFast(
       applyOps(stats, [...fixedTeamOps, ...candidateSelfOps], characterId === main),
       character,
       level,
     )
-    // Damage first; equipment energy recharge only breaks near-ties.
-    return total + (stats[IDX['105']] ?? 0) * 1e-3
+    total += personal
+    return {
+      total,
+      personal,
+      recharge: stats[IDX['105']] ?? 0,
+      capRatio: supportCapRatio(characterId, finalStats(stats)),
+    }
   }
+
+  const scorer = ((stats: Float64Array, setCounts: ArrayLike<number>) => {
+    const result = evaluate(stats, setCounts)
+    if (!isSupport(character)) {
+      // Damage first; equipment energy recharge only breaks near-ties.
+      return result.total + result.recharge * 1e-3
+    }
+    // Support equipment priority:
+    // 1) cap every explicit threshold, 2) team contribution from gear/sets,
+    // 3) energy recharge, 4) personal damage.
+    const contribution = Math.max(0, result.total - result.personal)
+    return (
+      result.capRatio * 1e15 +
+      contribution * 1e4 +
+      result.recharge * 1e3 +
+      result.personal * 1e-3
+    )
+  }) as ((stats: Float64Array, setCounts: ArrayLike<number>) => number) & {
+    display?: (stats: Float64Array, setCounts: ArrayLike<number>) => number
+  }
+  scorer.display = (stats, setCounts) => evaluate(stats, setCounts).total
+  return scorer
 }
 
 const isSupport = (character: Character): boolean =>

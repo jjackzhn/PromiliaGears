@@ -1352,7 +1352,7 @@ a:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'name value'
-    'source value';
+    'source permanent';
   gap: 1px 6px;
   min-width: 0;
   padding: 4px 6px;
@@ -2102,7 +2102,7 @@ a:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'name value'
-    'source source';
+    'source permanent';
   align-items: center;
   gap: 2px 6px;
   padding: 6px 7px;
@@ -2207,7 +2207,7 @@ a:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'name value'
-    'source source';
+    'source permanent';
   gap: 2px 6px;
   padding: 6px 7px;
   border: 1px solid rgba(148, 170, 210, 0.13);
@@ -2243,10 +2243,10 @@ a:hover {
 }
 
 .permanent-tag {
-  position: absolute;
-  top: auto;
-  bottom: 3px;
-  right: 5px;
+  position: static;
+  grid-area: permanent;
+  justify-self: end;
+  align-self: end;
   padding: 1px 4px;
   border: 1px solid rgba(134, 239, 172, 0.22);
   border-radius: 4px;

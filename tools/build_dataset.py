@@ -1023,6 +1023,7 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
 
     # Skills.  We keep the max-level text and the action sections for display.
     skills = []
+    cooldowns: dict[str, float] = {}
     for idx, sk in enumerate(hero_detail.get("skills", [])):
         lv = sk["levels"][-1]
         skills.append({
@@ -1030,6 +1031,10 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
             "text": lv["description"],
             "type": "passive" if idx >= 4 else "active",
         })
+        kind = sk.get("kind")
+        cd = lv.get("cooldownSeconds")
+        if kind and cd:
+            cooldowns[kind] = max(cooldowns.get(kind, 0), float(cd))
 
     # Passive talents (skills 5/6) are part of the character kit.  Deduplicate
     # the two identical passive copies and resolve their text effects.
@@ -1112,6 +1117,7 @@ def build_character(hid: str, hero_catalog: dict, hero_detail: dict, loadout: di
         "ranks": ranks,
         "grades": grades,
         "skills": skills,
+        "cooldowns": cooldowns,
         "combos": build_combos(hid, hero_detail, main_el),
         "passives": passives,
         "rotation": {
@@ -1313,7 +1319,7 @@ def main() -> None:
     dataset = {
         "meta": {
             "schema": "promilia-gears/1",
-            "version": "1.2.3",
+            "version": "1.2.4",
             "source": "https://promilia.wiki",
             "sourceVersion": "CN_PC_1.0.0.30_3217420",
             "fetchedAt": "2026-12-06",

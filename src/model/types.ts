@@ -135,6 +135,8 @@ export interface Character {
   ranks: Rank[]
   grades: Grade[]
   skills: Skill[]
+  /** Max-level cooldown per skill category, used for buff uptime heuristics. */
+  cooldowns?: Record<string, number>
   combos?: CharacterCombo[]
   passives: Passive[]
   rotation: Rotation
@@ -370,6 +372,8 @@ export interface CandidateEntry {
 
 export interface Candidate {
   score: number
+  /** Actual team score when `score` is an encoded ranking key (support priority). */
+  teamScore?: number
   items: SlotItem[]
   entries: CandidateEntry[]
   stats: FinalStats
