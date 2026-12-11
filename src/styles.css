@@ -1098,13 +1098,6 @@ a:hover {
   color: var(--muted-2);
 }
 
-.stat-note {
-  margin: 7px 0 0;
-  color: var(--muted-2);
-  font-size: 8.5px;
-  line-height: 1.55;
-}
-
 .details-toggle {
   display: flex;
   align-items: center;

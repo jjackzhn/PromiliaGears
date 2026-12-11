@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
@@ -696,7 +696,7 @@ function ResultCard({
           teamStats.overloadCrit,
           formatPercent,
         )}
-        {statCell('增伤', panelStats.damageBonus, teamStats.damageBonus, formatPercent)}
+        {statCell('通用增伤', panelStats.damageBonus, teamStats.damageBonus, formatPercent)}
       </div>
 
       <div className="element-line">
@@ -747,10 +747,6 @@ function ResultCard({
           <span className="muted-chip">超限增伤 {formatPercent(teamStats.overloadDmg)}</span>
         ) : null}
       </div>
-
-      <p className="stat-note">
-        “增伤”只统计通用伤害增幅（“伤害增幅”类词条/套装/天赋/灵子），不含属性增伤、技能类别增伤、超限增伤、易伤、穿透、超限强度与暴击；显示 0 表示该乘区没有来源。
-      </p>
 
       <div className="buff-sections">
         <section className="buff-section">

@@ -48,7 +48,6 @@ interface BuffOp {
   hidden?: boolean
   /** Team-set identity; one copy per set id across the whole party. */
   setId?: string
-  setPieces?: number
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -506,7 +505,9 @@ function setTeamOps(
     const set = dataset.sets.find((item) => item.id === entry.setId)
     if (!set) continue
     for (const bundle of set.effects) {
-      if (bundle.pieces > entry.pieces) continue
+      // Every team-facing set effect in this dataset is the 4-piece bonus.
+      // 2-piece bonuses are personal only and must not enter team propagation.
+      if (bundle.pieces !== 4 || bundle.pieces > entry.pieces) continue
       for (const effect of bundle.effects) {
         ops.push(
           ...effectOps(
@@ -515,11 +516,7 @@ function setTeamOps(
             `套装·${set.name} ${bundle.pieces}件`,
             true,
             character,
-          ).map((op) => ({
-            ...op,
-            setId: set.id,
-            setPieces: entry.pieces,
-          })),
+          ).map((op) => ({ ...op, setId: set.id })),
         )
       }
     }
@@ -832,24 +829,17 @@ function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
 
 /**
  * A named team set effect is party-wide: if several members wear the same set,
- * only the highest piece count contributes (equal counts keep the earlier slot).
+ * exactly one member (the first in party order) contributes its 4-piece effect.
  */
 function dedupeSetOps(opsByMember: BuffOp[][]): BuffOp[][] {
-  const owner = new Map<string, { member: number; pieces: number }>()
+  const owner = new Map<string, number>()
   opsByMember.forEach((ops, member) => {
     for (const op of ops) {
-      if (!op.setId) continue
-      const pieces = op.setPieces ?? 0
-      const current = owner.get(op.setId)
-      if (!current || pieces > current.pieces) {
-        owner.set(op.setId, { member, pieces })
-      }
+      if (op.setId && !owner.has(op.setId)) owner.set(op.setId, member)
     }
   })
   return opsByMember.map((ops, member) =>
-    ops.filter(
-      (op) => !op.setId || owner.get(op.setId)?.member === member,
-    ),
+    ops.filter((op) => !op.setId || owner.get(op.setId) === member),
   )
 }
 
