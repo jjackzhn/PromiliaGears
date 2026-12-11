@@ -2416,7 +2416,8 @@ a:hover {
   white-space: nowrap;
 }
 
-.buff-tag.is-always {
+.buff-tag.is-always,
+.buff-tag.is-entrance {
   border-color: rgba(134, 239, 172, 0.32);
   color: #bbf7d0;
 }

@@ -573,6 +573,8 @@ describe('buff tags', () => {
   })
   const labels = (text: string, patch: Partial<Effect> = {}) =>
     classifyEffectTags(effect(text, patch), cooldowns).map((tag) => tag.label)
+  const labelsFor = (text: string, character: Character, patch: Partial<Effect> = {}) =>
+    classifyEffectTags(effect(text, patch), character).map((tag) => tag.label)
 
   it('marks battle-end effects as sustainable', () => {
     expect(labels('防御穿透提高0.6%，持续至战斗结束')).toContain('可永续')
@@ -618,5 +620,48 @@ describe('buff tags', () => {
     expect(
       labels('命中后使敌方防御力降低20%，持续6秒', { kind: 'enemyDef' }),
     ).toEqual(['短时触发（6s）', '目标减益'])
+  })
+
+  it('uses a separate green entrance tag', () => {
+    expect(labels('携带者入场时，攻击力提高10%，持续15秒')).toEqual(['入场 (15s)'])
+  })
+
+  it('inherits the summoning skill cooldown', () => {
+    expect(
+      labelsFor(
+        '召唤木棺上场时，使全队超限会心率提高15%，持续24秒',
+        character('101014'),
+      ),
+    ).toEqual(['可永续'])
+    expect(
+      labelsFor(
+        '召唤「智慧之灵」时，全队暴击伤害提高20%，持续24秒',
+        character('108002'),
+      ),
+    ).toEqual(['可永续'])
+  })
+
+  it('treats reachable elemental or mark triggers as sustainable', () => {
+    expect(
+      labelsFor(
+        '造成超限伤害时，自身超限会心率提高15%，持续15秒',
+        character('101010'),
+      ),
+    ).toEqual(['可永续'])
+    expect(
+      labelsFor('造成风属性伤害后，风伤提高10%，持续12秒', character('102001')),
+    ).toEqual(['可永续'])
+    expect(
+      labels('造成火属性伤害后，火伤提高10%，持续12秒'),
+    ).toEqual(['短时触发（12s）'])
+  })
+
+  it('leaves break-stance triggers for later review', () => {
+    expect(
+      labelsFor(
+        '破坏敌方架势槽后，全队攻击力提高15%，持续24秒',
+        character('102001'),
+      ),
+    ).toEqual(['短时触发（24s）'])
   })
 })

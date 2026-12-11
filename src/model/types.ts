@@ -302,6 +302,7 @@ export type BuffTagKind =
   | 'conditional'
   | 'short'
   | 'coverage'
+  | 'entrance'
   | 'target'
 
 export interface BuffTag {
