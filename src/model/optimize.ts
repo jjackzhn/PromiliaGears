@@ -327,8 +327,10 @@ export function optimize(
   const mode: OptimizeMode = request.mode
 
   const rawSlots = equipmentBySlot(dataset)
+  // Supports currently prefer their own elemental mains for display sanity.
+  // Revisit once a rotation-based recharge model can price off-element ER gear.
   const allowedEquipmentElements = request.equipmentElements?.length
-    ? new Set([...request.equipmentElements, '无'])
+    ? new Set(request.equipmentElements)
     : null
   const slots = allowedEquipmentElements
     ? (Object.fromEntries(

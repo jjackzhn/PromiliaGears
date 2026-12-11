@@ -902,6 +902,13 @@ export default function App() {
         setProgress(1)
         setExpanded(0)
         window.requestAnimationFrame(() => {
+          const narrow = window.matchMedia('(max-width: 1000px)').matches
+          if (narrow && resultsRef.current) {
+            const top =
+              resultsRef.current.getBoundingClientRect().top + window.scrollY - 72
+            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+            return
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' })
         })
       } else if (message.type === 'progress') {
@@ -1484,7 +1491,7 @@ export default function App() {
                   {providedBuffs.map((buff, index) => (
                     <div className="provided-buff" key={`${buff.label}-${buff.source}-${index}`}>
                       <span>{buff.label}</span>
-                      <b>{buff.value}</b>
+                      {buff.maxValue ? <b>至多{buff.maxValue}</b> : null}
                       <em>{buff.source}</em>
                       {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
                     </div>

@@ -390,7 +390,9 @@ describe('optimizer', () => {
     expect(fourPiece?.permanent).toBe(true)
 
     expect(views.some((view) => view.label === '暴击率')).toBe(true)
+    expect(views.find((view) => view.label === '暴击率')?.maxValue).toBe('41%')
     expect(views.find((view) => view.label === '暴击伤害')?.value).toBe('30%')
+    expect(views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('30%')
     const grade6Views = providedBuffViews(dataset, lulu, stats, {
       grade: 6,
       soulId: '10011',
@@ -398,6 +400,7 @@ describe('optimizer', () => {
       sets: [{ setId: '11', pieces: 4 }],
     })
     expect(grade6Views.find((view) => view.label === '暴击伤害')?.value).toBe('60%')
+    expect(grade6Views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('60%')
 
     const rows = supportThresholds('108002', stats)
     expect(rows).toHaveLength(2)

@@ -399,7 +399,7 @@ export type OptimizeMode = 'max' | 'stable'
 export interface OptimizeRequest {
   characterId: string
   grade: number
-  /** Restrict elemental main stats to these elements (support/self-only stats). */
+  /** Restrict elemental main stats to these elements; 无 also counts as an element. */
   equipmentElements?: string[]
   soulId: string | null
   soulStar?: number
@@ -435,6 +435,8 @@ export interface ThresholdView {
 export interface TeamBuffView {
   label: string
   value: string
+  /** Maximum possible value for attribute-scaling buffs, shown as 至多xx in previews. */
+  maxValue?: string
   source: string
   permanent?: boolean
   threshold?: ThresholdView

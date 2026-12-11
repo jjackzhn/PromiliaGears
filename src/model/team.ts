@@ -31,6 +31,8 @@ interface BuffOp {
   label?: string
   source?: string
   permanent?: boolean
+  /** Cap for attribute-scaled buffs; preview shows 至多 this value. */
+  max?: number
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -78,7 +80,11 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   '101014': (stats) => {
     // 初始 5%，每 240 超限强度额外 +1%，总上限 10%/层（额外上限 5%）。
     const perStack = 5 + Math.min(5, Math.floor(stats.overload / 240))
-    return [...allElements(perStack * 3), overloadCrit(15), perm(damage(32))]
+    return [
+      ...allElements(perStack * 3).map((op) => ({ ...op, max: 30 })),
+      overloadCrit(15),
+      perm(damage(32)),
+    ]
   },
   // 莉莉：风伤 20 + 15，主控攻击 10%
   '102001': () => [element('风', 35), mainAttackPercent(10)],
@@ -109,8 +115,8 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
     const passive = (4 + Math.min(4, Math.floor(stats.hp / 4000))) * 4
     return [
-      perm(element('木', star + passive)),
-      perm(element('风', star + passive)),
+      perm({ ...element('木', star + passive), max: 64 }),
+      perm({ ...element('风', star + passive), max: 64 }),
       vulnerability(21),
     ]
   },
@@ -119,6 +125,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%），星决另 +21%。
     perm({
       ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 21),
+      max: 41,
       source: '璐璐卡·智慧之灵',
     }),
     // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）；
@@ -127,6 +134,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       ...critDamage(
         15 + Math.min(15, Math.floor(stats.hp / 1000)) + (grade >= 6 ? 30 : 0),
       ),
+      max: grade >= 6 ? 60 : 30,
       source: '璐璐卡·星携治疗',
     }),
   ],
@@ -361,6 +369,10 @@ function formatOps(
     views.push({
       label,
       value,
+      maxValue:
+        op.max === undefined
+          ? undefined
+          : `${Number(op.max.toFixed(2))}${flat ? '' : '%'}`,
       source: op.source ?? source,
       permanent: op.permanent,
     })
@@ -625,7 +637,7 @@ function makeScorer(
 const isSupport = (character: Character): boolean =>
   character.profession === '增幅' || character.profession === '赋予'
 
-/** Accessory elemental mains are self-only; supports only keep their own/neutral elements. */
+/** Accessory elemental mains are self-only; supports keep only their own elements. */
 function equipmentRequest(
   request: OptimizeRequest,
   character: Character,

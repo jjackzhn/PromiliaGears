@@ -2057,7 +2057,7 @@ a:hover {
 /* Result-card buff split */
 .buff-sections {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: 15px;
 }
@@ -2148,12 +2148,6 @@ a:hover {
   padding: 4px 0;
   font-size: 9px;
   color: var(--muted-2);
-}
-
-@media (max-width: 760px) {
-  .buff-sections {
-    grid-template-columns: 1fr;
-  }
 }
 
 .buff-section .buff-card-grid {
@@ -2316,12 +2310,6 @@ a:hover {
   font-style: normal;
   line-height: 1.5;
   color: var(--muted-2);
-}
-
-@media (max-width: 1180px) {
-  .buff-sections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .buff-section.is-provided {
