@@ -135,7 +135,8 @@ function makeScorer(
       total += scoreFast(raw, fixedCharacters[i].character, fixedCharacters[i].level)
     }
     total += scoreFast(applyOps(stats, ops), character, level)
-    return total
+    // Damage first; equipment energy recharge only breaks near-ties.
+    return total + (stats[IDX['105']] ?? 0) * 1e-3
   }
 }
 
