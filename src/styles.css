@@ -791,6 +791,7 @@ a:hover {
 }
 
 .result-card.is-collapsed .equipment-list,
+.result-card.is-collapsed .stat-heading,
 .result-card.is-collapsed .stat-strip,
 .result-card.is-collapsed .element-line,
 .result-card.is-collapsed .buff-sections,
@@ -1025,11 +1026,31 @@ a:hover {
   font-weight: 500;
 }
 
+.stat-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.stat-heading b {
+  color: var(--gold);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.stat-heading span {
+  color: var(--muted-2);
+  font-size: 9.5px;
+}
+
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
-  margin: 13px 0 0;
+  margin: 8px 0 0;
   border: 1px solid var(--line-soft);
   border-radius: 9px;
   overflow: hidden;

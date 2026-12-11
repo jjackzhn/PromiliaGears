@@ -523,9 +523,9 @@ function ResultCard({
       <div>
         <span>{label}</span>
         <b>
-          {format(baseValue)}
+          {format(currentValue)}
           {delta > 0.00001 ? (
-            <em className="team-delta">+{format(delta)}</em>
+            <em className="team-delta">(+{format(delta)})</em>
           ) : null}
         </b>
       </div>
@@ -680,6 +680,11 @@ function ResultCard({
         ))}
       </div>
 
+      <div className="stat-heading">
+        <b>满buff面板</b>
+        <span>括号内为队友提供部分</span>
+      </div>
+
       <div className="stat-strip">
         {statCell('攻击', panelStats.atk, teamStats.atk, formatInt)}
         {statCell('生命', panelStats.hp, teamStats.hp, formatInt)}
@@ -711,10 +716,10 @@ function ResultCard({
           <span className="element-chip is-all">
             全属性增伤{' '}
             <b>
-              {formatPercent(baseAllElement)}
+              {formatPercent(currentAllElement)}
               {currentAllElement - baseAllElement > 0.00001 ? (
                 <em className="team-delta">
-                  +{formatPercent(currentAllElement - baseAllElement)}
+                  (+{formatPercent(currentAllElement - baseAllElement)})
                 </em>
               ) : null}
             </b>
@@ -738,9 +743,9 @@ function ResultCard({
             >
               {element}属性增伤{' '}
               <b>
-                {formatPercent(baseSingle)}
+                {formatPercent(currentSingle)}
                 {delta > 0.00001 ? (
-                  <em className="team-delta">+{formatPercent(delta)}</em>
+                  <em className="team-delta">(+{formatPercent(delta)})</em>
                 ) : null}
               </b>
             </span>
