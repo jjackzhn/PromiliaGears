@@ -46,6 +46,9 @@ interface BuffOp {
   dynamic?: boolean
   /** Internal accumulator; not a displayable buff card. */
   hidden?: boolean
+  /** Team-set identity; one copy per set id across the whole party. */
+  setId?: string
+  setPieces?: number
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -512,7 +515,11 @@ function setTeamOps(
             `套装·${set.name} ${bundle.pieces}件`,
             true,
             character,
-          ),
+          ).map((op) => ({
+            ...op,
+            setId: set.id,
+            setPieces: entry.pieces,
+          })),
         )
       }
     }
@@ -823,6 +830,29 @@ function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
   })
 }
 
+/**
+ * A named team set effect is party-wide: if several members wear the same set,
+ * only the highest piece count contributes (equal counts keep the earlier slot).
+ */
+function dedupeSetOps(opsByMember: BuffOp[][]): BuffOp[][] {
+  const owner = new Map<string, { member: number; pieces: number }>()
+  opsByMember.forEach((ops, member) => {
+    for (const op of ops) {
+      if (!op.setId) continue
+      const pieces = op.setPieces ?? 0
+      const current = owner.get(op.setId)
+      if (!current || pieces > current.pieces) {
+        owner.set(op.setId, { member, pieces })
+      }
+    }
+  })
+  return opsByMember.map((ops, member) =>
+    ops.filter(
+      (op) => !op.setId || owner.get(op.setId)?.member === member,
+    ),
+  )
+}
+
 function opsForTarget(opsByMember: BuffOp[][], target: number): BuffOp[] {
   return opsByMember.flatMap((ops, source) =>
     source === target ? ops.filter((op) => !op.selfApplied) : ops,
@@ -834,7 +864,7 @@ function mainCharacterId(members: TeamMemberBuild[]): string {
 }
 
 export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number {
-  const opsByMember = members.map((member) => opsFor(member, dataset))
+  const opsByMember = dedupeSetOps(members.map((member) => opsFor(member, dataset)))
   const main = mainCharacterId(members)
   let total = 0
   for (let index = 0; index < members.length; index += 1) {
@@ -855,7 +885,15 @@ function makeScorer(
   character: Character,
   request: OptimizeRequest,
 ): (stats: Float64Array, setCounts: ArrayLike<number>) => number {
-  const fixedOpsByMember = fixed.map((member) => opsFor(member, dataset))
+  const fixedOpsByMember = dedupeSetOps(
+    fixed.map((member) => opsFor(member, dataset)),
+  )
+  const fixedSetIds = new Set(
+    fixedOpsByMember
+      .flat()
+      .map((op) => op.setId)
+      .filter((id): id is string => Boolean(id)),
+  )
   const fixedRaw = fixed.map((member) => rawOf(member.candidate))
   const fixedCharacters = fixed.map((member) => ({
     character: member.character,
@@ -872,6 +910,10 @@ function makeScorer(
       soulStar: request.soulStar,
       sets: setEntries(dataset, setCounts),
     })
+    // Candidate set team effects never stack on top of an existing party set.
+    const candidateTeamOps = candidateOps.filter(
+      (op) => !op.setId || !fixedSetIds.has(op.setId),
+    )
     let total = 0
     for (let i = 0; i < fixed.length; i += 1) {
       const ownOps = fixedOpsByMember[i].filter((op) => !op.selfApplied)
@@ -880,13 +922,13 @@ function makeScorer(
       )
       const raw = applyOps(
         fixedRaw[i],
-        [...ownOps, ...otherOps, ...candidateOps],
+        [...ownOps, ...otherOps, ...candidateTeamOps],
         fixedCharacters[i].character.id === main,
       )
       total += scoreFast(raw, fixedCharacters[i].character, fixedCharacters[i].level)
     }
     const fixedTeamOps = fixedOpsByMember.flat()
-    const candidateSelfOps = candidateOps.filter((op) => !op.selfApplied)
+    const candidateSelfOps = candidateTeamOps.filter((op) => !op.selfApplied)
     const personal = scoreFast(
       applyOps(stats, [...fixedTeamOps, ...candidateSelfOps], characterId === main),
       character,
@@ -1045,7 +1087,7 @@ export function solveTeam(
   }
 
   const total = teamDamage(builds, dataset)
-  const opsByMember = builds.map((build) => opsFor(build, dataset))
+  const opsByMember = dedupeSetOps(builds.map((build) => opsFor(build, dataset)))
   const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
     request: build.request,
@@ -1069,16 +1111,11 @@ export function solveTeam(
             build.character.id === main,
           ),
     ),
-    providedBuffs: providedBuffViews(
+    providedBuffs: formatOps(
       dataset,
-      build.character,
-      finalStats(rawOf(build.candidate)),
-      {
-        grade: build.request.grade,
-        soulId: build.candidate.soulId ?? build.request.soulId,
-        soulStar: build.candidate.soulStar ?? build.request.soulStar,
-        sets: build.candidate.equippedSets,
-      },
+      opsByMember[index],
+      build.character.name,
+      true,
     ),
   }))
 

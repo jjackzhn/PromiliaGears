@@ -748,6 +748,10 @@ function ResultCard({
         ) : null}
       </div>
 
+      <p className="stat-note">
+        “增伤”只统计通用伤害增幅（“伤害增幅”类词条/套装/天赋/灵子），不含属性增伤、技能类别增伤、超限增伤、易伤与暴击；显示 0 表示该乘区没有来源。
+      </p>
+
       <div className="buff-sections">
         <section className="buff-section">
           <div className="buff-section-head">

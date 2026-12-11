@@ -375,6 +375,46 @@ describe('optimizer', () => {
     expect(team / solo).toBeLessThan(1.5)
   })
 
+  it('does not stack the same party set from multiple members', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const request = (id: string): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const setFour = [{ setId: '11', name: '行旅磨锋', pieces: 4 }]
+    const fake = (raw: Float64Array, sets: typeof setFour): Candidate =>
+      ({ rawStats: Array.from(raw), equippedSets: sets, score: 0 } as Candidate)
+    const noSet = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, []) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+      ],
+      dataset,
+    )
+    const oneSet = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+      ],
+      dataset,
+    )
+    expect(oneSet).toBeGreaterThan(noSet)
+    const twoSets = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, setFour) },
+      ],
+      dataset,
+    )
+    expect(twoSets).toBeCloseTo(oneSet, 8)
+  })
+
   it('lists soul/set team effects and evaluates explicit thresholds', () => {
     const lulu = character('108002')
     const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
