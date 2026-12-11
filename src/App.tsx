@@ -510,6 +510,32 @@ function ResultCard({
 }: ResultCardProps) {
   const displayScore = candidate.teamScore ?? candidate.score
   const relative = bestScore > 0 ? (displayScore / bestScore) * 100 : 100
+  const panelStats = candidate.baseStats ?? candidate.stats
+  const teamStats = candidate.stats
+  const statCell = (
+    label: string,
+    baseValue: number,
+    currentValue: number,
+    format: (value: number) => string,
+  ) => {
+    const delta = Math.max(0, currentValue - baseValue)
+    return (
+      <div>
+        <span>{label}</span>
+        <b>
+          {format(baseValue)}
+          {delta > 0.00001 ? (
+            <em className="team-delta">+{format(delta)}</em>
+          ) : null}
+        </b>
+      </div>
+    )
+  }
+  const baseAllElement = panelStats.allElement ?? 0
+  const currentAllElement = teamStats.allElement ?? 0
+  const elementNames = [character.mainElement, character.subElement]
+    .filter((element): element is string => Boolean(element))
+    .filter((element, index, list) => list.indexOf(element) === index)
   const equipmentBuffs = (candidate.buffs ?? []).filter((buff) => buff.kind !== 'main')
   const setDetails = candidate.setBonuses.map((bonus) => {
     const set = dataset.sets.find((entry) => entry.id === bonus.setId)
@@ -528,8 +554,37 @@ function ResultCard({
       className={`result-card ${rank === 1 ? 'is-best' : ''} ${
         expanded ? 'is-open' : 'is-collapsed'
       }`}
+      onClick={expanded ? undefined : onToggle}
+      role={expanded ? undefined : 'button'}
+      tabIndex={expanded ? undefined : 0}
+      onKeyDown={
+        expanded
+          ? undefined
+          : (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                onToggle()
+              }
+            }
+      }
     >
-      <header className="result-head">
+      <header
+        className={`result-head ${expanded ? 'is-clickable' : ''}`}
+        onClick={expanded ? onToggle : undefined}
+        role={expanded ? 'button' : undefined}
+        tabIndex={expanded ? 0 : undefined}
+        onKeyDown={
+          expanded
+            ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onToggle()
+                }
+              }
+            : undefined
+        }
+        title={expanded ? '点击标题栏收起' : undefined}
+      >
         <div className="rank-badge">
           <span className="rank-hash">#</span>
           <span>{rank}</span>
@@ -562,9 +617,7 @@ function ResultCard({
                   <img src={equipmentUrl(item.id)} alt="" loading="lazy" />
                 </span>
               ))}
-              <button className="head-expand" type="button" onClick={onToggle}>
-                展开方案<span>+</span>
-              </button>
+              <span className="head-expand-hint">点击任意处展开</span>
             </div>
           ) : null}
         </div>
@@ -621,61 +674,77 @@ function ResultCard({
       </div>
 
       <div className="stat-strip">
-        <div>
-          <span>攻击</span>
-          <b>{formatInt(candidate.stats.atk)}</b>
-        </div>
-        <div>
-          <span>生命</span>
-          <b>{formatInt(candidate.stats.hp)}</b>
-        </div>
-        <div>
-          <span>防御</span>
-          <b>{formatInt(candidate.stats.def)}</b>
-        </div>
-        <div>
-          <span>暴击率</span>
-          <b>{formatPercent(candidate.stats.critRate)}</b>
-        </div>
-        <div>
-          <span>暴击伤害</span>
-          <b>{formatPercent(candidate.stats.critDmg, 0)}</b>
-        </div>
-        <div>
-          <span>超限强度</span>
-          <b>{formatInt(candidate.stats.overload)}</b>
-        </div>
-        <div>
-          <span>超限会心</span>
-          <b>{formatPercent(candidate.stats.overloadCrit)}</b>
-        </div>
-        <div>
-          <span>增伤</span>
-          <b>{formatPercent(candidate.stats.damageBonus)}</b>
-        </div>
+        {statCell('攻击', panelStats.atk, teamStats.atk, formatInt)}
+        {statCell('生命', panelStats.hp, teamStats.hp, formatInt)}
+        {statCell('防御', panelStats.def, teamStats.def, formatInt)}
+        {statCell(
+          '暴击率',
+          panelStats.critRate,
+          teamStats.critRate,
+          formatPercent,
+        )}
+        {statCell(
+          '暴击伤害',
+          panelStats.critDmg,
+          teamStats.critDmg,
+          (value) => formatPercent(value, 0),
+        )}
+        {statCell('超限强度', panelStats.overload, teamStats.overload, formatInt)}
+        {statCell(
+          '超限会心',
+          panelStats.overloadCrit,
+          teamStats.overloadCrit,
+          formatPercent,
+        )}
+        {statCell('增伤', panelStats.damageBonus, teamStats.damageBonus, formatPercent)}
       </div>
 
       <div className="element-line">
-        {[character.mainElement, character.subElement]
-          .filter((element): element is string => Boolean(element))
-          .filter(
-            (element, index, list) =>
-              list.indexOf(element) === index &&
-              (index === 0 || (candidate.stats.elements[element] ?? 0) > 0),
+        <span className="element-chip is-all">
+          全属性增伤{' '}
+          <b>
+            {formatPercent(baseAllElement)}
+            {currentAllElement - baseAllElement > 0.00001 ? (
+              <em className="team-delta">
+                +{formatPercent(currentAllElement - baseAllElement)}
+              </em>
+            ) : null}
+          </b>
+        </span>
+        {elementNames.map((element) => {
+          const baseSingle = Math.max(
+            0,
+            (panelStats.elements[element] ?? 0) - baseAllElement,
           )
-          .map((element) => (
-            <span key={element} style={elementStyle(element)}>
-              {element}属性增伤 +{formatPercent(candidate.stats.elements[element] ?? 0)}
+          const currentSingle = Math.max(
+            0,
+            (teamStats.elements[element] ?? 0) - currentAllElement,
+          )
+          const delta = Math.max(0, currentSingle - baseSingle)
+          return (
+            <span
+              key={element}
+              className="element-chip"
+              style={elementStyle(element)}
+            >
+              {element}属性增伤（单）{' '}
+              <b>
+                {formatPercent(baseSingle)}
+                {delta > 0.00001 ? (
+                  <em className="team-delta">+{formatPercent(delta)}</em>
+                ) : null}
+              </b>
             </span>
-          ))}
-        {candidate.stats.pen > 0 ? (
-          <span className="muted-chip">防御穿透 {formatPercent(candidate.stats.pen)}</span>
+          )
+        })}
+        {teamStats.pen > 0 ? (
+          <span className="muted-chip">防御穿透 {formatPercent(teamStats.pen)}</span>
         ) : null}
-        {candidate.stats.flatPen > 0 ? (
-          <span className="muted-chip">固定穿透 {formatInt(candidate.stats.flatPen)}</span>
+        {teamStats.flatPen > 0 ? (
+          <span className="muted-chip">固定穿透 {formatInt(teamStats.flatPen)}</span>
         ) : null}
-        {candidate.stats.overloadDmg > 0 ? (
-          <span className="muted-chip">超限增伤 {formatPercent(candidate.stats.overloadDmg)}</span>
+        {teamStats.overloadDmg > 0 ? (
+          <span className="muted-chip">超限增伤 {formatPercent(teamStats.overloadDmg)}</span>
         ) : null}
       </div>
 

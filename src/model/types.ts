@@ -379,6 +379,8 @@ export interface Candidate {
   items: SlotItem[]
   entries: CandidateEntry[]
   stats: FinalStats
+  /** Outside panel (character + equipment + soul) before teammate buffs. */
+  baseStats?: FinalStats
   /** Raw stat vector before final-stat conversion, used by team scoring. */
   rawStats?: number[]
   /** Active self/equipment buffs, for the result-card buff strip. */

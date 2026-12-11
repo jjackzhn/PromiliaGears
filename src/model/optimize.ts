@@ -570,6 +570,7 @@ export function optimize(
       items,
       entries,
       stats: damage.stats,
+      baseStats: damage.stats,
       rawStats: Array.from(stats),
       buffs,
       soulId: soul?.id ?? null,

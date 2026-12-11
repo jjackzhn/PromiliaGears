@@ -14,6 +14,7 @@ import type {
 import { characterElements } from './loadout'
 import { optimize } from './optimize'
 import {
+  ALL_ELEMENT_INDEX,
   comboDamage,
   damageOf,
   ELEMENT_IDS,
@@ -43,6 +44,8 @@ interface BuffOp {
   max?: number
   /** Value depends on unsolved gear; left preview should not show it. */
   dynamic?: boolean
+  /** Internal accumulator; not a displayable buff card. */
+  hidden?: boolean
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -53,8 +56,10 @@ const from = (op: BuffOp, source: string): BuffOp => ({ ...op, source })
 
 const ELEMENT_STAT_IDS = ['52', '53', '54', '55', '56', '57', '58', '59', '60']
 const element = (name: string, value: number): BuffOp => pctStat(ELEMENT_IDS[name], value)
-const allElements = (value: number): BuffOp[] =>
-  ELEMENT_STAT_IDS.map((id) => pctStat(id, value))
+const allElements = (value: number): BuffOp[] => [
+  ...ELEMENT_STAT_IDS.map((id) => pctStat(id, value)),
+  { index: ALL_ELEMENT_INDEX, delta: value, hidden: true },
+]
 const damage = (value: number): BuffOp => pctStat('21', value)
 const critRate = (value: number): BuffOp => pctStat('7', value)
 const critDamage = (value: number): BuffOp => pctStat('8', value)
@@ -595,7 +600,7 @@ function formatOps(
   const elementGroups = new Map<string, BuffOp[]>()
 
   for (const op of ops) {
-    if (op.mainOnly && !isMain) continue
+    if (op.hidden || (op.mainOnly && !isMain)) continue
     const stat = statNameByIndex(op.index)
     if (!ELEMENT_STAT_IDS.includes(stat)) continue
     const key = [
@@ -625,7 +630,7 @@ function formatOps(
   const emittedAllElement = new Set<string>()
 
   for (const op of ops) {
-    if (op.mainOnly && !isMain) continue
+    if (op.hidden || (op.mainOnly && !isMain)) continue
     const stat = statNameByIndex(op.index)
     const flat = FLAT_OP_INDEXES.has(op.index)
     const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`
@@ -1088,6 +1093,7 @@ export function solveTeam(
     const teamBuffs = teamMembers[index].teamBuffs
     for (const candidate of results[index].candidates) {
       const damage = damageOf(buffedRaw, build.character, build.request.level)
+      candidate.baseStats ??= candidate.stats
       candidate.stats = damage.stats
       candidate.components = damage.components
       candidate.rawStats = Array.from(buffedRaw)

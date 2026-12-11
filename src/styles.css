@@ -824,28 +824,19 @@ a:hover {
   object-fit: cover;
 }
 
-.head-expand {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.head-expand-hint {
   margin-left: auto;
-  padding: 3px 6px;
-  border: 1px solid rgba(231, 195, 124, 0.26);
-  border-radius: 4px;
-  background: transparent;
   color: var(--gold-dim);
   font-size: 9px;
   white-space: nowrap;
 }
 
-.head-expand:hover {
-  border-color: rgba(231, 195, 124, 0.5);
-  color: var(--gold);
+.result-card.is-collapsed {
+  cursor: pointer;
 }
 
-.head-expand span {
-  font-size: 13px;
-  line-height: 1;
+.result-head.is-clickable {
+  cursor: pointer;
 }
 
 .rank-badge {
@@ -1063,9 +1054,18 @@ a:hover {
 .stat-strip b {
   font-size: 12.5px;
   font-weight: 500;
-  color: #dfe7f7;
+  color: #f4f7ff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.team-delta {
+  margin-left: 3px;
+  color: var(--gold-bright);
+  font-size: 0.82em;
+  font-style: normal;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .element-line {
@@ -1080,6 +1080,18 @@ a:hover {
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   font-size: 9.5px;
+}
+
+.element-line .element-chip b {
+  color: #f4f7ff;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.element-line .element-chip.is-all {
+  border-color: rgba(231, 195, 124, 0.34);
+  background: rgba(231, 195, 124, 0.06);
+  color: var(--gold);
 }
 
 .element-line .muted-chip {

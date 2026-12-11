@@ -48,7 +48,10 @@ export const MULT_INDEX: Record<string, number> = Object.fromEntries(
   MULT_CATEGORIES.map((category, index) => [category, EXTRA.mult + index]),
 )
 
-export const N_TOTAL = EXTRA.mult + MULT_CATEGORIES.length
+/** Scalar sum of explicit all-element bonuses, kept for the panel split. */
+export const ALL_ELEMENT_INDEX = EXTRA.mult + MULT_CATEGORIES.length
+
+export const N_TOTAL = ALL_ELEMENT_INDEX + 1
 
 export const ELEMENT_NAMES: Record<string, string> = {
   '51': '无',
@@ -118,6 +121,7 @@ export function addEffect(
     }
     case 'allElement': {
       for (let id = 52; id <= 60; id += 1) stats[IDX[String(id)]] += value
+      stats[ALL_ELEMENT_INDEX] += value
       break
     }
     case 'overloadDmg':
@@ -182,7 +186,7 @@ export function finalStats(stats: Float64Array): FinalStats {
     flatPen: Math.max(0, stats[IDX['107']]),
     damageBonus: stats[IDX['21']] / 100,
     elements,
-    allElement: 0,
+    allElement: Math.max(0, stats[ALL_ELEMENT_INDEX] / 100),
     overloadDmg: stats[EXTRA.overloadDmg] / 100,
     enemyDefReduction: Math.max(0, stats[EXTRA.enemyDef] / 100),
     vulnerability: stats[EXTRA.vuln] / 100,
@@ -343,6 +347,7 @@ function buffViews(
 ): ComboBuffView[] {
   const views: ComboBuffView[] = []
   for (const buff of buffs) {
+    if (buff.kind === 'main') continue
     const base = buffApplies(buff, combo, false)
     const full = buffApplies(buff, combo, true)
     if (!base && !full) continue
