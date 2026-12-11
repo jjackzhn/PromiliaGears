@@ -11,6 +11,7 @@ import type {
   TeamSolveResponse,
   ThresholdView,
 } from './types'
+import { characterElements } from './loadout'
 import { optimize } from './optimize'
 import { ELEMENT_IDS, EXTRA, IDX, finalStats, scoreFast } from './stats'
 
@@ -624,6 +625,16 @@ function makeScorer(
 const isSupport = (character: Character): boolean =>
   character.profession === '增幅' || character.profession === '赋予'
 
+/** Accessory elemental mains are self-only; supports only keep their own/neutral elements. */
+function equipmentRequest(
+  request: OptimizeRequest,
+  character: Character,
+): OptimizeRequest {
+  return isSupport(character)
+    ? { ...request, equipmentElements: [...characterElements(character)] }
+    : request
+}
+
 /**
  * Coordinate descent: solve supports first, then let the damage dealers see
  * the support builds.  Supports' own value is already the team total, so one
@@ -645,8 +656,10 @@ export function solveTeam(
 
   if (members.length === 1) {
     const member = members[0]
-    const result = optimize(dataset, member.request, (done, total) =>
-      onProgress?.(0, done, total),
+    const result = optimize(
+      dataset,
+      equipmentRequest(member.request, member.character),
+      (done, total) => onProgress?.(0, done, total),
     )
     const candidate = result.candidates[0]
     return {
@@ -680,8 +693,10 @@ export function solveTeam(
 
   for (let i = 0; i < members.length; i += 1) {
     const member = members[i]
-    const result = optimize(dataset, member.request, (done, total) =>
-      onProgress?.(i, done, total),
+    const result = optimize(
+      dataset,
+      equipmentRequest(member.request, member.character),
+      (done, total) => onProgress?.(i, done, total),
     )
     results[i] = result
     builds[i] = {
@@ -700,7 +715,7 @@ export function solveTeam(
     const scorer = makeScorer(dataset, fixed, member.character, member.request)
     const result = optimize(
       dataset,
-      member.request,
+      equipmentRequest(member.request, member.character),
       (done, total) => onProgress?.(index, done, total),
       scorer,
     )

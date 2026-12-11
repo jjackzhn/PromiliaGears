@@ -399,6 +399,8 @@ export type OptimizeMode = 'max' | 'stable'
 export interface OptimizeRequest {
   characterId: string
   grade: number
+  /** Restrict elemental main stats to these elements (support/self-only stats). */
+  equipmentElements?: string[]
   soulId: string | null
   soulStar?: number
   level: number

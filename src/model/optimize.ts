@@ -25,6 +25,7 @@ import {
   addEffects,
   comboDamage,
   damageOf,
+  ELEMENT_NAMES,
   newStats,
   N_TOTAL,
   RATIO_STATS,
@@ -325,7 +326,24 @@ export function optimize(
       : compatibleSouls(dataset, character).find((item) => item.id === request.soulId) ?? null
   const mode: OptimizeMode = request.mode
 
-  const slots = equipmentBySlot(dataset)
+  const rawSlots = equipmentBySlot(dataset)
+  const allowedEquipmentElements = request.equipmentElements?.length
+    ? new Set([...request.equipmentElements, '无'])
+    : null
+  const slots = allowedEquipmentElements
+    ? (Object.fromEntries(
+        Object.entries(rawSlots).map(([slot, list]) => {
+          const filtered = list.filter((item) =>
+            item.main.every((main) => {
+              const element: string | undefined = ELEMENT_NAMES[main.stat]
+              return !element || allowedEquipmentElements.has(element)
+            }),
+          )
+          // Never strand a slot without candidates; fall back to the full pool.
+          return [slot, filtered.length ? filtered : list]
+        }),
+      ) as Record<number, Equipment[]>)
+    : rawSlots
   const setIndex = new Map(dataset.sets.map((set, index) => [set.id, index]))
   const entryIndex = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
   const maxLevels = Uint8Array.from(dataset.entryTables.map((table) => table.maxLevel))
