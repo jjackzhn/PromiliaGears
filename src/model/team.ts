@@ -604,7 +604,9 @@ function formatOps(
   const elementGroups = new Map<string, BuffOp[]>()
 
   for (const op of ops) {
-    if (op.hidden || (op.mainOnly && !isMain)) continue
+    if (op.hidden || Math.abs(op.delta) < 1e-9 || (op.mainOnly && !isMain)) {
+      continue
+    }
     const stat = statNameByIndex(op.index)
     if (!ELEMENT_STAT_IDS.includes(stat)) continue
     const key = [
@@ -634,7 +636,13 @@ function formatOps(
   const emittedAllElement = new Set<string>()
 
   for (const op of ops) {
-    if (op.hidden || (op.mainOnly && !isMain)) continue
+    if (
+      op.hidden ||
+      Math.abs(op.delta) < 1e-9 ||
+      (op.mainOnly && !isMain)
+    ) {
+      continue
+    }
     const stat = statNameByIndex(op.index)
     const flat = FLAT_OP_INDEXES.has(op.index)
     const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`

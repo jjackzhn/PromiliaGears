@@ -348,6 +348,9 @@ function buffViews(
   const views: ComboBuffView[] = []
   for (const buff of buffs) {
     if (buff.kind === 'main') continue
+    if (Number.isFinite(Number.parseFloat(buff.value)) && Number.parseFloat(buff.value) === 0) {
+      continue
+    }
     const base = buffApplies(buff, combo, false)
     const full = buffApplies(buff, combo, true)
     if (!base && !full) continue

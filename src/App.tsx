@@ -536,7 +536,14 @@ function ResultCard({
   const elementNames = [character.mainElement, character.subElement]
     .filter((element): element is string => Boolean(element))
     .filter((element, index, list) => list.indexOf(element) === index)
-  const equipmentBuffs = (candidate.buffs ?? []).filter((buff) => buff.kind !== 'main')
+  const equipmentBuffs = (candidate.buffs ?? []).filter(
+    (buff) =>
+      buff.kind !== 'main' &&
+      !(
+        Number.isFinite(Number.parseFloat(buff.value)) &&
+        Number.parseFloat(buff.value) === 0
+      ),
+  )
   const setDetails = candidate.setBonuses.map((bonus) => {
     const set = dataset.sets.find((entry) => entry.id === bonus.setId)
     return {
@@ -700,17 +707,19 @@ function ResultCard({
       </div>
 
       <div className="element-line">
-        <span className="element-chip is-all">
-          全属性增伤{' '}
-          <b>
-            {formatPercent(baseAllElement)}
-            {currentAllElement - baseAllElement > 0.00001 ? (
-              <em className="team-delta">
-                +{formatPercent(currentAllElement - baseAllElement)}
-              </em>
-            ) : null}
-          </b>
-        </span>
+        {baseAllElement > 0 || currentAllElement > 0 ? (
+          <span className="element-chip is-all">
+            全属性增伤{' '}
+            <b>
+              {formatPercent(baseAllElement)}
+              {currentAllElement - baseAllElement > 0.00001 ? (
+                <em className="team-delta">
+                  +{formatPercent(currentAllElement - baseAllElement)}
+                </em>
+              ) : null}
+            </b>
+          </span>
+        ) : null}
         {elementNames.map((element) => {
           const baseSingle = Math.max(
             0,
