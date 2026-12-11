@@ -60,6 +60,10 @@ const critRate = (value: number): BuffOp => pctStat('7', value)
 const critDamage = (value: number): BuffOp => pctStat('8', value)
 const pen = (value: number): BuffOp => pctStat('29', value)
 const vulnerability = (value: number): BuffOp => ({ index: EXTRA.vuln, delta: value })
+const elementVuln = (name: string, value: number): BuffOp => ({
+  ...pctStat(ELEMENT_IDS[name], value),
+  label: `${name}易伤`,
+})
 const attackPercent = (value: number): BuffOp => rawPct('1001', value)
 const mainAttackPercent = (value: number): BuffOp => ({ ...rawPct('1001', value), mainOnly: true })
 const mainAttackFlat = (value: number): BuffOp => ({ ...rawPct('2001', value), mainOnly: true })
@@ -77,6 +81,14 @@ type SupportProfile = (stats: FinalStats, grade: number) => BuffOp[]
 const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 寒悠悠：定弦6 火伤 16；灼灼超限强度 16；星决继承超限强度 24。
   '101003': (_stats, grade) => [
+    ...(grade >= 1
+      ? [
+          from(
+            elementVuln('火', 12),
+            '寒悠悠·定弦1·谜图指向',
+          ),
+        ]
+      : []),
     ...(grade >= 6
       ? [perm({ ...element('火', 16), source: '寒悠悠·定弦6·宝物登场' })]
       : []),
@@ -93,6 +105,18 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     return [
       perm(from(element('火', value), source)),
       perm(from(element('地', value), source)),
+      ...(grade >= 4
+        ? [
+            from(
+              elementVuln('火', 16),
+              '芃芃·定弦4·进退有度',
+            ),
+            from(
+              elementVuln('地', 16),
+              '芃芃·定弦4·进退有度',
+            ),
+          ]
+        : []),
       from(heavyDamage(18), '芃芃·天赋·连珠拳'),
     ]
   },
@@ -106,6 +130,17 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       ),
       ...(grade >= 2
         ? [from(overloadCrit(15), '兰香子·定弦2·百毒不侵')]
+        : []),
+      ...(grade >= 6
+        ? [
+            ...allElements(10).map((op) =>
+              from(op, '兰香子·定弦6·魂安身宁'),
+            ),
+            from(
+              { index: EXTRA.enemyDef, delta: 12 },
+              '兰香子·定弦6·魂安身宁',
+            ),
+          ]
         : []),
       perm(from(damage(32), '兰香子·星决·深窟幽兰')),
     ]
@@ -124,6 +159,14 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
         : '莉莉·定弦4·天翔光耀'
     return [
       from(element('风', wind), windSource),
+      ...(grade >= 1
+        ? [
+            from(
+              elementVuln('风', 15),
+              '莉莉·定弦1·巡礼初誓',
+            ),
+          ]
+        : []),
       ...(attack > 0
         ? [from(mainAttackPercent(attack), attackSource)]
         : []),
@@ -135,40 +178,78 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       ? [perm(from(overloadPercent(15), '米蒂·定弦4·飞越迷雾'))]
       : []),
     ...(grade >= 2
-      ? [from(vulnerability(18), '米蒂·定弦2·心脏砰砰直跳')]
+      ? [from(elementVuln('雷', 15), '米蒂·定弦2·心脏砰砰直跳')]
       : []),
   ],
   // 星临者：全属性 + 攻击 + 穿透
-  '199001': (_stats, grade) => [
-    ...(grade >= 6
-      ? allElements(15).map((op) =>
-          perm(from(op, '星临者·定弦6·星序微明')),
-        )
-      : []),
-    from(attackPercent(10.5), '星临者·星携·星辉之环'),
-    perm(from(pen(10), '星临者·辉映（普攻/星鸣）')),
-  ],
-  '199002': (_stats, grade) => [
-    ...(grade >= 6
-      ? allElements(15).map((op) =>
-          perm(from(op, '星临者·定弦6·星序微明')),
-        )
-      : []),
-    from(attackPercent(10.5), '星临者·星携·星辉之环'),
-    perm(from(pen(10), '星临者·辉映（普攻/星鸣）')),
-  ],
+  '199001': (_stats, grade) => {
+    const passive = grade >= 4 ? 20 : 10
+    const passiveSource =
+      grade >= 4
+        ? '星临者·星之鸣响 + 定弦4·烬焰遗痕'
+        : '星临者·星之鸣响'
+    const penValue = grade >= 4 ? 15 : 10
+    const penSource =
+      grade >= 4
+        ? '星临者·辉映（普攻/星鸣）+ 定弦4·烬焰遗痕'
+        : '星临者·辉映（普攻/星鸣）'
+    return [
+      ...allElements(passive).map((op) =>
+        from({ ...op, label: '全属性易伤' }, passiveSource),
+      ),
+      ...(grade >= 6
+        ? allElements(15).map((op) =>
+            from(op, '星临者·定弦6·星序微明'),
+          )
+        : []),
+      from(attackPercent(10.5), '星临者·星携·星辉之环'),
+      from(pen(penValue), penSource),
+    ]
+  },
+  '199002': (_stats, grade) => {
+    const passive = grade >= 4 ? 20 : 10
+    const passiveSource =
+      grade >= 4
+        ? '星临者·星之鸣响 + 定弦4·烬焰遗痕'
+        : '星临者·星之鸣响'
+    const penValue = grade >= 4 ? 15 : 10
+    const penSource =
+      grade >= 4
+        ? '星临者·辉映（普攻/星鸣）+ 定弦4·烬焰遗痕'
+        : '星临者·辉映（普攻/星鸣）'
+    return [
+      ...allElements(passive).map((op) =>
+        from({ ...op, label: '全属性易伤' }, passiveSource),
+      ),
+      ...(grade >= 6
+        ? allElements(15).map((op) =>
+            from(op, '星临者·定弦6·星序微明'),
+          )
+        : []),
+      from(attackPercent(10.5), '星临者·星携·星辉之环'),
+      from(pen(penValue), penSource),
+    ]
+  },
   // 枫糖：星鸣攻击/增伤，天赋光/木，定弦6 超限强度
   '199008': (_stats, grade) => [
     perm(from(attackPercent(5), '枫糖·星鸣·闪亮旋风')),
     perm(from(damage(5), '枫糖·星鸣·闪亮旋风')),
     perm(from(element('光', 18), '枫糖·天赋·喵呜斗志')),
     perm(from(element('木', 18), '枫糖·天赋·喵呜斗志')),
+    ...(grade >= 4
+      ? [
+          from(
+            elementVuln('光', 8),
+            '枫糖·定弦4·喵呜！尾尖的旋律',
+          ),
+        ]
+      : []),
     ...(grade >= 6
       ? [from(overloadPercent(12), '枫糖·定弦6·握紧！星星的连结')]
       : []),
   ],
   // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
-  '107002': (stats) => {
+  '107002': (stats, grade) => {
     // 星决初始 16%（总额外上限 32%）；拾取每层初始 4%（总额外上限 8%）。
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
     const passive = (4 + Math.min(4, Math.floor(stats.hp / 4000))) * 4
@@ -176,6 +257,42 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     return [
       perm(from({ ...element('木', star + passive), max: 64 }, source)),
       perm(from({ ...element('风', star + passive), max: 64 }, source)),
+      ...(grade >= 4
+        ? [
+            from(
+              { ...element('木', 16), max: 16 },
+              '米砂·定弦4·树冠于风语中延展',
+            ),
+            from(
+              { ...element('风', 16), max: 16 },
+              '米砂·定弦4·树冠于风语中延展',
+            ),
+          ]
+        : []),
+      ...(grade >= 6
+        ? [
+            from(
+              { ...element('木', 24), max: 24 },
+              '米砂·定弦6·果实于岁月中酝酿',
+            ),
+            from(
+              { ...element('风', 24), max: 24 },
+              '米砂·定弦6·果实于岁月中酝酿',
+            ),
+          ]
+        : []),
+      ...(grade >= 2
+        ? [
+            from(
+              elementVuln('木', 15),
+              '米砂·定弦2·枝叶于渴望中蔓延',
+            ),
+            from(
+              elementVuln('风', 15),
+              '米砂·定弦2·枝叶于渴望中蔓延',
+            ),
+          ]
+        : []),
       from(vulnerability(21), '米砂·荆棘（普攻4/重击）'),
     ]
   },
@@ -199,6 +316,22 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
           ? '璐璐卡·天赋·萨满的祈愿 + 定弦6·直到一切安宁'
           : '璐璐卡·天赋·萨满的祈愿',
     }),
+    ...(grade >= 1
+      ? [
+          from(
+            critDamage(20),
+            '璐璐卡·定弦1·祖灵啊，请回应我',
+          ),
+        ]
+      : []),
+    ...(grade >= 6
+      ? [
+          from(
+            { index: EXTRA.enemyDef, delta: 20 },
+            '璐璐卡·定弦6·直到一切安宁',
+          ),
+        ]
+      : []),
   ],
   // 卡塔露：定弦2 增伤；星携攻击（定弦6 20%→40%）；星鸣易伤（10%→20%）
   '108005': (stats, grade) => {
@@ -237,6 +370,14 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
         : '艾妮丝·星决·治疗时间到'
     return [
       perm(from(attackPercent(attack), attackSource)),
+      ...(grade >= 2
+        ? [
+            from(
+              elementVuln('光', 8),
+              '艾妮丝·定弦2·西格尼侦探',
+            ),
+          ]
+        : []),
       from(mainAttackPercent(8), '艾妮丝·星携·后勤保障'),
       perm(from(heavyDamage(heavy), heavySource)),
     ]
@@ -464,6 +605,7 @@ function formatOps(
       op.max ?? '',
       op.dynamic ? 1 : 0,
       op.selfApplied ? 1 : 0,
+      op.label ?? '',
     ].join('|')
     elementKeyByOp.set(op, key)
     const group = elementGroups.get(key)
@@ -493,7 +635,7 @@ function formatOps(
     if (elementKey && allElementKeys.has(elementKey)) {
       if (emittedAllElement.has(elementKey)) continue
       emittedAllElement.add(elementKey)
-      const label = '全属性伤害增幅'
+      const label = op.label ?? '全属性伤害增幅'
       const key = `${label}|${value}|${displaySource}`
       if (seen.has(key)) continue
       seen.add(key)

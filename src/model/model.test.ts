@@ -426,8 +426,15 @@ describe('optimizer', () => {
     expect(all[0].source).toContain('定弦6')
     expect(all[0].source).toContain('星序微明')
 
+    const vuln = views.filter((view) => view.label === '全属性易伤')
+    expect(vuln).toHaveLength(1)
+    expect(vuln[0].value).toBe('20%')
+
     const starLow = providedBuffViews(dataset, star, stats, { grade: 0 })
     expect(starLow.some((view) => view.label === '全属性伤害增幅')).toBe(false)
+    expect(
+      starLow.find((view) => view.label === '全属性易伤')?.value,
+    ).toBe('10%')
 
     const lanz = character('101014')
     const lanzStats = finalStats(characterStats(lanz, 6, 100, 'max'))
@@ -439,5 +446,25 @@ describe('optimizer', () => {
     ).toContain('百毒不侵')
     const lanzLow = providedBuffViews(dataset, lanz, lanzStats, { grade: 0 })
     expect(lanzLow.some((view) => view.label === '超限会心率')).toBe(false)
+
+    const star4 = providedBuffViews(dataset, star, stats, { grade: 4 })
+    expect(
+      star4.find((view) => view.label === '防御穿透')?.value,
+    ).toBe('15%')
+
+    const lulu = character('108002')
+    const luluStats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const lulu0 = providedBuffViews(dataset, lulu, luluStats, { grade: 0 })
+    expect(lulu0.some((view) => view.source.includes('祖灵啊'))).toBe(false)
+    expect(lulu0.some((view) => view.label === '敌方防御降低')).toBe(false)
+    const lulu1 = providedBuffViews(dataset, lulu, luluStats, { grade: 1 })
+    const luluCrit = lulu1.find((view) => view.source.includes('祖灵啊'))
+    expect(luluCrit?.value).toBe('20%')
+    expect(luluCrit?.permanent).toBeFalsy()
+    const lulu6 = providedBuffViews(dataset, lulu, luluStats, { grade: 6 })
+    const luluDef = lulu6.find((view) => view.label === '敌方防御降低')
+    expect(luluDef?.value).toBe('20%')
+    expect(luluDef?.source).toContain('直到一切安宁')
+    expect(luluDef?.permanent).toBeFalsy()
   })
 })

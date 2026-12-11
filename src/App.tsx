@@ -524,7 +524,11 @@ function ResultCard({
   })
 
   return (
-    <article className={`result-card ${rank === 1 ? 'is-best' : ''}`}>
+    <article
+      className={`result-card ${rank === 1 ? 'is-best' : ''} ${
+        expanded ? 'is-open' : 'is-collapsed'
+      }`}
+    >
       <header className="result-head">
         <div className="rank-badge">
           <span className="rank-hash">#</span>
@@ -547,6 +551,22 @@ function ResultCard({
               ))
             )}
           </div>
+          {!expanded ? (
+            <div className="head-equipment">
+              {candidate.items.map(({ slot, slotName, item }) => (
+                <span
+                  className="head-equipment-icon"
+                  key={`${slot}-${item.id}`}
+                  title={`${slotName}·${item.name}`}
+                >
+                  <img src={equipmentUrl(item.id)} alt="" loading="lazy" />
+                </span>
+              ))}
+              <button className="head-expand" type="button" onClick={onToggle}>
+                展开方案<span>+</span>
+              </button>
+            </div>
+          ) : null}
         </div>
         <div className="score-block">
           <div className="score-value">{formatInt(displayScore)}</div>
@@ -866,7 +886,7 @@ export default function App() {
   const [solving, setSolving] = useState(false)
   const [progress, setProgress] = useState(0)
   const [progressSlot, setProgressSlot] = useState(0)
-  const [expanded, setExpanded] = useState<number | null>(0)
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set([0]))
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
   const [skillTip, setSkillTip] = useState<SkillTooltipState | null>(null)
@@ -941,7 +961,7 @@ export default function App() {
         setTeamResult(message.result)
         setSolving(false)
         setProgress(1)
-        setExpanded(0)
+        setExpanded(new Set([0]))
         window.requestAnimationFrame(() => {
           const narrow = window.matchMedia('(max-width: 1000px)').matches
           if (narrow && resultsRef.current) {
@@ -1674,8 +1694,15 @@ export default function App() {
                   scoreCaption="队伍收益"
                   teamBuffs={activeTeamBuffs}
                   providedBuffs={activeProvidedBuffs}
-                  expanded={expanded === index}
-                  onToggle={() => setExpanded(expanded === index ? null : index)}
+                  expanded={expanded.has(index)}
+                  onToggle={() =>
+                    setExpanded((previous) => {
+                      const next = new Set(previous)
+                      if (next.has(index)) next.delete(index)
+                      else next.add(index)
+                      return next
+                    })
+                  }
                   onEntryHover={showAffixTip}
                   onEntryLeave={hideAffixTip}
                   onSkillHover={showSkillTip}
