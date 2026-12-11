@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
-import { compatibleSouls, soulElementCompatible } from './model/loadout'
+import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
+import { finalStats } from './model/stats'
+import { providedBuffViews, supportThresholds } from './model/team'
 import type {
   Candidate,
   Character,
@@ -359,6 +361,7 @@ function SkillTooltip({
               </span>
               <b className="skill-buff-card-value">{buff.value}</b>
               <em className="skill-buff-card-source">{buff.source}</em>
+              {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
             </div>
           ))}
         </div>
@@ -625,6 +628,7 @@ function ResultCard({
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
                   <em>{buff.source}</em>
+                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
                 </div>
               ))}
             </div>
@@ -644,6 +648,7 @@ function ResultCard({
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
                   <em>{buff.source}</em>
+                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
                 </div>
               ))}
             </div>
@@ -1070,6 +1075,35 @@ export default function App() {
   const bestScore = result?.candidates[0]?.score ?? 0
   const activeTeamBuffs =
     teamResult?.members.find((member) => member.request.characterId === character?.id)?.teamBuffs ?? []
+  const isSupportCharacter =
+    character?.profession === '增幅' || character?.profession === '赋予'
+  const bestSupportCandidate = result?.candidates[0] ?? null
+  const previewSupportRaw =
+    dataset && character
+      ? fixedStats(
+          character,
+          selectedSoul,
+          grade,
+          level,
+          mode,
+          soulStar,
+          levelStage.rankLimit,
+        )
+      : null
+  const supportPanelStats =
+    bestSupportCandidate?.stats ?? (previewSupportRaw ? finalStats(previewSupportRaw) : null)
+  const providedBuffs =
+    dataset && character && supportPanelStats && isSupportCharacter
+      ? providedBuffViews(dataset, character, supportPanelStats, {
+          soulId,
+          soulStar,
+          sets: bestSupportCandidate?.equippedSets,
+        })
+      : []
+  const supportThresholdRows =
+    character && supportPanelStats && isSupportCharacter
+      ? supportThresholds(character.id, supportPanelStats)
+      : []
 
   const showAffixTip = useCallback(
     (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
@@ -1409,6 +1443,55 @@ export default function App() {
             </div>
           </section>
 
+          {isSupportCharacter ? (
+            <section className="control-section support-provided">
+              <div className="section-heading">
+                <span className="eyebrow">拐</span>
+                <h2>提供拐力</h2>
+              </div>
+              <p className="field-hint">
+                {bestSupportCandidate
+                  ? '按当前最优装备计算；自身装备与灵子的团队效果已计入。'
+                  : '解算前按本体 + 灵子预估，解算后按最优装备刷新。'}
+              </p>
+              {providedBuffs.length ? (
+                <div className="provided-buff-list">
+                  {providedBuffs.map((buff, index) => (
+                    <div className="provided-buff" key={`${buff.label}-${buff.source}-${index}`}>
+                      <span>{buff.label}</span>
+                      <b>{buff.value}</b>
+                      <em>{buff.source}</em>
+                      {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="field-hint">未识别到明确的团队增益。</p>
+              )}
+              {supportThresholdRows.length ? (
+                <div className="threshold-list">
+                  {supportThresholdRows.map((row) => (
+                    <div
+                      className={`threshold-row ${row.capped ? 'is-capped' : row.met ? 'is-met' : ''}`}
+                      key={`${row.label}-${row.step}`}
+                    >
+                      <div className="threshold-head">
+                        <span>{row.label}</span>
+                        <b>
+                          {formatInt(row.current)} / 每 {formatInt(row.step)}
+                        </b>
+                        <i>{row.capped ? '已满' : row.met ? '已达标' : '未达标'}</i>
+                      </div>
+                      <em>
+                        {row.detail} · 当前额外 +{row.bonus}%
+                      </em>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           <section className="control-section">
             <div className="section-heading">
               <span className="eyebrow">04</span>
@@ -1594,7 +1677,7 @@ export default function App() {
               <div>
                 <h3>队伍与循环</h3>
                 <p>
-                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益；结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
                 </p>
               </div>
             </div>

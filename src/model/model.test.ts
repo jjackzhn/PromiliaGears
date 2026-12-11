@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, OptimizeRequest, Soul } from './types'
 import { comboDamage, finalStats, IDX, scoreFast } from './stats'
-import { teamDamage } from './team'
+import { providedBuffViews, supportThresholds, teamDamage } from './team'
 import {
   characterStats,
   combinedEntryLevels,
@@ -364,11 +364,31 @@ describe('optimizer', () => {
     })
     const solo =
       scoreFast(pepeRaw, pepe, 100) + scoreFast(hanyouRaw, hanyou, 100)
-    const team = teamDamage([
-      { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw) },
-      { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw) },
-    ])
+    const team = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw) },
+      ],
+      dataset,
+    )
     expect(team).toBeGreaterThan(solo)
     expect(team / solo).toBeLessThan(1.5)
+  })
+
+  it('lists soul/set team effects and evaluates explicit thresholds', () => {
+    const lulu = character('108002')
+    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, lulu, stats, {
+      soulId: '10011',
+      soulStar: 0,
+      sets: [{ setId: '11', pieces: 4 }],
+    })
+    expect(views.some((view) => view.source.startsWith('灵子·'))).toBe(true)
+    expect(views.some((view) => view.source.startsWith('套装·'))).toBe(true)
+
+    const rows = supportThresholds('108002', stats)
+    expect(rows).toHaveLength(2)
+    expect(rows[0].current).toBeGreaterThan(0)
+    expect(rows[0].detail).toContain('1600')
   })
 })

@@ -299,6 +299,7 @@ export interface ComboBuffView {
   value: string
   source: string
   scope: 'base' | 'full'
+  permanent?: boolean
 }
 
 export interface ActiveBuff {
@@ -309,6 +310,7 @@ export interface ActiveBuff {
   skill?: string
   element?: string
   kind: EffectKind | 'main'
+  permanent?: boolean
 }
 
 export interface ComboDamageResult {
@@ -375,6 +377,9 @@ export interface Candidate {
   rawStats?: number[]
   /** Active self/equipment buffs, for the result-card buff strip. */
   buffs?: ActiveBuff[]
+  /** Soul carried by this build (needed to surface its team effects). */
+  soulId?: string | null
+  soulStar?: number
   /** Every equipped set, including those below the 2-piece threshold. */
   equippedSets: { setId: string; name: string; pieces: number }[]
   /** Equipped sets that actually activate at least the 2-piece effect. */
@@ -410,10 +415,23 @@ export interface TeamSolveRequest {
   seq?: number
 }
 
+export interface ThresholdView {
+  label: string
+  current: number
+  step: number
+  bonus: number
+  cap: number
+  met: boolean
+  capped: boolean
+  detail: string
+}
+
 export interface TeamBuffView {
   label: string
   value: string
   source: string
+  permanent?: boolean
+  threshold?: ThresholdView
 }
 
 export interface TeamMemberResult {

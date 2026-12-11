@@ -2,12 +2,14 @@ import type {
   Candidate,
   Character,
   Dataset,
+  Effect,
   FinalStats,
   OptimizeRequest,
   OptimizeResponse,
   TeamBuffView,
   TeamMemberResult,
   TeamSolveResponse,
+  ThresholdView,
 } from './types'
 import { optimize } from './optimize'
 import { ELEMENT_IDS, EXTRA, IDX, finalStats, scoreFast } from './stats'
@@ -22,6 +24,12 @@ interface BuffOp {
   delta: number
   /** 主控-only buffs (shield / main-character attack) */
   mainOnly?: boolean
+  /** Already present in the source's own raw stats; only propagate to teammates. */
+  selfApplied?: boolean
+  /** Display overrides for soul/set effects. */
+  label?: string
+  source?: string
+  permanent?: boolean
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -55,8 +63,11 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   '101003': () => [element('火', 16), overloadPercent(40)],
   // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
   '101007': () => [element('火', 28), element('地', 28), heavyDamage(18)],
-  // 兰香子：全属性 5%×3（上限 30%），超限会心 15%，星决全队增伤 32%
-  '101014': () => [...allElements(30), overloadCrit(15), damage(32)],
+  // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
+  '101014': (stats) => {
+    const perStack = 5 + Math.min(10, Math.floor(stats.overload / 240))
+    return [...allElements(perStack * 3), overloadCrit(15), damage(32)]
+  },
   // 莉莉：风伤 20 + 15，主控攻击 10%
   '102001': () => [element('风', 35), mainAttackPercent(10)],
   // 米蒂：超限强度 + 雷易伤
@@ -72,10 +83,18 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     element('木', 18),
     overloadPercent(12),
   ],
-  // 米砂：木/风 16 + 基础生命转 32，拾取 4%×4；木易伤 21%
-  '107002': () => [element('木', 48), element('风', 48), vulnerability(21)],
-  // 璐璐卡：暴击率 10 + 生命转 20 + 星决 21；暴伤 15 + 生命转 30 + 定弦 20
-  '108002': () => [critRate(41), critDamage(50)],
+  // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
+  '107002': (stats) => {
+    const star = 16 + Math.min(32, Math.floor(stats.hp / 1000))
+    const passive =
+      (4 + Math.min(8, Math.floor(stats.hp / 4000))) * 4
+    return [element('木', star + passive), element('风', star + passive), vulnerability(21)]
+  },
+  // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
+  '108002': (stats) => [
+    critRate(10 + Math.min(20, Math.floor(stats.hp / 1600)) + 21),
+    critDamage(15 + Math.min(30, Math.floor(stats.hp / 1000)) + 20),
+  ],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
     mainDamage(10),
@@ -86,8 +105,144 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   '112002': () => [attackPercent(16), mainAttackPercent(8), heavyDamage(25)],
 }
 
-export function supportOps(characterId: string, stats: FinalStats): BuffOp[] {
-  return SUPPORT_PROFILES[characterId]?.(stats) ?? []
+function effectOps(
+  dataset: Dataset,
+  effect: Effect,
+  source: string,
+  selfApplied: boolean,
+): BuffOp[] {
+  const text = effect.text ?? ''
+  if (!/全队|主控角色|队友/.test(text)) return []
+  const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+  const delta = effect.value * stacks
+  const mainOnly = text.includes('主控角色') && !text.includes('全队')
+  const common = {
+    mainOnly,
+    selfApplied,
+    source,
+    permanent: !effect.triggered,
+  }
+  if (effect.kind === 'stat' && effect.stat) {
+    const index = IDX[effect.stat]
+    if (index === undefined) return []
+    return [
+      {
+        index,
+        delta,
+        ...common,
+        label: dataset.stats[effect.stat] ?? effect.stat,
+      },
+    ]
+  }
+  if (effect.kind === 'allElement') {
+    return ELEMENT_STAT_IDS.map((id) => ({
+      index: IDX[id],
+      delta,
+      ...common,
+      label: '全属性增伤',
+    }))
+  }
+  if (effect.kind === 'overloadDmg') {
+    return [{ index: EXTRA.overloadDmg, delta, ...common, label: '超限伤害' }]
+  }
+  if (effect.kind === 'enemyDef') {
+    return [{ index: EXTRA.enemyDef, delta, ...common, label: '敌方防御降低' }]
+  }
+  if (effect.kind === 'vuln') {
+    return [{ index: EXTRA.vuln, delta, ...common, label: '易伤' }]
+  }
+  return []
+}
+
+const SOUL_TEAM_CACHE = new WeakMap<Dataset, Map<string, BuffOp[]>>()
+
+function soulTeamOps(dataset: Dataset, soulId: string | null | undefined, star?: number): BuffOp[] {
+  if (!soulId) return []
+  const fallback = dataset.souls.find((entry) => entry.id === soulId)?.rarity ?? 5
+  const wanted = Math.max(0, Math.min(4, Math.round(star ?? (fallback >= 5 ? 0 : 4))))
+  const key = `${soulId}:${wanted}`
+  let cache = SOUL_TEAM_CACHE.get(dataset)
+  if (!cache) {
+    cache = new Map()
+    SOUL_TEAM_CACHE.set(dataset, cache)
+  }
+  const cached = cache.get(key)
+  if (cached) return cached
+  const soul = dataset.souls.find((entry) => entry.id === soulId)
+  if (!soul) return []
+  const grade = soul.grades.find((entry) => entry.grade === wanted)
+  const ops = grade
+    ? grade.effects.flatMap((effect) =>
+        effectOps(dataset, effect, `灵子·${soul.name} ★${wanted}`, true),
+      )
+    : []
+  cache.set(key, ops)
+  return ops
+}
+
+function setTeamOps(
+  dataset: Dataset,
+  sets: { setId: string; pieces: number }[] | undefined,
+): BuffOp[] {
+  if (!sets?.length) return []
+  const ops: BuffOp[] = []
+  for (const entry of sets) {
+    const set = dataset.sets.find((item) => item.id === entry.setId)
+    if (!set) continue
+    for (const bundle of set.effects) {
+      if (bundle.pieces > entry.pieces) continue
+      for (const effect of bundle.effects) {
+        ops.push(
+          ...effectOps(dataset, effect, `套装·${set.name} ${bundle.pieces}件`, true),
+        )
+      }
+    }
+  }
+  return ops
+}
+
+export interface SupportSources {
+  soulId?: string | null
+  soulStar?: number
+  sets?: { setId: string; pieces: number }[]
+}
+
+export function supportOps(
+  dataset: Dataset,
+  character: Character,
+  stats: FinalStats,
+  sources: SupportSources = {},
+): BuffOp[] {
+  return [
+    ...(SUPPORT_PROFILES[character.id]?.(stats) ?? []),
+    ...soulTeamOps(dataset, sources.soulId, sources.soulStar),
+    ...setTeamOps(dataset, sources.sets),
+  ]
+}
+
+const TEAM_SET_INDEXES = new WeakMap<Dataset, number[]>()
+
+function teamSetIndexes(dataset: Dataset): number[] {
+  const cached = TEAM_SET_INDEXES.get(dataset)
+  if (cached) return cached
+  const indexes = dataset.sets
+    .map((set, index) => ({ set, index }))
+    .filter(({ set }) =>
+      set.effects.some((bundle) =>
+        bundle.effects.some((effect) => /全队|主控角色|队友/.test(effect.text ?? '')),
+      ),
+    )
+    .map(({ index }) => index)
+  TEAM_SET_INDEXES.set(dataset, indexes)
+  return indexes
+}
+
+function setEntries(dataset: Dataset, counts: ArrayLike<number>): { setId: string; pieces: number }[] {
+  const entries: { setId: string; pieces: number }[] = []
+  for (const index of teamSetIndexes(dataset)) {
+    if (counts[index] > 0) entries.push({ setId: dataset.sets[index].id, pieces: counts[index] })
+  }
+  return entries
 }
 
 const FLAT_OP_INDEXES = new Set([
@@ -109,20 +264,119 @@ function formatOps(
   source: string,
   isMain: boolean,
 ): TeamBuffView[] {
-  return ops
-    .filter((op) => !op.mainOnly || isMain)
-    .map((op) => {
-      const stat = statNameByIndex(op.index)
-      const flat = FLAT_OP_INDEXES.has(op.index)
-      return {
-        label:
-          op.index === EXTRA.vuln
-            ? '易伤'
-            : (dataset.stats[stat] ?? stat ?? '队友增益'),
-        value: `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`,
-        source,
-      }
+  const seen = new Set<string>()
+  const views: TeamBuffView[] = []
+  for (const op of ops) {
+    if (op.mainOnly && !isMain) continue
+    const stat = statNameByIndex(op.index)
+    const flat = FLAT_OP_INDEXES.has(op.index)
+    const label =
+      op.label ??
+      (op.index === EXTRA.vuln
+        ? '易伤'
+        : op.index === EXTRA.overloadDmg
+          ? '超限伤害'
+          : op.index === EXTRA.enemyDef
+            ? '敌方防御降低'
+            : (dataset.stats[stat] ?? stat ?? '队友增益'))
+    const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`
+    const key = `${label}|${value}|${op.source ?? source}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    views.push({
+      label,
+      value,
+      source: op.source ?? source,
+      permanent: op.permanent,
     })
+  }
+  return views
+}
+
+function thresholdView(
+  label: string,
+  current: number,
+  step: number,
+  cap: number,
+  detail: string,
+): ThresholdView {
+  const bonus = Math.max(0, Math.min(cap, Math.floor(current / step)))
+  return {
+    label,
+    current,
+    step,
+    bonus,
+    cap,
+    met: current >= step,
+    capped: bonus >= cap,
+    detail,
+  }
+}
+
+/** Thresholded support scalings that are explicit in the kit text. */
+export function supportThresholds(characterId: string, stats: FinalStats): ThresholdView[] {
+  if (characterId === '101014') {
+    return [
+      thresholdView(
+        '基础超限强度',
+        stats.overload,
+        240,
+        10,
+        '每 240 点超限强度，全属性增伤 +1%，单层上限 +10%（最多 3 层）',
+      ),
+    ]
+  }
+  if (characterId === '107002') {
+    return [
+      thresholdView(
+        '基础生命值上限',
+        stats.hp,
+        1000,
+        32,
+        '星决技：每 1000 点生命，风/木增伤额外 +1%，上限 +32%',
+      ),
+      thresholdView(
+        '基础生命值上限',
+        stats.hp,
+        4000,
+        8,
+        '拾取种子：每 4000 点生命，风/木增伤额外 +1%，每层上限 +8%（最多 4 层）',
+      ),
+    ]
+  }
+  if (characterId === '108002') {
+    return [
+      thresholdView(
+        '基础生命值上限',
+        stats.hp,
+        1600,
+        20,
+        '智慧之灵：每 1600 点生命，全队暴击率额外 +1%，上限 +20%',
+      ),
+      thresholdView(
+        '基础生命值上限',
+        stats.hp,
+        1000,
+        30,
+        '星携技治疗：每 1000 点生命，全队暴伤额外 +1%，上限 +30%',
+      ),
+    ]
+  }
+  return []
+}
+
+export function providedBuffViews(
+  dataset: Dataset,
+  character: Character,
+  stats: FinalStats,
+  sources: SupportSources = {},
+): TeamBuffView[] {
+  return formatOps(
+    dataset,
+    supportOps(dataset, character, stats, sources),
+    character.name,
+    true,
+  )
 }
 
 function applyOps(raw: ArrayLike<number>, ops: BuffOp[], isMain: boolean): Float64Array {
@@ -147,31 +401,48 @@ function rawOf(candidate: Candidate): Float64Array {
   return Float64Array.from(candidate.rawStats)
 }
 
-function opsFor(member: TeamMemberBuild): BuffOp[] {
-  return supportOps(member.character.id, finalStats(rawOf(member.candidate)))
+function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
+  const candidate = member.candidate
+  return supportOps(dataset, member.character, finalStats(rawOf(candidate)), {
+    soulId: candidate.soulId ?? member.request.soulId,
+    soulStar: candidate.soulStar ?? member.request.soulStar,
+    sets: candidate.equippedSets,
+  })
+}
+
+function opsForTarget(opsByMember: BuffOp[][], target: number): BuffOp[] {
+  return opsByMember.flatMap((ops, source) =>
+    source === target ? ops.filter((op) => !op.selfApplied) : ops,
+  )
 }
 
 function mainCharacterId(members: TeamMemberBuild[]): string {
   return (members.find((member) => !isSupport(member.character)) ?? members[0])?.character.id ?? ''
 }
 
-export function teamDamage(members: TeamMemberBuild[]): number {
-  const ops = members.flatMap(opsFor)
+export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number {
+  const opsByMember = members.map((member) => opsFor(member, dataset))
   const main = mainCharacterId(members)
   let total = 0
-  for (const member of members) {
-    const raw = applyOps(rawOf(member.candidate), ops, member.character.id === main)
+  for (let index = 0; index < members.length; index += 1) {
+    const member = members[index]
+    const raw = applyOps(
+      rawOf(member.candidate),
+      opsForTarget(opsByMember, index),
+      member.character.id === main,
+    )
     total += scoreFast(raw, member.character, member.request.level)
   }
   return total
 }
 
 function makeScorer(
+  dataset: Dataset,
   fixed: TeamMemberBuild[],
   character: Character,
   request: OptimizeRequest,
-): (stats: Float64Array) => number {
-  const fixedOps = fixed.flatMap(opsFor)
+): (stats: Float64Array, setCounts: ArrayLike<number>) => number {
+  const fixedOpsByMember = fixed.map((member) => opsFor(member, dataset))
   const fixedRaw = fixed.map((member) => rawOf(member.candidate))
   const fixedCharacters = fixed.map((member) => ({
     character: member.character,
@@ -181,19 +452,32 @@ function makeScorer(
   const level = request.level
   const allCharacters = [...fixed.map((member) => member.character), character]
   const main = (allCharacters.find((entry) => !isSupport(entry)) ?? allCharacters[0]).id
-  return (stats: Float64Array) => {
-    const candidateOps = supportOps(characterId, finalStats(stats))
-    const ops = fixedOps.length ? fixedOps.concat(candidateOps) : candidateOps
+  return (stats: Float64Array, setCounts: ArrayLike<number>) => {
+    const candidateOps = supportOps(dataset, character, finalStats(stats), {
+      soulId: request.soulId,
+      soulStar: request.soulStar,
+      sets: setEntries(dataset, setCounts),
+    })
     let total = 0
     for (let i = 0; i < fixed.length; i += 1) {
+      const ownOps = fixedOpsByMember[i].filter((op) => !op.selfApplied)
+      const otherOps = fixedOpsByMember.flatMap((ops, source) =>
+        source === i ? [] : ops,
+      )
       const raw = applyOps(
         fixedRaw[i],
-        ops,
+        [...ownOps, ...otherOps, ...candidateOps],
         fixedCharacters[i].character.id === main,
       )
       total += scoreFast(raw, fixedCharacters[i].character, fixedCharacters[i].level)
     }
-    total += scoreFast(applyOps(stats, ops, characterId === main), character, level)
+    const fixedTeamOps = fixedOpsByMember.flat()
+    const candidateSelfOps = candidateOps.filter((op) => !op.selfApplied)
+    total += scoreFast(
+      applyOps(stats, [...fixedTeamOps, ...candidateSelfOps], characterId === main),
+      character,
+      level,
+    )
     // Damage first; equipment energy recharge only breaks near-ties.
     return total + (stats[IDX['105']] ?? 0) * 1e-3
   }
@@ -264,7 +548,7 @@ export function solveTeam(
 
   for (const { member, index } of order) {
     const fixed = builds.filter((_, position) => position !== index)
-    const scorer = makeScorer(fixed, member.character, member.request)
+    const scorer = makeScorer(dataset, fixed, member.character, member.request)
     const result = optimize(
       dataset,
       member.request,
@@ -279,15 +563,18 @@ export function solveTeam(
     }
   }
 
-  const total = teamDamage(builds)
-  const opsByMember = builds.map(opsFor)
-  const ops = opsByMember.flat()
+  const total = teamDamage(builds, dataset)
+  const opsByMember = builds.map((build) => opsFor(build, dataset))
   const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
     request: build.request,
     result: results[index],
     buffedDamage: scoreFast(
-      applyOps(rawOf(build.candidate), ops, build.character.id === main),
+      applyOps(
+        rawOf(build.candidate),
+        opsForTarget(opsByMember, index),
+        build.character.id === main,
+      ),
       build.character,
       build.request.level,
     ),

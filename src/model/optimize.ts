@@ -87,6 +87,7 @@ function effectBuffs(
     }
     const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
     const value = effect.value * stacks
+    const permanent = !effect.triggered
 
     if (effect.kind === 'stat' && effect.stat) {
       const name = dataset.stats[effect.stat] ?? effect.stat
@@ -97,6 +98,7 @@ function effectBuffs(
         source,
         stat: effect.stat,
         kind: 'stat',
+        permanent,
       })
       continue
     }
@@ -107,6 +109,7 @@ function effectBuffs(
         source,
         skill: effect.skill,
         kind: 'mult',
+        permanent,
       })
       continue
     }
@@ -116,6 +119,7 @@ function effectBuffs(
         value: `${Number(value.toFixed(2))}%`,
         source,
         kind: 'allElement',
+        permanent,
       })
       continue
     }
@@ -125,6 +129,7 @@ function effectBuffs(
         value: `${Number(value.toFixed(2))}%`,
         source,
         kind: 'overloadDmg',
+        permanent,
       })
       continue
     }
@@ -134,6 +139,7 @@ function effectBuffs(
         value: `${Number(value.toFixed(2))}%`,
         source,
         kind: 'enemyDef',
+        permanent,
       })
       continue
     }
@@ -143,6 +149,7 @@ function effectBuffs(
         value: `${Number(value.toFixed(2))}%`,
         source,
         kind: 'vuln',
+        permanent,
       })
       continue
     }
@@ -153,6 +160,7 @@ function effectBuffs(
         source,
         element: effect.element,
         kind: 'elementVuln',
+        permanent,
       })
     }
   }
@@ -181,6 +189,7 @@ function collectBuffs(
         source: `${item.slotName}·${item.name}`,
         stat: main.stat,
         kind: 'main',
+        permanent: true,
       })
     }
   }
@@ -264,7 +273,7 @@ export function optimize(
   dataset: Dataset,
   request: OptimizeRequest,
   onProgress?: (done: number, total: number) => void,
-  scoreStats?: (stats: Float64Array) => number,
+  scoreStats?: (stats: Float64Array, setCounts: Uint8Array) => number,
 ): OptimizeResponse {
   const started = performance.now()
   const character = dataset.characters.find((item) => item.id === request.characterId)
@@ -427,7 +436,7 @@ export function optimize(
         combined[i] = baseArmor[i] + accessoryMain[i] + entryStats[i] + setStats[i]
       }
       const score = scoreStats
-        ? scoreStats(combined)
+        ? scoreStats(combined, counts)
         : scoreFast(combined, character, level)
 
       if (topScores.length < TOP_KEEP || score > topScores[topScores.length - 1]) {
@@ -502,6 +511,8 @@ export function optimize(
       stats: damage.stats,
       rawStats: Array.from(stats),
       buffs,
+      soulId: soul?.id ?? null,
+      soulStar: request.soulStar,
       equippedSets,
       setBonuses,
       components: damage.components,

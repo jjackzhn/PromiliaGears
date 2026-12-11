@@ -351,6 +351,7 @@ function buffViews(
       value: buff.value,
       source: buff.source,
       scope: base ? 'base' : 'full',
+      permanent: buff.permanent,
     })
   }
   return views
