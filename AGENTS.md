@@ -34,6 +34,25 @@ python tools/fetch_images.py    # 下载角色头像、五星装备与四/五星
 5. 从 `skills[].levels[]` 的技能文本生成 `combos`：普攻完整连段、强化/派生形态、多形态重击与星鸣/星决/星携技，各含 12 级倍率、元素占比、印记消耗/生成上限（`markPlans` 保留实际元素、数量及「与/或」分支），以及「持有 N 枚印记」条件增伤/倍率。
 6. 写出 `_research/build_report.txt`，列出未能解析出数值的文本。
 
+## 每日数据版本检查
+
+`.github/workflows/data-version.yml` 每天 06:00 UTC 读取
+`https://promilia.wiki/content/v2/manifest.json` 的 `source.packageVersion`，与
+`public/data/dataset.json` 的 `meta.sourceVersion` 尾号比较。wiki 数据包更大时，创建或更新一个标题以
+`[data-update]` 开头的 issue（已有同名 open issue 时只编辑，不重复创建）。
+
+本地检查：
+
+```bash
+python tools/check_wiki_version.py
+python tools/check_wiki_version.py --manifest path/to/manifest.json
+gh workflow run data-version.yml
+```
+
+收到 issue 后按 issue 里的步骤刷新数据；注意 `tools/fetch_data.py` 默认复用非空的
+`_research/` 缓存，更新前要先删除 `_research/`，并同步修改
+`tools/build_dataset.py` 中的 `meta.sourceVersion`。
+
 ## 项目结构
 
 ```text
@@ -53,6 +72,7 @@ tools/
   fetch_data.py    下载原始数据
   build_dataset.py 生成紧凑数据集
   fetch_images.py  下载图标
+  check_wiki_version.py 对比 wiki 数据包与仓内数据集
 public/
   data/dataset.json
   avatars/ equipment/ souls/

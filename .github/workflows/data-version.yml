@@ -1,0 +1,63 @@
+name: Check promilia.wiki data version
+
+on:
+  schedule:
+    # Daily at 06:00 UTC.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: promilia-wiki-data-version
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Compare wiki package with dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check data package
+        id: version
+        run: python tools/check_wiki_version.py --github-output "$GITHUB_OUTPUT"
+
+      - name: Create or refresh update issue
+        if: steps.version.outputs.status == 'newer'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.version.outputs.issue_title }}
+        run: |
+          set -euo pipefail
+          existing="$(gh issue list \
+            --state open \
+            --search '"[data-update]" in:title' \
+            --json number \
+            --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --title "$TITLE" --body-file .data-update/issue.md
+          else
+            gh issue create --title "$TITLE" --body-file .data-update/issue.md
+          fi
+
+      - name: Write summary
+        if: always()
+        env:
+          CURRENT: ${{ steps.version.outputs.current_version }}
+          WIKI: ${{ steps.version.outputs.wiki_version }}
+          STATUS: ${{ steps.version.outputs.status }}
+        run: |
+          {
+            echo "### promilia.wiki 数据版本"
+            echo ""
+            echo "- 当前数据库：\`$CURRENT\`"
+            echo "- wiki：\`$WIKI\`"
+            echo "- 状态：\`$STATUS\`"
+          } >> "$GITHUB_STEP_SUMMARY"
