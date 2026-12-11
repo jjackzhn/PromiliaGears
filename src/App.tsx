@@ -1316,10 +1316,7 @@ export default function App() {
                     aria-pressed={index === activeSlot}
                   >
                     {member ? (
-                      <span className="team-slot-avatar">
-                        <img src={avatarUrl(member)} alt={member.name} loading="lazy" />
-                        <CharacterElementBadges character={member} className="is-slot" />
-                      </span>
+                      <img src={avatarUrl(member)} alt={member.name} loading="lazy" />
                     ) : (
                       <span className="team-slot-plus">+</span>
                     )}
@@ -1327,6 +1324,7 @@ export default function App() {
                       <b>{member?.name ?? '空位'}</b>
                       <small>{member ? member.profession : '点击选择'}</small>
                     </span>
+                    {member ? <CharacterElementBadges character={member} /> : null}
                   </button>
                 )
               })}

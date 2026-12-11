@@ -423,17 +423,21 @@ describe('optimizer', () => {
     expect(all).toHaveLength(1)
     expect(all[0].value).toBe('15%')
     expect(all[0].source).toContain('星临者')
+    expect(all[0].source).toContain('定弦6')
     expect(all[0].source).toContain('星序微明')
 
+    const starLow = providedBuffViews(dataset, star, stats, { grade: 0 })
+    expect(starLow.some((view) => view.label === '全属性伤害增幅')).toBe(false)
+
     const lanz = character('101014')
-    const lanzViews = providedBuffViews(
-      dataset,
-      lanz,
-      finalStats(characterStats(lanz, 6, 100, 'max')),
-      { grade: 6 },
-    )
+    const lanzStats = finalStats(characterStats(lanz, 6, 100, 'max'))
+    const lanzViews = providedBuffViews(dataset, lanz, lanzStats, {
+      grade: 6,
+    })
     expect(
       lanzViews.find((view) => view.label === '超限会心率')?.source,
     ).toContain('百毒不侵')
+    const lanzLow = providedBuffViews(dataset, lanz, lanzStats, { grade: 0 })
+    expect(lanzLow.some((view) => view.label === '超限会心率')).toBe(false)
   })
 })

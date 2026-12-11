@@ -1802,6 +1802,7 @@ a:hover {
 }
 
 .team-slot {
+  position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -1833,19 +1834,13 @@ a:hover {
   color: var(--muted-2);
 }
 
-.team-slot-avatar {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  flex: none;
+.team-slot > .character-elements {
+  top: 4px;
+  right: 4px;
+  z-index: 1;
 }
 
-.team-slot-avatar .character-elements {
-  top: -4px;
-  right: -5px;
-}
-
-.team-slot-avatar .character-element {
+.team-slot > .character-elements .character-element {
   width: 14px;
   height: 14px;
   font-size: 7.5px;
