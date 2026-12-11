@@ -371,6 +371,8 @@ export interface Candidate {
   items: SlotItem[]
   entries: CandidateEntry[]
   stats: FinalStats
+  /** Raw stat vector before final-stat conversion, used by team scoring. */
+  rawStats?: number[]
   /** Every equipped set, including those below the 2-piece threshold. */
   equippedSets: { setId: string; name: string; pieces: number }[]
   /** Equipped sets that actually activate at least the 2-piece effect. */
@@ -398,5 +400,22 @@ export interface OptimizeResponse {
   candidates: Candidate[]
   top: Candidate[]
   combos: number
+  elapsedMs: number
+}
+
+export interface TeamSolveRequest {
+  members: OptimizeRequest[]
+  seq?: number
+}
+
+export interface TeamMemberResult {
+  request: OptimizeRequest
+  result: OptimizeResponse
+  buffedDamage: number
+}
+
+export interface TeamSolveResponse {
+  members: TeamMemberResult[]
+  teamDamage: number
   elapsedMs: number
 }

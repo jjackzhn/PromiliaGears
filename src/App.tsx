@@ -14,6 +14,7 @@ import type {
   OptimizeRequest,
   OptimizeResponse,
   Soul,
+  TeamSolveResponse,
 } from './model/types'
 
 const BASE = import.meta.env.BASE_URL
@@ -47,6 +48,28 @@ const LEVEL_STOPS = [
   { level: 100, rankLimit: 9, rankLabel: 'IX', label: 'Lv.100', valueLabel: 'Lv.100' },
   { level: 100, rankLimit: 12, rankLabel: 'XII', label: 'Lv.100', valueLabel: 'Lv.100+' },
 ] as const
+
+interface TeamSlotState {
+  characterId: string
+  levelIndex: number
+  grade: number
+  soulId: string | null
+  soulStar: number
+  mode: OptimizeMode
+  result: OptimizeResponse | null
+}
+
+function emptySlot(): TeamSlotState {
+  return {
+    characterId: '',
+    levelIndex: LEVEL_STOPS.length - 1,
+    grade: 0,
+    soulId: null,
+    soulStar: 0,
+    mode: 'max',
+    result: null,
+  }
+}
 
 function formatInt(value: number): string {
   return Math.round(value).toLocaleString('zh-CN')
@@ -381,6 +404,8 @@ function soulPriority(soul: Soul, character: Character): number {
 type WorkerMessage =
   | { type: 'progress'; done: number; total: number; seq?: number }
   | { type: 'result'; result: OptimizeResponse; seq?: number }
+  | { type: 'team-progress'; slot: number; done: number; total: number; seq?: number }
+  | { type: 'team-result'; result: TeamSolveResponse; seq?: number }
   | { type: 'error'; message: string; seq?: number }
 
 interface AffixHoverPayload {
@@ -412,6 +437,7 @@ interface ResultCardProps {
   bestScore: number
   character: Character
   dataset: Dataset
+  scoreCaption?: string
   expanded: boolean
   onToggle: () => void
   onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
@@ -426,6 +452,7 @@ function ResultCard({
   bestScore,
   character,
   dataset,
+  scoreCaption = '伤害指数',
   expanded,
   onToggle,
   onEntryHover,
@@ -474,7 +501,7 @@ function ResultCard({
         <div className="score-block">
           <div className="score-value">{formatInt(candidate.score)}</div>
           <div className="score-caption">
-            伤害指数 · {relative.toFixed(2)}%
+            {scoreCaption} · {relative.toFixed(2)}%
           </div>
         </div>
       </header>
@@ -723,15 +750,13 @@ function ResultCard({
 export default function App() {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [characterId, setCharacterId] = useState('')
-  const [levelIndex, setLevelIndex] = useState(LEVEL_STOPS.length - 1)
-  const [grade, setGrade] = useState(0)
-  const [soulId, setSoulId] = useState<string | null>(null)
-  const [soulStar, setSoulStar] = useState(0)
-  const [mode, setMode] = useState<OptimizeMode>('max')
+  const [team, setTeam] = useState<TeamSlotState[]>(() => [emptySlot(), emptySlot(), emptySlot()])
+  const [activeSlot, setActiveSlot] = useState(0)
+  const [pickerSlot, setPickerSlot] = useState<number | null>(null)
+  const [teamResult, setTeamResult] = useState<TeamSolveResponse | null>(null)
   const [solving, setSolving] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [result, setResult] = useState<OptimizeResponse | null>(null)
+  const [progressSlot, setProgressSlot] = useState(0)
   const [expanded, setExpanded] = useState<number | null>(0)
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
@@ -744,11 +769,19 @@ export default function App() {
   const skillTipRef = useRef<HTMLDivElement | null>(null)
   const bootstrapped = useRef(false)
   const seqRef = useRef(0)
-  const pendingRequest = useRef<OptimizeRequest | null>(null)
+  const pendingRequest = useRef<{ requests: OptimizeRequest[]; slots: number[] } | null>(null)
+  const solveMeta = useRef<{ slots: number[]; count: number }>({ slots: [], count: 1 })
 
+  const active = team[activeSlot] ?? emptySlot()
+  const characterId = active.characterId
+  const levelIndex = active.levelIndex
+  const grade = active.grade
+  const soulId = active.soulId
+  const soulStar = active.soulStar
+  const mode = active.mode
+  const result = active.result
   const levelStage = LEVEL_STOPS[levelIndex]
   const level = levelStage.level
-  const rankLimit = levelStage.rankLimit
 
   useEffect(() => {
     loadDataset()
@@ -756,18 +789,20 @@ export default function App() {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
   }, [])
 
-  const runSolve = useCallback((request: OptimizeRequest) => {
+  const runSolve = useCallback((requests: OptimizeRequest[], slots: number[]) => {
     const worker = workerRef.current
     if (!worker) {
-      pendingRequest.current = request
+      pendingRequest.current = { requests, slots }
       return
     }
     const seq = ++seqRef.current
+    solveMeta.current = { slots, count: Math.max(1, requests.length) }
     setSolving(true)
     setError(null)
     setProgress(0)
+    setProgressSlot(0)
     setDirty(false)
-    worker.postMessage({ ...request, seq })
+    worker.postMessage({ members: requests, seq })
   }, [])
 
   useEffect(() => {
@@ -777,17 +812,33 @@ export default function App() {
     worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
       const message = event.data
       if (message.seq !== undefined && message.seq !== seqRef.current) return
-      if (message.type === 'progress') {
-        setProgress(message.total > 0 ? message.done / message.total : 0)
-      } else if (message.type === 'result') {
-        setResult(message.result)
+      if (message.type === 'team-progress') {
+        const total = Math.max(1, message.total)
+        setProgressSlot(message.slot)
+        const next =
+          (message.slot + Math.min(1, message.done / total)) /
+          Math.max(1, solveMeta.current.count)
+        setProgress((current) => Math.max(current, next))
+      } else if (message.type === 'team-result') {
+        const meta = solveMeta.current
+        setTeam((previous) =>
+          previous.map((slot, index) => {
+            const memberIndex = meta.slots.indexOf(index)
+            if (memberIndex < 0) return slot
+            const member = message.result.members[memberIndex]
+            return member ? { ...slot, result: member.result } : slot
+          }),
+        )
+        setTeamResult(message.result)
         setSolving(false)
         setProgress(1)
         setExpanded(0)
         window.requestAnimationFrame(() => {
           window.scrollTo({ top: 0, behavior: 'smooth' })
         })
-      } else {
+      } else if (message.type === 'progress') {
+        setProgress(message.total > 0 ? message.done / message.total : 0)
+      } else if (message.type === 'error') {
         setError(message.message)
         setSolving(false)
       }
@@ -800,7 +851,7 @@ export default function App() {
     if (pendingRequest.current) {
       const queued = pendingRequest.current
       pendingRequest.current = null
-      runSolve(queued)
+      runSolve(queued.requests, queued.slots)
     }
     return () => {
       worker.terminate()
@@ -848,7 +899,6 @@ export default function App() {
     const first = [...dataset.characters].sort((a, b) => b.rarity - a.rarity)[0]
     if (!first) return
     bootstrapped.current = true
-    setCharacterId(first.id)
     const souls = compatibleSouls(dataset, first)
     const preferred =
       souls.find((entry) => entry.id === first.signatureSoulId) ??
@@ -856,8 +906,19 @@ export default function App() {
       souls.find((entry) => entry.rarity === 5) ??
       souls[0] ??
       null
-    setSoulId(preferred?.id ?? null)
-    setSoulStar(preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0)
+    setTeam((previous) =>
+      previous.map((slot, index) =>
+        index === 0
+          ? {
+              ...slot,
+              characterId: first.id,
+              soulId: preferred?.id ?? null,
+              soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
+            }
+          : slot,
+      ),
+    )
+    setActiveSlot(0)
     // The first solve is explicit: this effect only establishes the initial
     // character/soul selection and never starts the optimizer.
   }, [dataset])
@@ -893,6 +954,12 @@ export default function App() {
   const selectedSoulTags =
     selectedSoul && character ? soulTags(selectedSoul, character) : []
 
+  const updateSlot = (index: number, patch: Partial<TeamSlotState>) => {
+    setTeam((previous) =>
+      previous.map((slot, position) => (position === index ? { ...slot, ...patch } : slot)),
+    )
+  }
+
   const markDirty = () => {
     setDirty(true)
     if (solving) {
@@ -905,12 +972,16 @@ export default function App() {
     }
   }
 
-  const chooseCharacter = (next: Character) => {
+  const setActive = (patch: Partial<TeamSlotState>) => {
+    updateSlot(activeSlot, patch)
+    markDirty()
+  }
+
+  const chooseCharacter = (next: Character, slotIndex = activeSlot) => {
     seqRef.current += 1
     pendingRequest.current = null
     setSolving(false)
     setProgress(0)
-    setCharacterId(next.id)
     const nextSouls = dataset ? compatibleSouls(dataset, next) : []
     const preferred =
       nextSouls.find((entry) => entry.id === next.signatureSoulId) ??
@@ -918,23 +989,37 @@ export default function App() {
       nextSouls.find((entry) => entry.rarity === 5) ??
       nextSouls[0] ??
       null
-    setSoulId(preferred?.id ?? null)
-    setSoulStar(preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0)
-    setResult(null)
+    updateSlot(slotIndex, {
+      characterId: next.id,
+      soulId: preferred?.id ?? null,
+      soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
+      result: null,
+    })
+    setActiveSlot(slotIndex)
+    setPickerSlot(null)
+    setTeamResult(null)
     setDirty(true)
   }
 
   const solve = () => {
-    if (!character) return
-    runSolve({
-      characterId: character.id,
-      grade,
-      soulId,
-      soulStar,
-      level,
-      rankLimit,
-      mode,
+    const requests: OptimizeRequest[] = []
+    const slots: number[] = []
+    team.forEach((slot, index) => {
+      if (!slot.characterId) return
+      const stage = LEVEL_STOPS[slot.levelIndex]
+      slots.push(index)
+      requests.push({
+        characterId: slot.characterId,
+        grade: slot.grade,
+        soulId: slot.soulId,
+        soulStar: slot.soulStar,
+        level: stage.level,
+        rankLimit: stage.rankLimit,
+        mode: slot.mode,
+      })
     })
+    if (!requests.length) return
+    runSolve(requests, slots)
   }
 
   const bestScore = result?.candidates[0]?.score ?? 0
@@ -1068,40 +1153,94 @@ export default function App() {
               <span className="eyebrow">01</span>
               <h2>选择角色</h2>
             </div>
-            <div className="character-grid">
-              {sortedCharacters.map((entry) => {
-                const elements = [entry.mainElement, entry.subElement]
-                  .filter(Boolean)
-                  .join('·')
+            <div className="team-bar">
+              {team.map((slot, index) => {
+                const member = dataset?.characters.find((entry) => entry.id === slot.characterId)
                 return (
                   <button
-                    key={entry.id}
-                    className={`character-card ${entry.id === characterId ? 'active' : ''}`}
-                    onClick={() => chooseCharacter(entry)}
-                    aria-pressed={entry.id === characterId}
+                    key={index}
+                    className={`team-slot ${index === activeSlot ? 'active' : ''} ${member ? '' : 'is-empty'}`}
+                    onClick={() => {
+                      setActiveSlot(index)
+                      if (!member) setPickerSlot(index)
+                    }}
+                    aria-pressed={index === activeSlot}
                   >
-                    <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
-                    <span className="character-name">{entry.name}</span>
-                    <span className="character-elements" title={elements}>
-                      <span
-                        className="character-element"
-                        style={elementStyle(entry.mainElement)}
-                      >
-                        {entry.mainElement}
-                      </span>
-                      {entry.subElement ? (
-                        <span
-                          className="character-element"
-                          style={elementStyle(entry.subElement)}
-                        >
-                          {entry.subElement}
-                        </span>
-                      ) : null}
+                    {member ? (
+                      <img src={avatarUrl(member)} alt={member.name} loading="lazy" />
+                    ) : (
+                      <span className="team-slot-plus">+</span>
+                    )}
+                    <span className="team-slot-copy">
+                      <b>{member?.name ?? '空位'}</b>
+                      <small>{member ? `${member.profession} · ${member.mainElement}` : '点击选择'}</small>
                     </span>
                   </button>
                 )
               })}
             </div>
+            <div className="team-actions">
+              <button className="team-change" onClick={() => setPickerSlot(activeSlot)}>
+                {active.characterId ? '更换当前角色' : '选择角色'}
+              </button>
+              {active.characterId ? (
+                <button
+                  className="team-remove"
+                  onClick={() => {
+                    updateSlot(activeSlot, { characterId: '', result: null })
+                    setTeamResult(null)
+                    markDirty()
+                  }}
+                >
+                  移除
+                </button>
+              ) : null}
+            </div>
+            {pickerSlot !== null ? (
+              <div className="character-picker">
+                <div className="character-picker-head">
+                  <b>选择第 {pickerSlot + 1} 位角色</b>
+                  <button onClick={() => setPickerSlot(null)}>关闭</button>
+                </div>
+                <div className="character-grid team-picker-grid">
+                  {sortedCharacters.map((entry) => {
+                    const elements = [entry.mainElement, entry.subElement]
+                      .filter(Boolean)
+                      .join('·')
+                    const used = team.some(
+                      (slot, index) => index !== pickerSlot && slot.characterId === entry.id,
+                    )
+                    return (
+                      <button
+                        key={entry.id}
+                        className={`character-card ${entry.id === characterId ? 'active' : ''}`}
+                        disabled={used}
+                        onClick={() => chooseCharacter(entry, pickerSlot)}
+                      >
+                        <img src={avatarUrl(entry)} alt={entry.name} loading="lazy" />
+                        <span className="character-name">{entry.name}</span>
+                        <span className="character-elements" title={elements}>
+                          <span
+                            className="character-element"
+                            style={elementStyle(entry.mainElement)}
+                          >
+                            {entry.mainElement}
+                          </span>
+                          {entry.subElement ? (
+                            <span
+                              className="character-element"
+                              style={elementStyle(entry.subElement)}
+                            >
+                              {entry.subElement}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
           </section>
 
           <section className="control-section">
@@ -1125,8 +1264,7 @@ export default function App() {
                   } as CSSProperties
                 }
                 onChange={(event) => {
-                  setLevelIndex(Number(event.target.value))
-                  markDirty()
+                  setActive({ levelIndex: Number(event.target.value) })
                 }}
               />
               <b className="level-value">{levelStage.valueLabel}</b>
@@ -1140,10 +1278,7 @@ export default function App() {
                 <button
                   key={value}
                   className={`grade-chip ${grade === value ? 'active' : ''}`}
-                  onClick={() => {
-                    setGrade(value)
-                    markDirty()
-                  }}
+                  onClick={() => setActive({ grade: value })}
                   title={value === 0 ? '未定弦' : character?.grades.find((g) => g.grade === value)?.name}
                 >
                   {value === 0 ? '0' : value}
@@ -1168,9 +1303,10 @@ export default function App() {
                 onChange={(event) => {
                   const value = event.target.value
                   const next = souls.find((entry) => entry.id === value) ?? null
-                  setSoulId(value || null)
-                  setSoulStar(next ? (next.rarity >= 5 ? 0 : 4) : 0)
-                  markDirty()
+                  setActive({
+                    soulId: value || null,
+                    soulStar: next ? (next.rarity >= 5 ? 0 : 4) : 0,
+                  })
                 }}
               >
                 <option value="">不携带灵子</option>
@@ -1211,8 +1347,7 @@ export default function App() {
                       value={soulStar}
                       style={{ '--level-progress': `${(soulStar / 4) * 100}%` } as CSSProperties}
                       onChange={(event) => {
-                        setSoulStar(Number(event.target.value))
-                        markDirty()
+                        setActive({ soulStar: Number(event.target.value) })
                       }}
                     />
                     <b>★{soulStar}</b>
@@ -1235,20 +1370,14 @@ export default function App() {
             <div className="mode-row">
               <button
                 className={`mode-card ${mode === 'max' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('max')
-                  markDirty()
-                }}
+                onClick={() => setActive({ mode: 'max' })}
               >
                 <b>满层期望</b>
                 <span>触发型效果按满层、持续覆盖计入</span>
               </button>
               <button
                 className={`mode-card ${mode === 'stable' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('stable')
-                  markDirty()
-                }}
+                onClick={() => setActive({ mode: 'stable' })}
               >
                 <b>仅常驻</b>
                 <span>只计无触发条件的稳定面板</span>
@@ -1256,15 +1385,21 @@ export default function App() {
             </div>
           </section>
 
-          <button className={`solve-button ${solving ? 'solving' : ''}`} onClick={solve} disabled={solving || !dataset}>
+          <button
+            className={`solve-button ${solving ? 'solving' : ''}`}
+            onClick={solve}
+            disabled={solving || !dataset || !team.some((slot) => slot.characterId)}
+          >
             {solving ? (
               <>
-                <span>正在枚举 1,440,000 种组合</span>
+                <span>
+                  正在枚举队伍组合 · 第 {progressSlot + 1} / {Math.max(1, solveMeta.current.count)} 位
+                </span>
                 <b>{(progress * 100).toFixed(0)}%</b>
               </>
             ) : (
               <>
-                <span>解算最优装备</span>
+                <span>解算队伍最优装备</span>
                 <b>→</b>
               </>
             )}
@@ -1313,14 +1448,52 @@ export default function App() {
             ) : null}
           </div>
 
+          {teamResult ? (
+            <div className="team-summary">
+              <div className="team-summary-total">
+                <span>队伍总伤害</span>
+                <b>{formatInt(teamResult.teamDamage)}</b>
+                <small>{(teamResult.elapsedMs / 1000).toFixed(2)} s · 已计入互拐</small>
+              </div>
+              <div className="team-summary-members">
+                {teamResult.members.map((member) => {
+                  const memberCharacter = dataset?.characters.find(
+                    (entry) => entry.id === member.request.characterId,
+                  )
+                  const slotIndex = team.findIndex(
+                    (slot) => slot.characterId === member.request.characterId,
+                  )
+                  return (
+                    <button
+                      key={member.request.characterId}
+                      className={`team-summary-member ${slotIndex === activeSlot ? 'active' : ''}`}
+                      onClick={() => {
+                        if (slotIndex >= 0) setActiveSlot(slotIndex)
+                      }}
+                    >
+                      {memberCharacter ? (
+                        <img src={avatarUrl(memberCharacter)} alt={memberCharacter.name} />
+                      ) : null}
+                      <span>
+                        <b>{memberCharacter?.name ?? member.request.characterId}</b>
+                        <small>{memberCharacter?.profession}</small>
+                      </span>
+                      <strong>{formatInt(member.buffedDamage)}</strong>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+
           {!result ? (
             <div className="empty-state">
               <div className="empty-mark">
                 <span>✦</span>
               </div>
               <h3>等待解算</h3>
-              <p>选定角色、等级、定弦与灵子后，枚举 16 × 10 × 10 × 30 × 30 种五星装备组合。</p>
-              <p>结果按期望伤害指数排序，并按套装组合去重，给出五条不同路线。</p>
+              <p>编入最多 3 名角色，分别设置等级、定弦与灵子后，按队伍总伤害求解。</p>
+              <p>每名角色枚举 16 × 10 × 10 × 30 × 30 种五星装备组合；辅助与输出互相计入对方的拐力。</p>
             </div>
           ) : (
             <div className="result-list">
@@ -1332,6 +1505,7 @@ export default function App() {
                   bestScore={bestScore}
                   character={character ?? dataset!.characters[0]}
                   dataset={dataset!}
+                  scoreCaption="队伍收益"
                   expanded={expanded === index}
                   onToggle={() => setExpanded(expanded === index ? null : index)}
                   onEntryHover={showAffixTip}
@@ -1368,9 +1542,9 @@ export default function App() {
                 </p>
               </div>
               <div>
-                <h3>循环假设</h3>
+                <h3>队伍与循环</h3>
                 <p>
-                  每个角色按归一化到 3000% 的技能伤害份额表计算，消耗印记的超限伤害按次数追加。结果用于同角色内的装备比较，不等同于实战木桩伤害。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益。辅助增益取满级/满层近似，元素拐默认队里有对应元素 C。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
                 </p>
               </div>
             </div>

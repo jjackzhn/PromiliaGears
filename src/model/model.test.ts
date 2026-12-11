@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
-import type { Character, Dataset, Soul } from './types'
-import { comboDamage, finalStats, IDX } from './stats'
+import type { Candidate, Character, Dataset, OptimizeRequest, Soul } from './types'
+import { comboDamage, finalStats, IDX, scoreFast } from './stats'
+import { teamDamage } from './team'
 import {
   characterStats,
   combinedEntryLevels,
@@ -346,4 +347,28 @@ describe('optimizer', () => {
       ),
     ).toBe(true)
   }, 60_000)
+
+  it('applies support buffs to both damage dealers and the support', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const fake = (raw: Float64Array): Candidate =>
+      ({ rawStats: Array.from(raw), score: 0 } as Candidate)
+    const request = (id: string): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const solo =
+      scoreFast(pepeRaw, pepe, 100) + scoreFast(hanyouRaw, hanyou, 100)
+    const team = teamDamage([
+      { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw) },
+      { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw) },
+    ])
+    expect(team).toBeGreaterThan(solo)
+    expect(team / solo).toBeLessThan(1.5)
+  })
 })

@@ -264,6 +264,7 @@ export function optimize(
   dataset: Dataset,
   request: OptimizeRequest,
   onProgress?: (done: number, total: number) => void,
+  scoreStats?: (stats: Float64Array) => number,
 ): OptimizeResponse {
   const started = performance.now()
   const character = dataset.characters.find((item) => item.id === request.characterId)
@@ -425,7 +426,9 @@ export function optimize(
       for (let i = 0; i < N_TOTAL; i += 1) {
         combined[i] = baseArmor[i] + accessoryMain[i] + entryStats[i] + setStats[i]
       }
-      const score = scoreFast(combined, character, level)
+      const score = scoreStats
+        ? scoreStats(combined)
+        : scoreFast(combined, character, level)
 
       if (topScores.length < TOP_KEEP || score > topScores[topScores.length - 1]) {
         let position = topScores.length
@@ -497,6 +500,7 @@ export function optimize(
       items,
       entries,
       stats: damage.stats,
+      rawStats: Array.from(stats),
       equippedSets,
       setBonuses,
       components: damage.components,
