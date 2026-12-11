@@ -533,19 +533,8 @@ function ResultCard({
   }
   const baseAllElement = panelStats.allElement ?? 0
   const currentAllElement = teamStats.allElement ?? 0
-  const damageElements = new Set(
-    (character.combos ?? []).flatMap((combo) =>
-      combo.elements
-        .filter(([, share]) => share > 0)
-        .map(([element]) => element),
-    ),
-  )
   const elementNames = [character.mainElement, character.subElement]
     .filter((element): element is string => Boolean(element))
-    .filter(
-      (element) =>
-        damageElements.size === 0 || damageElements.has(element),
-    )
     .filter((element, index, list) => list.indexOf(element) === index)
   const equipmentBuffs = (candidate.buffs ?? []).filter(
     (buff) =>
