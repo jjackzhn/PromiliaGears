@@ -3,7 +3,7 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
 import { finalStats } from './model/stats'
-import { providedBuffViews, supportThresholds } from './model/team'
+import { providedBuffViews } from './model/team'
 import type {
   Candidate,
   Character,
@@ -1132,11 +1132,6 @@ export default function App() {
           sets: bestSupportCandidate?.equippedSets,
         })
       : []
-  const supportThresholdRows =
-    character && supportPanelStats && isSupportCharacter
-      ? supportThresholds(character.id, supportPanelStats)
-      : []
-
   const showAffixTip = useCallback(
     (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
       if (!dataset) return
@@ -1491,7 +1486,11 @@ export default function App() {
                   {providedBuffs.map((buff, index) => (
                     <div className="provided-buff" key={`${buff.label}-${buff.source}-${index}`}>
                       <span>{buff.label}</span>
-                      {buff.maxValue ? <b>至多{buff.maxValue}</b> : null}
+                      {buff.maxValue ? (
+                        <b>至多{buff.maxValue}</b>
+                      ) : buff.dynamic ? null : (
+                        <b>{buff.value}</b>
+                      )}
                       <em>{buff.source}</em>
                       {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
                     </div>
@@ -1500,27 +1499,6 @@ export default function App() {
               ) : (
                 <p className="field-hint">未识别到明确的团队增益。</p>
               )}
-              {supportThresholdRows.length ? (
-                <div className="threshold-list">
-                  {supportThresholdRows.map((row) => (
-                    <div
-                      className={`threshold-row ${row.met ? 'is-met' : ''}`}
-                      key={`${row.label}-${row.step}`}
-                    >
-                      <div className="threshold-head">
-                        <span>{row.label}</span>
-                        <b>
-                          {formatInt(row.current)} / 每 {formatInt(row.step)}
-                        </b>
-                        <i>{row.met ? '已达标' : '未达标'}</i>
-                      </div>
-                      <em>
-                        {row.detail} · 当前额外 +{row.bonus}%
-                      </em>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
             </section>
           ) : null}
 

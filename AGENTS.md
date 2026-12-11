@@ -1,0 +1,91 @@
+# PromiliaGears 维护说明
+
+本文面向仓库维护者，记录实现、数据与部署细节。面向最终用户的说明在 [README.md](README.md)。
+
+## 环境与命令
+
+Node.js 22+、pnpm 10+。
+
+```bash
+pnpm install
+pnpm dev        # 本地开发，默认 http://localhost:5173
+pnpm build      # 生产构建到 dist/
+pnpm preview    # 预览生产构建
+pnpm test       # 数值/数据管线/优化器测试
+pnpm typecheck  # TypeScript 类型检查
+```
+
+## 数据管线
+
+原始数据目录 `_research/` 不提交到仓库；`public/data/dataset.json` 与 `public/avatars`、`public/equipment`、`public/souls` 是构建产物，随仓库提供。刷新数据：
+
+```bash
+python tools/fetch_data.py      # 下载 promilia.wiki 的 catalog / detail / hero-loadout
+python tools/build_dataset.py   # 生成 public/data/dataset.json 与解析报告
+python tools/fetch_images.py    # 下载角色头像、五星装备与四/五星灵子图标
+```
+
+`tools/build_dataset.py` 会：
+
+1. 读取 `_research/hero-loadout.gz`、`_research/catalogs-*.gz` 与 `_research/raw/`。
+2. 过滤出 23 名角色、96 件五星装备、54 个四/五星灵子、10 套五星套装。
+3. 把中文描述按分句解析成结构化 `effects`；已有 `attributes` 的纯属性句不会重复计入。
+4. 按词条 id 把升星记录收敛为最终等级，并生成 23 张 `entryTables`（含 Lv1–Lv15 的数值与 Lv10+ 被动）。
+5. 从 `skills[].levels[]` 的技能文本生成 `combos`：普攻完整连段、强化/派生形态、多形态重击与星鸣/星决/星携技，各含 12 级倍率、元素占比、印记消耗/生成上限（`markPlans` 保留实际元素、数量及「与/或」分支），以及「持有 N 枚印记」条件增伤/倍率。
+6. 写出 `_research/build_report.txt`，列出未能解析出数值的文本。
+
+## 项目结构
+
+```text
+src/
+  model/
+    types.ts       数据集与求解结果类型
+    stats.ts       属性数组、面板结算、伤害公式
+    loadout.ts     角色/灵子/装备主属性/词条等级聚合
+    optimize.ts    1,440,000 组合枚举、词条等级缓存、Top-K、套装签名去重
+    dataset.ts     运行时加载 dataset.json
+    model.test.ts  面板、灵子、数据范围、技能明细与优化器测试
+  worker/
+    optimizer.worker.ts  Web Worker 入口
+  App.tsx          界面
+  styles.css       深蓝/金色主题
+tools/
+  fetch_data.py    下载原始数据
+  build_dataset.py 生成紧凑数据集
+  fetch_images.py  下载图标
+public/
+  data/dataset.json
+  avatars/ equipment/ souls/
+```
+
+## 优化器实现
+
+- 预聚合「武器 + 上装 + 下装」1600 组和「戒指 + 耳环」900 组；分别累加主属性与词条等级。
+- 词条等级向量打包成两个 48 位以内的整数 key，用嵌套 `Map` 缓存合计后的词条属性，避免反复查表。
+- 属性用定长 `Float64Array` 存放，主循环只做数组加法与标量伤害计算，避免 144 万次对象分配。
+- 维护 Top-100 候选；结算后按套装组合签名去重，输出五条不同路线。
+- 求解运行在 Web Worker 中，每 2 万次组合回报一次进度。
+- 辅助队伍评分使用编码字典序：阈值上限 → 团队贡献 → 充能 → 个人输出；展示值仍是实际队伍总伤害。
+
+## 实现约定
+
+- 辅助装备元素主词条只允许辅助自身元素；`无` 也按元素处理，不额外放行。现阶段优先保证配装合理；等有可靠的循环充能模型后，再评估是否允许用无效元素装备换取额外充能。
+- 装备元素主词条只影响携带者自身，不进入队友拐力。
+- 左侧拐力预览不展示依赖未解算装备的当前值；属性阈值类 buff 只显示静态上限「至多xx」，固定技能/灵子练度类 buff 按当前输入显示实际值。
+- 结果卡「自身装备 / 队友拐力 / 提供拐力」上下排列，不并排。
+- 窄屏（≤1000px）结算完成后滚动到结果面板顶部；宽屏回到页面顶部。
+
+## 构建与部署
+
+`pnpm build` 会在 `dist/` 生成完整静态站点，可部署到任意静态托管（Nginx、Cloudflare Pages、Vercel、对象存储等）。
+
+本地构建默认使用根路径 `/`。部署到子路径（例如 `https://example.com/PromiliaGears/`）时：
+
+```bash
+GITHUB_PAGES=true pnpm build   # Vite base 变为 /PromiliaGears/
+```
+
+`.github/workflows/pages.yml` 在每次推送 `main` 后以 `GITHUB_PAGES=true` 构建并部署到 GitHub Pages：
+
+- 线上地址：<https://jjackzhn.github.io/PromiliaGears/>
+- Pages 的 Source 为 **GitHub Actions**。

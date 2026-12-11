@@ -33,6 +33,8 @@ interface BuffOp {
   permanent?: boolean
   /** Cap for attribute-scaled buffs; preview shows 至多 this value. */
   max?: number
+  /** Value depends on unsolved gear; left preview should not show it. */
+  dynamic?: boolean
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -141,7 +143,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
     mainDamage(10),
-    mainAttackFlat(stats.def * 0.2),
+    { ...mainAttackFlat(stats.def * 0.2), dynamic: true },
     vulnerability(10),
   ],
   // 艾妮丝：全队攻击 16 + 主控攻击 8，重击 15 + 定弦 10
@@ -373,6 +375,7 @@ function formatOps(
         op.max === undefined
           ? undefined
           : `${Number(op.max.toFixed(2))}${flat ? '' : '%'}`,
+      dynamic: op.dynamic,
       source: op.source ?? source,
       permanent: op.permanent,
     })

@@ -437,6 +437,8 @@ export interface TeamBuffView {
   value: string
   /** Maximum possible value for attribute-scaling buffs, shown as 至多xx in previews. */
   maxValue?: string
+  /** True when value depends on unsolved gear; previews must not show the number. */
+  dynamic?: boolean
   source: string
   permanent?: boolean
   threshold?: ThresholdView
