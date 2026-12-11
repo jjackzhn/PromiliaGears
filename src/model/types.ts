@@ -373,6 +373,8 @@ export interface Candidate {
   stats: FinalStats
   /** Raw stat vector before final-stat conversion, used by team scoring. */
   rawStats?: number[]
+  /** Active self/equipment buffs, for the result-card buff strip. */
+  buffs?: ActiveBuff[]
   /** Every equipped set, including those below the 2-piece threshold. */
   equippedSets: { setId: string; name: string; pieces: number }[]
   /** Equipped sets that actually activate at least the 2-piece effect. */
@@ -408,10 +410,18 @@ export interface TeamSolveRequest {
   seq?: number
 }
 
+export interface TeamBuffView {
+  label: string
+  value: string
+  source: string
+}
+
 export interface TeamMemberResult {
   request: OptimizeRequest
   result: OptimizeResponse
   buffedDamage: number
+  /** Team buffs received from the other two slots. */
+  teamBuffs: TeamBuffView[]
 }
 
 export interface TeamSolveResponse {

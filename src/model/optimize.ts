@@ -501,6 +501,7 @@ export function optimize(
       entries,
       stats: damage.stats,
       rawStats: Array.from(stats),
+      buffs,
       equippedSets,
       setBonuses,
       components: damage.components,

@@ -2052,3 +2052,132 @@ a:hover {
     flex-direction: column;
   }
 }
+
+/* Result-card buff split */
+.buff-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.buff-section {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(5, 9, 19, 0.34);
+}
+
+.buff-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.buff-section-head b {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+.buff-section-head span {
+  font-size: 8.5px;
+  color: var(--muted-2);
+}
+
+.buff-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 5px;
+}
+
+.buff-card {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name value'
+    'source source';
+  align-items: center;
+  gap: 2px 6px;
+  padding: 6px 7px;
+  border: 1px solid rgba(148, 170, 210, 0.13);
+  border-radius: 8px;
+  background: rgba(148, 170, 210, 0.045);
+}
+
+.buff-card.is-team {
+  border-color: rgba(125, 211, 252, 0.2);
+  background: linear-gradient(150deg, rgba(125, 211, 252, 0.08), rgba(5, 9, 19, 0.3));
+}
+
+.buff-card span {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.buff-card b {
+  grid-area: value;
+  font-size: 9.5px;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.buff-card em {
+  grid-area: source;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 7.5px;
+  font-style: normal;
+  color: var(--muted-2);
+}
+
+.buff-empty {
+  margin: 0;
+  padding: 4px 0;
+  font-size: 9px;
+  color: var(--muted-2);
+}
+
+@media (max-width: 760px) {
+  .buff-sections {
+    grid-template-columns: 1fr;
+  }
+}
+
+.buff-section .buff-card-grid {
+  max-height: 186px;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(231, 195, 124, 0.24) transparent;
+}
+
+.solve-button.solving .progress-fill {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.45),
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 255, 255, 0.45)
+  );
+  background-size: 220% 100%;
+  animation: progress-shimmer 1.15s linear infinite;
+}
+
+@keyframes progress-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}

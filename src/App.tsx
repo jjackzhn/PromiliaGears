@@ -14,6 +14,7 @@ import type {
   OptimizeRequest,
   OptimizeResponse,
   Soul,
+  TeamBuffView,
   TeamSolveResponse,
 } from './model/types'
 
@@ -438,6 +439,7 @@ interface ResultCardProps {
   character: Character
   dataset: Dataset
   scoreCaption?: string
+  teamBuffs?: TeamBuffView[]
   expanded: boolean
   onToggle: () => void
   onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
@@ -453,6 +455,7 @@ function ResultCard({
   character,
   dataset,
   scoreCaption = '伤害指数',
+  teamBuffs = [],
   expanded,
   onToggle,
   onEntryHover,
@@ -607,6 +610,47 @@ function ResultCard({
         {candidate.stats.overloadDmg > 0 ? (
           <span className="muted-chip">超限增伤 {formatPercent(candidate.stats.overloadDmg)}</span>
         ) : null}
+      </div>
+
+      <div className="buff-sections">
+        <section className="buff-section">
+          <div className="buff-section-head">
+            <b>自身装备</b>
+            <span>{candidate.buffs?.length ?? 0} 条</span>
+          </div>
+          {candidate.buffs?.length ? (
+            <div className="buff-card-grid">
+              {candidate.buffs.map((buff, index) => (
+                <div className="buff-card" key={`${buff.label}-${buff.source}-${index}`}>
+                  <span>{buff.label}</span>
+                  <b>{buff.value}</b>
+                  <em>{buff.source}</em>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="buff-empty">无自身装备增益</p>
+          )}
+        </section>
+        <section className="buff-section">
+          <div className="buff-section-head">
+            <b>队友拐力</b>
+            <span>{teamBuffs.length} 条</span>
+          </div>
+          {teamBuffs.length ? (
+            <div className="buff-card-grid">
+              {teamBuffs.map((buff, index) => (
+                <div className="buff-card is-team" key={`${buff.label}-${buff.source}-${index}`}>
+                  <span>{buff.label}</span>
+                  <b>{buff.value}</b>
+                  <em>{buff.source}</em>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="buff-empty">无队友增益</p>
+          )}
+        </section>
       </div>
 
       <button className="details-toggle" onClick={onToggle} aria-expanded={expanded}>
@@ -818,7 +862,7 @@ export default function App() {
         const next =
           (message.slot + Math.min(1, message.done / total)) /
           Math.max(1, solveMeta.current.count)
-        setProgress((current) => Math.max(current, next))
+        setProgress((current) => Math.min(0.99, Math.max(current, next)))
       } else if (message.type === 'team-result') {
         const meta = solveMeta.current
         setTeam((previous) =>
@@ -1024,6 +1068,8 @@ export default function App() {
   }
 
   const bestScore = result?.candidates[0]?.score ?? 0
+  const activeTeamBuffs =
+    teamResult?.members.find((member) => member.request.characterId === character?.id)?.teamBuffs ?? []
 
   const showAffixTip = useCallback(
     (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
@@ -1394,7 +1440,9 @@ export default function App() {
             {solving ? (
               <>
                 <span>
-                  正在枚举队伍组合 · 第 {progressSlot + 1} / {Math.max(1, solveMeta.current.count)} 位
+                  {progress >= 0.99
+                    ? '正在整理结果…'
+                    : `正在枚举队伍组合 · 第 ${progressSlot + 1} / ${Math.max(1, solveMeta.current.count)} 位`}
                 </span>
                 <b>{(progress * 100).toFixed(0)}%</b>
               </>
@@ -1507,6 +1555,7 @@ export default function App() {
                   character={character ?? dataset!.characters[0]}
                   dataset={dataset!}
                   scoreCaption="队伍收益"
+                  teamBuffs={activeTeamBuffs}
                   expanded={expanded === index}
                   onToggle={() => setExpanded(expanded === index ? null : index)}
                   onEntryHover={showAffixTip}
@@ -1545,7 +1594,7 @@ export default function App() {
               <div>
                 <h3>队伍与循环</h3>
                 <p>
-                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益。辅助增益取满级/满层近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按队伍收益排序，输出再吃辅助的增益；结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
                 </p>
               </div>
             </div>

@@ -5,6 +5,7 @@ import type {
   FinalStats,
   OptimizeRequest,
   OptimizeResponse,
+  TeamBuffView,
   TeamMemberResult,
   TeamSolveResponse,
 } from './types'
@@ -31,6 +32,7 @@ const element = (name: string, value: number): BuffOp => pctStat(ELEMENT_IDS[nam
 const allElements = (value: number): BuffOp[] =>
   ELEMENT_STAT_IDS.map((id) => pctStat(id, value))
 const damage = (value: number): BuffOp => pctStat('21', value)
+const critRate = (value: number): BuffOp => pctStat('7', value)
 const critDamage = (value: number): BuffOp => pctStat('8', value)
 const pen = (value: number): BuffOp => pctStat('29', value)
 const vulnerability = (value: number): BuffOp => ({ index: EXTRA.vuln, delta: value })
@@ -49,14 +51,14 @@ type SupportProfile = (stats: FinalStats) => BuffOp[]
  * assumed 1: the user's model assumes the team contains the matching element.
  */
 const SUPPORT_PROFILES: Record<string, SupportProfile> = {
-  // 寒悠悠：火伤 + 超限强度
-  '101003': () => [element('火', 16), overloadPercent(16)],
-  // 芃芃：火/地 + 重击（3 层）
-  '101007': () => [element('火', 8), element('地', 8), heavyDamage(18)],
-  // 兰香子：全属性 + 超限会心 + 星决全队增伤
-  '101014': () => [...allElements(15), overloadCrit(15), damage(32)],
-  // 莉莉：风伤 + 主控攻击
-  '102001': () => [element('风', 20), mainAttackPercent(10)],
+  // 寒悠悠：火伤 16 + 超限强度 8%×2 + 星决 24%
+  '101003': () => [element('火', 16), overloadPercent(40)],
+  // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
+  '101007': () => [element('火', 28), element('地', 28), heavyDamage(18)],
+  // 兰香子：全属性 5%×3（上限 30%），超限会心 15%，星决全队增伤 32%
+  '101014': () => [...allElements(30), overloadCrit(15), damage(32)],
+  // 莉莉：风伤 20 + 15，主控攻击 10%
+  '102001': () => [element('风', 35), mainAttackPercent(10)],
   // 米蒂：超限强度 + 雷易伤
   '108003': () => [overloadPercent(15), vulnerability(18)],
   // 星临者：全属性 + 攻击 + 穿透
@@ -70,22 +72,57 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     element('木', 18),
     overloadPercent(12),
   ],
-  // 米砂：木/风 + 木易伤
-  '107002': () => [element('木', 24), element('风', 24), vulnerability(21)],
-  // 璐璐卡：暴伤
-  '108002': () => [critDamage(50)],
+  // 米砂：木/风 16 + 基础生命转 32，拾取 4%×4；木易伤 21%
+  '107002': () => [element('木', 48), element('风', 48), vulnerability(21)],
+  // 璐璐卡：暴击率 10 + 生命转 20 + 星决 21；暴伤 15 + 生命转 30 + 定弦 20
+  '108002': () => [critRate(41), critDamage(50)],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
     mainDamage(10),
     mainAttackFlat(stats.def * 0.2),
     vulnerability(10),
   ],
-  // 艾妮丝：全队攻击 + 重击
-  '112002': () => [attackPercent(16), heavyDamage(10)],
+  // 艾妮丝：全队攻击 16 + 主控攻击 8，重击 15 + 定弦 10
+  '112002': () => [attackPercent(16), mainAttackPercent(8), heavyDamage(25)],
 }
 
 export function supportOps(characterId: string, stats: FinalStats): BuffOp[] {
   return SUPPORT_PROFILES[characterId]?.(stats) ?? []
+}
+
+const FLAT_OP_INDEXES = new Set([
+  IDX['107'],
+  IDX['230'],
+  IDX['2001'],
+  IDX['2003'],
+  IDX['2005'],
+  IDX['2229'],
+])
+
+function statNameByIndex(index: number): string {
+  return Object.entries(IDX).find(([, value]) => value === index)?.[0] ?? ''
+}
+
+function formatOps(
+  dataset: Dataset,
+  ops: BuffOp[],
+  source: string,
+  isMain: boolean,
+): TeamBuffView[] {
+  return ops
+    .filter((op) => !op.mainOnly || isMain)
+    .map((op) => {
+      const stat = statNameByIndex(op.index)
+      const flat = FLAT_OP_INDEXES.has(op.index)
+      return {
+        label:
+          op.index === EXTRA.vuln
+            ? '易伤'
+            : (dataset.stats[stat] ?? stat ?? '队友增益'),
+        value: `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`,
+        source,
+      }
+    })
 }
 
 function applyOps(raw: ArrayLike<number>, ops: BuffOp[], isMain: boolean): Float64Array {
@@ -200,6 +237,7 @@ export function solveTeam(
             member.character,
             member.request.level,
           ),
+          teamBuffs: [],
         },
       ],
       teamDamage: scoreFast(rawOf(candidate), member.character, member.request.level),
@@ -242,7 +280,8 @@ export function solveTeam(
   }
 
   const total = teamDamage(builds)
-  const ops = builds.flatMap(opsFor)
+  const opsByMember = builds.map(opsFor)
+  const ops = opsByMember.flat()
   const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
     request: build.request,
@@ -251,6 +290,16 @@ export function solveTeam(
       applyOps(rawOf(build.candidate), ops, build.character.id === main),
       build.character,
       build.request.level,
+    ),
+    teamBuffs: builds.flatMap((other, otherIndex) =>
+      otherIndex === index
+        ? []
+        : formatOps(
+            dataset,
+            opsByMember[otherIndex],
+            other.character.name,
+            build.character.id === main,
+          ),
     ),
   }))
 
