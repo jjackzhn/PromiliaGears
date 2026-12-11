@@ -192,6 +192,18 @@ a:hover {
   backdrop-filter: blur(18px);
 }
 
+.control-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  transition: opacity 160ms ease;
+}
+
+.control-fieldset[disabled] {
+  opacity: 0.55;
+}
+
 .control-section {
   padding: 20px 0;
   border-bottom: 1px solid var(--line-soft);

@@ -992,7 +992,6 @@ export default function App() {
   const bannerRef = useRef<HTMLDivElement | null>(null)
   const skillTipTimer = useRef<number | null>(null)
   const skillTipRef = useRef<HTMLDivElement | null>(null)
-  const bootstrapped = useRef(false)
   const seqRef = useRef(0)
   const pendingRequest = useRef<{ requests: OptimizeRequest[]; slots: number[] } | null>(null)
   const solveMeta = useRef<{ slots: number[]; count: number }>({ slots: [], count: 1 })
@@ -1054,6 +1053,7 @@ export default function App() {
           }),
         )
         setTeamResult(message.result)
+        setActiveSlot(meta.slots[0] ?? 0)
         setSolving(false)
         setDirty(false)
         setProgress(1)
@@ -1125,35 +1125,6 @@ export default function App() {
       observer.disconnect()
     }
   }, [dirty, result])
-
-  useEffect(() => {
-    if (!dataset || bootstrapped.current) return
-    const first = [...dataset.characters].sort((a, b) => b.rarity - a.rarity)[0]
-    if (!first) return
-    bootstrapped.current = true
-    const souls = compatibleSouls(dataset, first)
-    const preferred =
-      souls.find((entry) => entry.id === first.signatureSoulId) ??
-      souls.find((entry) => entry.rarity === 5 && soulElementCompatible(entry, first)) ??
-      souls.find((entry) => entry.rarity === 5) ??
-      souls[0] ??
-      null
-    setTeam((previous) =>
-      previous.map((slot, index) =>
-        index === 0
-          ? {
-              ...slot,
-              characterId: first.id,
-              soulId: preferred?.id ?? null,
-              soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
-            }
-          : slot,
-      ),
-    )
-    setActiveSlot(0)
-    // The first solve is explicit: this effect only establishes the initial
-    // character/soul selection and never starts the optimizer.
-  }, [dataset])
 
   const character = useMemo(
     () => dataset?.characters.find((entry) => entry.id === characterId) ?? null,
@@ -1413,6 +1384,7 @@ export default function App() {
 
       <main className="layout">
         <aside className="control-panel">
+          <fieldset className="control-fieldset" disabled={solving}>
           <section className="control-section">
             <div className="section-heading">
               <span className="eyebrow">01</span>
@@ -1547,7 +1519,8 @@ export default function App() {
             </div>
             <div className="soul-select">
               <select
-                value={soulId ?? ''}
+                value={character ? (soulId ?? '') : ''}
+                disabled={!character}
                 onChange={(event) => {
                   const value = event.target.value
                   const next = souls.find((entry) => entry.id === value) ?? null
@@ -1557,17 +1530,27 @@ export default function App() {
                   })
                 }}
               >
-                <option value="">不携带灵子</option>
-                {sortedSouls.map((soul) => {
-                  const tags = character ? soulTags(soul, character) : []
-                  return (
-                    <option value={soul.id} key={soul.id}>
-                      {RARITY_LABEL[soul.rarity] ?? `${soul.rarity}星`} · {soul.name} ·{' '}
-                      {soul.profession}
-                      {tags.length ? ` · ${tags.join(' · ')}` : ''}
-                    </option>
-                  )
-                })}
+                {character ? (
+                  <>
+                    {soulId ? null : (
+                      <option value="" disabled>
+                        请选择灵子
+                      </option>
+                    )}
+                    {sortedSouls.map((soul) => {
+                      const tags = soulTags(soul, character)
+                      return (
+                        <option value={soul.id} key={soul.id}>
+                          {RARITY_LABEL[soul.rarity] ?? `${soul.rarity}星`} · {soul.name} ·{' '}
+                          {soul.profession}
+                          {tags.length ? ` · ${tags.join(' · ')}` : ''}
+                        </option>
+                      )
+                    })}
+                  </>
+                ) : (
+                  <option value="">请选择角色</option>
+                )}
               </select>
               {selectedSoul ? (
                 <>
@@ -1605,7 +1588,9 @@ export default function App() {
                   </p>
                 </>
               ) : (
-                <p className="field-hint">不携带灵子时，仅计算角色本体与装备。</p>
+                <p className="field-hint">
+                  {character ? '未找到可用的灵子。' : '请先选择角色。'}
+                </p>
               )}
             </div>
           </section>
@@ -1688,6 +1673,7 @@ export default function App() {
             {solving ? <i className="progress-fill" style={{ width: `${progress * 100}%` }} /> : null}
           </button>
           {error ? <p className="error-note">{error}</p> : null}
+          </fieldset>
         </aside>
 
         <section className="results-panel" ref={resultsRef}>
