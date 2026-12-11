@@ -1026,7 +1026,6 @@ export default function App() {
     setError(null)
     setProgress(0)
     setProgressSlot(0)
-    setDirty(false)
     worker.postMessage({ members: requests, seq })
   }, [])
 
@@ -1056,6 +1055,7 @@ export default function App() {
         )
         setTeamResult(message.result)
         setSolving(false)
+        setDirty(false)
         setProgress(1)
         setExpanded(new Set([0]))
         window.requestAnimationFrame(() => {
@@ -1699,15 +1699,26 @@ export default function App() {
               role="status"
             >
               <div className="refresh-banner-copy">
-                <b>参数已变更</b>
-                <span>请重新计算当前条件下的最优装备。</span>
+                <b>{solving ? '正在重新计算' : '参数已变更'}</b>
+                <span>
+                  {solving
+                    ? '计算完成后会自动更新结果。'
+                    : '请重新计算当前条件下的最优装备。'}
+                </span>
               </div>
               <button
                 className="refresh-banner-button"
                 onClick={solve}
                 disabled={!dataset || solving}
               >
-                重新计算
+                {solving ? (
+                  <>
+                    <span className="refresh-spinner" aria-hidden="true" />
+                    计算中…
+                  </>
+                ) : (
+                  '重新计算'
+                )}
               </button>
             </div>
           ) : null}
