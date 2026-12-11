@@ -366,6 +366,24 @@ function SkillTooltip({
           ))}
         </div>
       )}
+      {combo.teamBuffs?.length ? (
+        <>
+          <h5>队友拐力</h5>
+          <div className="skill-buff-list">
+            {combo.teamBuffs.map((buff, index) => (
+              <div
+                className="skill-buff-card is-team"
+                key={`team-${buff.label}-${buff.source}-${index}`}
+              >
+                <span className="skill-buff-card-name">{buff.label}</span>
+                <b className="skill-buff-card-value">{buff.value}</b>
+                <em className="skill-buff-card-source">{buff.source}</em>
+                {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

@@ -1372,8 +1372,10 @@ a:hover {
 .skill-buff-card-value {
   grid-area: value;
   align-self: center;
+  justify-self: end;
   color: var(--gold-dim);
   font-weight: 500;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -2127,9 +2129,11 @@ a:hover {
 
 .buff-card b {
   grid-area: value;
+  justify-self: end;
   font-size: 9.5px;
   color: var(--gold-bright);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
@@ -2220,9 +2224,11 @@ a:hover {
 
 .provided-buff b {
   grid-area: value;
+  justify-self: end;
   font-size: 9.5px;
   color: var(--gold-bright);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 

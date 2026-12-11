@@ -383,9 +383,10 @@ describe('optimizer', () => {
       soulStar: 0,
       sets: [{ setId: '11', pieces: 4 }],
     })
-    const soulView = views.find((view) => view.source.startsWith('灵子·'))
+    const soulView = views.find((view) => view.source.includes('灵子·'))
     expect(soulView).toBeDefined()
-    expect(views.some((view) => view.source.startsWith('套装·'))).toBe(true)
+    expect(soulView?.source).toContain('璐璐卡')
+    expect(views.some((view) => view.source.includes('套装·'))).toBe(true)
     const fourPiece = views.find((view) => view.source.includes('4件'))
     expect(fourPiece?.permanent).toBe(true)
 
@@ -412,5 +413,15 @@ describe('optimizer', () => {
     // 星携技治疗总上限 30%：基础 15%，生命只补额外 15%。
     expect(rows[1].cap).toBe(15)
     expect(rows[1].bonus).toBeLessThanOrEqual(15)
+  })
+
+  it('folds all-element team buffs and keeps the owner in the source', () => {
+    const star = character('199001')
+    const stats = finalStats(characterStats(star, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, star, stats, { grade: 6 })
+    const all = views.filter((view) => view.label === '全属性伤害增幅')
+    expect(all).toHaveLength(1)
+    expect(all[0].value).toBe('15%')
+    expect(all[0].source).toContain('星临者')
   })
 })

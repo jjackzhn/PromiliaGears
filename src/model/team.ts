@@ -13,7 +13,15 @@ import type {
 } from './types'
 import { characterElements } from './loadout'
 import { optimize } from './optimize'
-import { ELEMENT_IDS, EXTRA, IDX, finalStats, scoreFast } from './stats'
+import {
+  comboDamage,
+  damageOf,
+  ELEMENT_IDS,
+  EXTRA,
+  IDX,
+  finalStats,
+  scoreFast,
+} from './stats'
 
 /**
  * Team buffs are approximated from the support kit's max-grade, max-stack
@@ -41,6 +49,7 @@ const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta:
 const rawPct = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
 /** Permanent aura whose duration covers the triggering skill's cooldown. */
 const perm = (op: BuffOp): BuffOp => ({ ...op, permanent: true })
+const from = (op: BuffOp, source: string): BuffOp => ({ ...op, source })
 
 const ELEMENT_STAT_IDS = ['52', '53', '54', '55', '56', '57', '58', '59', '60']
 const element = (name: string, value: number): BuffOp => pctStat(ELEMENT_IDS[name], value)
@@ -74,42 +83,50 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   ],
   // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
   '101007': () => [
-    perm(element('火', 28)),
-    perm(element('地', 28)),
-    heavyDamage(18),
+    perm(from(element('火', 28), '芃芃·星鸣技')),
+    perm(from(element('地', 28), '芃芃·星鸣技')),
+    from(heavyDamage(18), '芃芃·重击'),
   ],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
   '101014': (stats) => {
     // 初始 5%，每 240 超限强度额外 +1%，总上限 10%/层（额外上限 5%）。
     const perStack = 5 + Math.min(5, Math.floor(stats.overload / 240))
     return [
-      ...allElements(perStack * 3).map((op) => ({ ...op, max: 30 })),
-      overloadCrit(15),
-      perm(damage(32)),
+      ...allElements(perStack * 3).map((op) =>
+        from({ ...op, max: 30 }, '兰香子·全属性增幅'),
+      ),
+      from(overloadCrit(15), '兰香子·超限会心'),
+      perm(from(damage(32), '兰香子·星决')),
     ]
   },
   // 莉莉：风伤 20 + 15，主控攻击 10%
-  '102001': () => [element('风', 35), mainAttackPercent(10)],
+  '102001': () => [
+    from(element('风', 35), '莉莉·风伤'),
+    from(mainAttackPercent(10), '莉莉·主控攻击'),
+  ],
   // 米蒂：超限强度 + 雷易伤
-  '108003': () => [perm(overloadPercent(15)), vulnerability(18)],
+  '108003': () => [
+    perm(from(overloadPercent(15), '米蒂·超限增幅')),
+    from(vulnerability(18), '米蒂·雷易伤'),
+  ],
   // 星临者：全属性 + 攻击 + 穿透
   '199001': () => [
-    ...allElements(15).map(perm),
-    attackPercent(10.5),
-    perm(pen(10)),
+    ...allElements(15).map((op) => perm(from(op, '星临者·全属性增幅'))),
+    from(attackPercent(10.5), '星临者·攻击'),
+    perm(from(pen(10), '星临者·穿透')),
   ],
   '199002': () => [
-    ...allElements(15).map(perm),
-    attackPercent(10.5),
-    perm(pen(10)),
+    ...allElements(15).map((op) => perm(from(op, '星临者·全属性增幅'))),
+    from(attackPercent(10.5), '星临者·攻击'),
+    perm(from(pen(10), '星临者·穿透')),
   ],
   // 枫糖：攻击 + 增伤 + 光/木 + 超限强度
   '199008': () => [
-    perm(attackPercent(5)),
-    perm(damage(5)),
-    perm(element('光', 18)),
-    perm(element('木', 18)),
-    overloadPercent(12),
+    perm(from(attackPercent(5), '枫糖·攻击')),
+    perm(from(damage(5), '枫糖·增伤')),
+    perm(from(element('光', 18), '枫糖·光伤')),
+    perm(from(element('木', 18), '枫糖·木伤')),
+    from(overloadPercent(12), '枫糖·超限增幅'),
   ],
   // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
   '107002': (stats) => {
@@ -117,9 +134,9 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
     const passive = (4 + Math.min(4, Math.floor(stats.hp / 4000))) * 4
     return [
-      perm({ ...element('木', star + passive), max: 64 }),
-      perm({ ...element('风', star + passive), max: 64 }),
-      vulnerability(21),
+      perm(from({ ...element('木', star + passive), max: 64 }, '米砂·星决/拾取种子')),
+      perm(from({ ...element('风', star + passive), max: 64 }, '米砂·星决/拾取种子')),
+      from(vulnerability(21), '米砂·木易伤'),
     ]
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
@@ -142,15 +159,15 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   ],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
-    mainDamage(10),
-    { ...mainAttackFlat(stats.def * 0.2), dynamic: true },
-    vulnerability(10),
+    from(mainDamage(10), '卡塔露·增伤'),
+    from({ ...mainAttackFlat(stats.def * 0.2), dynamic: true }, '卡塔露·防御转攻击'),
+    from(vulnerability(10), '卡塔露·易伤'),
   ],
   // 艾妮丝：全队攻击 16 + 主控攻击 8，重击 15 + 定弦 10
   '112002': () => [
-    perm(attackPercent(16)),
-    mainAttackPercent(8),
-    perm(heavyDamage(25)),
+    perm(from(attackPercent(16), '艾妮丝·攻击')),
+    from(mainAttackPercent(8), '艾妮丝·主控攻击'),
+    perm(from(heavyDamage(25), '艾妮丝·重击')),
   ],
 }
 
@@ -343,6 +360,16 @@ function statNameByIndex(index: number): string {
   return Object.entries(IDX).find(([, value]) => value === index)?.[0] ?? ''
 }
 
+function formatSource(owner: string, detail?: string): string {
+  if (!detail) return owner
+  if (detail.startsWith(owner)) return detail
+  const baseName = owner.replace(/（.*?）|\(.*?\)/g, '')
+  if (baseName && detail.startsWith(baseName)) {
+    return `${owner} · ${detail.slice(baseName.length).replace(/^[·\s]+/, '')}`
+  }
+  return `${owner} · ${detail}`
+}
+
 function formatOps(
   dataset: Dataset,
   ops: BuffOp[],
@@ -351,10 +378,67 @@ function formatOps(
 ): TeamBuffView[] {
   const seen = new Set<string>()
   const views: TeamBuffView[] = []
+  const elementKeyByOp = new Map<BuffOp, string>()
+  const elementGroups = new Map<string, BuffOp[]>()
+
+  for (const op of ops) {
+    if (op.mainOnly && !isMain) continue
+    const stat = statNameByIndex(op.index)
+    if (!ELEMENT_STAT_IDS.includes(stat)) continue
+    const key = [
+      op.delta,
+      op.source ?? source,
+      op.permanent ? 1 : 0,
+      op.max ?? '',
+      op.dynamic ? 1 : 0,
+      op.selfApplied ? 1 : 0,
+    ].join('|')
+    elementKeyByOp.set(op, key)
+    const group = elementGroups.get(key)
+    if (group) group.push(op)
+    else elementGroups.set(key, [op])
+  }
+
+  const allElementKeys = new Set(
+    [...elementGroups.entries()]
+      .filter(
+        ([, group]) =>
+          new Set(group.map((op) => statNameByIndex(op.index))).size ===
+          ELEMENT_STAT_IDS.length,
+      )
+      .map(([key]) => key),
+  )
+  const emittedAllElement = new Set<string>()
+
   for (const op of ops) {
     if (op.mainOnly && !isMain) continue
     const stat = statNameByIndex(op.index)
     const flat = FLAT_OP_INDEXES.has(op.index)
+    const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`
+    const displaySource = formatSource(source, op.source)
+
+    const elementKey = elementKeyByOp.get(op)
+    if (elementKey && allElementKeys.has(elementKey)) {
+      if (emittedAllElement.has(elementKey)) continue
+      emittedAllElement.add(elementKey)
+      const label = '全属性伤害增幅'
+      const key = `${label}|${value}|${displaySource}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      views.push({
+        label,
+        value,
+        maxValue:
+          op.max === undefined
+            ? undefined
+            : `${Number(op.max.toFixed(2))}%`,
+        dynamic: op.dynamic,
+        source: displaySource,
+        permanent: op.permanent,
+      })
+      continue
+    }
+
     const label =
       op.label ??
       (op.index === EXTRA.vuln
@@ -364,8 +448,7 @@ function formatOps(
           : op.index === EXTRA.enemyDef
             ? '敌方防御降低'
             : (dataset.stats[stat] ?? stat ?? '队友增益'))
-    const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`
-    const key = `${label}|${value}|${op.source ?? source}`
+    const key = `${label}|${value}|${displaySource}`
     if (seen.has(key)) continue
     seen.add(key)
     views.push({
@@ -376,7 +459,7 @@ function formatOps(
           ? undefined
           : `${Number(op.max.toFixed(2))}${flat ? '' : '%'}`,
       dynamic: op.dynamic,
-      source: op.source ?? source,
+      source: displaySource,
       permanent: op.permanent,
     })
   }
@@ -779,6 +862,35 @@ export function solveTeam(
       },
     ),
   }))
+
+  // Recompute skill details with the team buffs already applied to each member.
+  for (let index = 0; index < builds.length; index += 1) {
+    const build = builds[index]
+    const buffedRaw = applyOps(
+      rawOf(build.candidate),
+      opsForTarget(opsByMember, index),
+      build.character.id === main,
+    )
+    const teamBuffs = teamMembers[index].teamBuffs
+    for (const candidate of results[index].candidates) {
+      const damage = damageOf(buffedRaw, build.character, build.request.level)
+      candidate.stats = damage.stats
+      candidate.components = damage.components
+      candidate.rawStats = Array.from(buffedRaw)
+      candidate.teamBuffs = teamBuffs
+      candidate.combos = (build.character.combos ?? []).map((combo) => ({
+        ...comboDamage(
+          buffedRaw,
+          build.character,
+          build.request.level,
+          combo,
+          candidate.skillLevel,
+          candidate.buffs ?? [],
+        ),
+        teamBuffs,
+      }))
+    }
+  }
 
   return {
     members: teamMembers,

@@ -342,6 +342,8 @@ export interface ComboDamageResult {
   fullFactors: ComboFactors
   conditionals: string[]
   buffs: ComboBuffView[]
+  /** Team-provided buffs already included in this combo's stats. */
+  teamBuffs?: TeamBuffView[]
 }
 
 export interface FinalStats {
@@ -381,6 +383,8 @@ export interface Candidate {
   rawStats?: number[]
   /** Active self/equipment buffs, for the result-card buff strip. */
   buffs?: ActiveBuff[]
+  /** Team buffs applied on top of this build's raw stats. */
+  teamBuffs?: TeamBuffView[]
   /** Soul carried by this build (needed to surface its team effects). */
   soulId?: string | null
   soulStar?: number
