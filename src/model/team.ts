@@ -444,12 +444,15 @@ function effectOps(
     ]
   }
   if (effect.kind === 'allElement') {
-    return ELEMENT_STAT_IDS.map((id) => ({
-      index: IDX[id],
-      delta,
-      ...common,
-      label: '全属性增伤',
-    }))
+    return [
+      ...ELEMENT_STAT_IDS.map((id) => ({
+        index: IDX[id],
+        delta,
+        ...common,
+        label: '全属性增伤',
+      })),
+      { index: ALL_ELEMENT_INDEX, delta, ...common, hidden: true },
+    ]
   }
   if (effect.kind === 'overloadDmg') {
     return [{ index: EXTRA.overloadDmg, delta, ...common, label: '超限伤害' }]

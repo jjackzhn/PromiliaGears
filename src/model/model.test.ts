@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, OptimizeRequest, Soul } from './types'
-import { comboDamage, finalStats, IDX, scoreFast } from './stats'
-import { providedBuffViews, supportThresholds, teamDamage } from './team'
+import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, scoreFast } from './stats'
+import {
+  providedBuffViews,
+  supportOps,
+  supportThresholds,
+  teamDamage,
+} from './team'
 import {
   characterStats,
   combinedEntryLevels,
@@ -413,6 +418,20 @@ describe('optimizer', () => {
       dataset,
     )
     expect(twoSets).toBeCloseTo(oneSet, 8)
+  })
+
+  it('keeps all-element set bonuses in the all-element accumulator', () => {
+    const pepe = character('101008')
+    const stats = finalStats(characterStats(pepe, 6, 100, 'max'))
+    const ops = supportOps(dataset, pepe, stats, {
+      grade: 6,
+      sets: [{ setId: '11', pieces: 4 }],
+    })
+    const allElement = ops.find((op) => op.index === ALL_ELEMENT_INDEX)
+    expect(allElement?.delta).toBe(25)
+    expect(
+      ops.filter((op) => op.index === ALL_ELEMENT_INDEX),
+    ).toHaveLength(1)
   })
 
   it('lists soul/set team effects and evaluates explicit thresholds', () => {

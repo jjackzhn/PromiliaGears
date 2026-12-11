@@ -736,7 +736,7 @@ function ResultCard({
               className="element-chip"
               style={elementStyle(element)}
             >
-              {element}属性增伤（单）{' '}
+              {element}属性增伤{' '}
               <b>
                 {formatPercent(baseSingle)}
                 {delta > 0.00001 ? (
