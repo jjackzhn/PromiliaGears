@@ -54,7 +54,7 @@ const heavyDamage = (value: number): BuffOp => pctStat('127', value)
 const overloadPercent = (value: number): BuffOp => rawPct('1229', value)
 const overloadCrit = (value: number): BuffOp => pctStat('231', value)
 
-type SupportProfile = (stats: FinalStats) => BuffOp[]
+type SupportProfile = (stats: FinalStats, grade: number) => BuffOp[]
 
 /**
  * Max-grade / max-stack team contribution.  Uptime and element coverage are
@@ -114,15 +114,18 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     ]
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
-  '108002': (stats) => [
-    // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%）。
+  '108002': (stats, grade) => [
+    // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%），星决另 +21%。
     perm({
       ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 21),
       source: '璐璐卡·智慧之灵',
     }),
-    // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）。
+    // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）；
+    // 六定弦使天赋技提供的暴伤增幅额外 +30%，所以 0/6 定分别为 30%/60%。
     perm({
-      ...critDamage(15 + Math.min(15, Math.floor(stats.hp / 1000)) + 20),
+      ...critDamage(
+        15 + Math.min(15, Math.floor(stats.hp / 1000)) + (grade >= 6 ? 30 : 0),
+      ),
       source: '璐璐卡·星携治疗',
     }),
   ],
@@ -272,6 +275,7 @@ function setTeamOps(
 }
 
 export interface SupportSources {
+  grade?: number
   soulId?: string | null
   soulStar?: number
   sets?: { setId: string; pieces: number }[]
@@ -284,7 +288,7 @@ export function supportOps(
   sources: SupportSources = {},
 ): BuffOp[] {
   return [
-    ...(SUPPORT_PROFILES[character.id]?.(stats) ?? []),
+    ...(SUPPORT_PROFILES[character.id]?.(stats, sources.grade ?? 0) ?? []),
     ...soulTeamOps(dataset, character, sources.soulId, sources.soulStar),
     ...setTeamOps(dataset, character, sources.sets),
   ]
@@ -428,7 +432,7 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
         stats.hp,
         1000,
         15,
-        '星携技治疗初始 15%，生命每 1000 点额外 +1%，总上限 30%',
+        '星携技治疗初始 15%，生命每 1000 点额外 +1%，总上限 30%；六定天赋额外 +30%（总 60%）',
       ),
     ]
   }
@@ -494,6 +498,7 @@ function rawOf(candidate: Candidate): Float64Array {
 function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
   const candidate = member.candidate
   return supportOps(dataset, member.character, finalStats(rawOf(candidate)), {
+    grade: member.request.grade,
     soulId: candidate.soulId ?? member.request.soulId,
     soulStar: candidate.soulStar ?? member.request.soulStar,
     sets: candidate.equippedSets,
@@ -544,6 +549,7 @@ function makeScorer(
   const main = (allCharacters.find((entry) => !isSupport(entry)) ?? allCharacters[0]).id
   const evaluate = (stats: Float64Array, setCounts: ArrayLike<number>) => {
     const candidateOps = supportOps(dataset, character, finalStats(stats), {
+      grade: request.grade,
       soulId: request.soulId,
       soulStar: request.soulStar,
       sets: setEntries(dataset, setCounts),
@@ -569,11 +575,13 @@ function makeScorer(
       level,
     )
     total += personal
+    const panel = finalStats(stats)
     return {
       total,
       personal,
       recharge: stats[IDX['105']] ?? 0,
-      capRatio: supportCapRatio(characterId, finalStats(stats)),
+      capRatio: supportCapRatio(characterId, panel),
+      elements: panel.elements,
     }
   }
 
@@ -587,11 +595,24 @@ function makeScorer(
     // 1) cap every explicit threshold, 2) team contribution from gear/sets,
     // 3) energy recharge, 4) personal damage.
     const contribution = Math.max(0, result.total - result.personal)
+    // Accessory main-stat elemental damage is self-only.  It never enters
+    // `candidateOps` (team propagation); prefer the support's own elements as
+    // a tie-breaker instead of the main dealer's element.
+    const ownElements = new Set(
+      [character.mainElement, character.subElement].filter(Boolean),
+    )
+    let ownElementFit = 0
+    let offElementWaste = 0
+    for (const [elementName, value] of Object.entries(result.elements)) {
+      if (ownElements.has(elementName)) ownElementFit += value
+      else offElementWaste += value
+    }
     return (
       result.capRatio * 1e15 +
       contribution * 1e4 +
       result.recharge * 1e3 +
-      result.personal * 1e-3
+      result.personal * 1e-3 +
+      (ownElementFit - offElementWaste) * 1e-2
     )
   }) as ((stats: Float64Array, setCounts: ArrayLike<number>) => number) & {
     display?: (stats: Float64Array, setCounts: ArrayLike<number>) => number
@@ -644,6 +665,7 @@ export function solveTeam(
             member.character,
             finalStats(rawOf(candidate)),
             {
+              grade: member.request.grade,
               soulId: candidate.soulId ?? member.request.soulId,
               soulStar: candidate.soulStar ?? member.request.soulStar,
               sets: candidate.equippedSets,
@@ -720,6 +742,7 @@ export function solveTeam(
       build.character,
       finalStats(rawOf(build.candidate)),
       {
+        grade: build.request.grade,
         soulId: build.candidate.soulId ?? build.request.soulId,
         soulStar: build.candidate.soulStar ?? build.request.soulStar,
         sets: build.candidate.equippedSets,

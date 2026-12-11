@@ -1119,6 +1119,7 @@ export default function App() {
   const providedBuffs =
     dataset && character && supportPanelStats && isSupportCharacter
       ? providedBuffViews(dataset, character, supportPanelStats, {
+          grade,
           soulId,
           soulStar,
           sets: bestSupportCandidate?.equippedSets,
