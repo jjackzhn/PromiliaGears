@@ -242,11 +242,10 @@ function evaluateComponent(
   const generalFactor = Math.max(
     0,
     1 +
-      (final.damageBonus +
-        categoryBonus +
-        (overload ? final.overloadDmg : 0) +
-        final.vulnerability) /
-        100,
+      final.damageBonus +
+      categoryBonus +
+      (overload ? final.overloadDmg : 0) +
+      final.vulnerability,
   )
   const strengthFactor = overload
     ? Math.max(1, 1 + final.overload / 100)
@@ -372,7 +371,7 @@ function comboFactors(
   const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
   const generalFactor = Math.max(
     0,
-    1 + (final.damageBonus + categoryBonus + final.vulnerability) / 100,
+    1 + final.damageBonus + categoryBonus + final.vulnerability,
   )
   const strengthFactor = 1 + final.overload / 4000
   const critRate = final.critRate
@@ -428,7 +427,7 @@ export function comboDamage(
   const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
   const generalFactor = Math.max(
     0,
-    1 + (final.damageBonus + categoryBonus + final.vulnerability) / 100,
+    1 + final.damageBonus + categoryBonus + final.vulnerability,
   )
   const strengthFactor = 1 + final.overload / 4000
   const critRate = final.critRate
@@ -647,7 +646,7 @@ export function scoreFast(stats: Float64Array, character: Character, level: numb
     const categoryBonus = categoryStat ? stats[IDX[categoryStat]] / 100 : 0
     const generalFactor = Math.max(
       0,
-      1 + (damageBonus + categoryBonus + (isOverload ? overloadDmg : 0) + vulnerability) / 100,
+      1 + damageBonus + categoryBonus + (isOverload ? overloadDmg : 0) + vulnerability,
     )
     const strengthFactor = isOverload
       ? Math.max(1, 1 + overload / 100)

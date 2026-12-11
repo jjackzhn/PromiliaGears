@@ -195,6 +195,17 @@ describe('skill combos', () => {
     expect(boostedResult.markDamage).toBeGreaterThan(result.markDamage)
   })
 
+  it('applies general damage bonuses once, not at 1/100 scale', () => {
+    const hero = character('101008')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const normal = combo('101008', '佩式拳掌')
+    const before = comboDamage(stats, hero, 100, normal, 12).baseDamage
+    const boosted = new Float64Array(stats)
+    boosted[IDX['21']] += 10
+    const after = comboDamage(boosted, hero, 100, normal, 12).baseDamage
+    expect(after / before).toBeCloseTo(1.1, 3)
+  })
+
   it('labels base heavies, normal hit counts, and derived heavy notes', () => {
     expect(combo('101008', '佩式拳掌').name).toBe('普攻 · 佩式拳掌（4段）')
     expect(combo('109002', '流水贯石').name).toBe('普攻 · 流水贯石（6段）')
