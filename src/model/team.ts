@@ -19,6 +19,8 @@ import { ELEMENT_IDS, EXTRA, IDX, finalStats, scoreFast } from './stats'
 interface BuffOp {
   index: number
   delta: number
+  /** 主控-only buffs (shield / main-character attack) */
+  mainOnly?: boolean
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -33,7 +35,9 @@ const critDamage = (value: number): BuffOp => pctStat('8', value)
 const pen = (value: number): BuffOp => pctStat('29', value)
 const vulnerability = (value: number): BuffOp => ({ index: EXTRA.vuln, delta: value })
 const attackPercent = (value: number): BuffOp => rawPct('1001', value)
-const attackFlat = (value: number): BuffOp => rawPct('2001', value)
+const mainAttackPercent = (value: number): BuffOp => ({ ...rawPct('1001', value), mainOnly: true })
+const mainAttackFlat = (value: number): BuffOp => ({ ...rawPct('2001', value), mainOnly: true })
+const mainDamage = (value: number): BuffOp => ({ ...damage(value), mainOnly: true })
 const heavyDamage = (value: number): BuffOp => pctStat('127', value)
 const overloadPercent = (value: number): BuffOp => rawPct('1229', value)
 const overloadCrit = (value: number): BuffOp => pctStat('231', value)
@@ -52,7 +56,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 兰香子：全属性 + 超限会心 + 星决全队增伤
   '101014': () => [...allElements(15), overloadCrit(15), damage(32)],
   // 莉莉：风伤 + 主控攻击
-  '102001': () => [element('风', 20), attackPercent(10)],
+  '102001': () => [element('风', 20), mainAttackPercent(10)],
   // 米蒂：超限强度 + 雷易伤
   '108003': () => [overloadPercent(15), vulnerability(18)],
   // 星临者：全属性 + 攻击 + 穿透
@@ -71,7 +75,11 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   // 璐璐卡：暴伤
   '108002': () => [critDamage(50)],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
-  '108005': (stats) => [damage(10), attackFlat(stats.def * 0.2), vulnerability(10)],
+  '108005': (stats) => [
+    mainDamage(10),
+    mainAttackFlat(stats.def * 0.2),
+    vulnerability(10),
+  ],
   // 艾妮丝：全队攻击 + 重击
   '112002': () => [attackPercent(16), heavyDamage(10)],
 }
@@ -80,9 +88,12 @@ export function supportOps(characterId: string, stats: FinalStats): BuffOp[] {
   return SUPPORT_PROFILES[characterId]?.(stats) ?? []
 }
 
-function applyOps(raw: ArrayLike<number>, ops: BuffOp[]): Float64Array {
+function applyOps(raw: ArrayLike<number>, ops: BuffOp[], isMain: boolean): Float64Array {
   const next = Float64Array.from(raw)
-  for (const op of ops) next[op.index] += op.delta
+  for (const op of ops) {
+    if (op.mainOnly && !isMain) continue
+    next[op.index] += op.delta
+  }
   return next
 }
 
@@ -103,11 +114,16 @@ function opsFor(member: TeamMemberBuild): BuffOp[] {
   return supportOps(member.character.id, finalStats(rawOf(member.candidate)))
 }
 
+function mainCharacterId(members: TeamMemberBuild[]): string {
+  return (members.find((member) => !isSupport(member.character)) ?? members[0])?.character.id ?? ''
+}
+
 export function teamDamage(members: TeamMemberBuild[]): number {
   const ops = members.flatMap(opsFor)
+  const main = mainCharacterId(members)
   let total = 0
   for (const member of members) {
-    const raw = applyOps(rawOf(member.candidate), ops)
+    const raw = applyOps(rawOf(member.candidate), ops, member.character.id === main)
     total += scoreFast(raw, member.character, member.request.level)
   }
   return total
@@ -126,15 +142,21 @@ function makeScorer(
   }))
   const characterId = character.id
   const level = request.level
+  const allCharacters = [...fixed.map((member) => member.character), character]
+  const main = (allCharacters.find((entry) => !isSupport(entry)) ?? allCharacters[0]).id
   return (stats: Float64Array) => {
     const candidateOps = supportOps(characterId, finalStats(stats))
     const ops = fixedOps.length ? fixedOps.concat(candidateOps) : candidateOps
     let total = 0
     for (let i = 0; i < fixed.length; i += 1) {
-      const raw = applyOps(fixedRaw[i], ops)
+      const raw = applyOps(
+        fixedRaw[i],
+        ops,
+        fixedCharacters[i].character.id === main,
+      )
       total += scoreFast(raw, fixedCharacters[i].character, fixedCharacters[i].level)
     }
-    total += scoreFast(applyOps(stats, ops), character, level)
+    total += scoreFast(applyOps(stats, ops, characterId === main), character, level)
     // Damage first; equipment energy recharge only breaks near-ties.
     return total + (stats[IDX['105']] ?? 0) * 1e-3
   }
@@ -221,11 +243,12 @@ export function solveTeam(
 
   const total = teamDamage(builds)
   const ops = builds.flatMap(opsFor)
+  const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
     request: build.request,
     result: results[index],
     buffedDamage: scoreFast(
-      applyOps(rawOf(build.candidate), ops),
+      applyOps(rawOf(build.candidate), ops, build.character.id === main),
       build.character,
       build.request.level,
     ),
