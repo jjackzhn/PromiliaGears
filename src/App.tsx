@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
@@ -749,7 +749,7 @@ function ResultCard({
       </div>
 
       <p className="stat-note">
-        “增伤”只统计通用伤害增幅（“伤害增幅”类词条/套装/天赋/灵子），不含属性增伤、技能类别增伤、超限增伤、易伤与暴击；显示 0 表示该乘区没有来源。
+        “增伤”只统计通用伤害增幅（“伤害增幅”类词条/套装/天赋/灵子），不含属性增伤、技能类别增伤、超限增伤、易伤、穿透、超限强度与暴击；显示 0 表示该乘区没有来源。
       </p>
 
       <div className="buff-sections">
@@ -1860,3 +1860,4 @@ export default function App() {
     </div>
   )
 }
+
