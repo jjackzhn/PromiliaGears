@@ -2385,7 +2385,10 @@ a:hover {
   color: var(--muted-2);
 }
 
-.buff-tags {
+.buff-tags,
+.buff-card .buff-tags,
+.provided-buff .buff-tags,
+.skill-buff-card .buff-tags {
   grid-area: permanent;
   justify-self: end;
   align-self: end;
@@ -2394,6 +2397,10 @@ a:hover {
   justify-content: flex-end;
   gap: 2px;
   max-width: 100%;
+  overflow: visible;
+  color: inherit;
+  font-size: inherit;
+  white-space: normal;
 }
 
 .buff-tag {
