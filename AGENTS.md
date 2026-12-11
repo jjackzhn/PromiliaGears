@@ -53,6 +53,10 @@ gh workflow run data-version.yml
 `_research/` 缓存，更新前要先删除 `_research/`，并同步修改
 `tools/build_dataset.py` 中的 `meta.sourceVersion`。
 
+Windows 本地 Python 3.12 若误报证书过期，通常是系统证书库里的旧 ISRG Root X2
+交叉证书导致，不是 promilia.wiki 证书过期；把 `SSL_CERT_FILE` 指向当前的 CA bundle
+（例如 Git 自带的 `usr/ssl/certs/ca-bundle.crt`）再运行，不要关闭证书校验。
+
 ## 项目结构
 
 ```text
