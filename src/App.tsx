@@ -709,6 +709,18 @@ function ResultCard({
           formatPercent,
         )}
         {statCell('通用增伤', panelStats.damageBonus, teamStats.damageBonus, formatPercent)}
+        {statCell(
+          '能量回复增幅',
+          panelStats.energyRecharge,
+          teamStats.energyRecharge,
+          formatPercent,
+        )}
+        {statCell(
+          '冷却缩减',
+          panelStats.cooldownReduction,
+          teamStats.cooldownReduction,
+          formatPercent,
+        )}
       </div>
 
       <div className="element-line">

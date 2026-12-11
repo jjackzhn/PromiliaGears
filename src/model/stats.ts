@@ -185,6 +185,8 @@ export function finalStats(stats: Float64Array): FinalStats {
     pen: Math.max(0, stats[IDX['29']] / 100),
     flatPen: Math.max(0, stats[IDX['107']]),
     damageBonus: stats[IDX['21']] / 100,
+    energyRecharge: stats[IDX['105']] / 100,
+    cooldownReduction: stats[IDX['118']] / 100,
     elements,
     allElement: Math.max(0, stats[ALL_ELEMENT_INDEX] / 100),
     overloadDmg: stats[EXTRA.overloadDmg] / 100,

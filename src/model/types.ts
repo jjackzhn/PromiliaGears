@@ -357,6 +357,8 @@ export interface FinalStats {
   pen: number
   flatPen: number
   damageBonus: number
+  energyRecharge: number
+  cooldownReduction: number
   elements: Record<string, number>
   allElement: number
   overloadDmg: number
