@@ -30,11 +30,11 @@ DEFAULT_ISSUE_DIR = ROOT / ".data-update"
 
 
 def fetch_json(url: str, attempts: int = 4) -> dict:
-    # promilia.wiki currently serves an expired certificate; tools/fetch_data.py
-    # already uses the same unverified context for the public content dumps.
+    # Let OpenSSL verify the Let's Encrypt chain normally.  On Windows, Python
+    # 3.12 can pick an expired cross-signed ISRG Root X2 copy from the system
+    # store; CI runs on a current Ubuntu CA bundle.  Set SSL_CERT_FILE to a
+    # current bundle if a local Windows run hits that stale-store issue.
     context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
     last: Exception | None = None
     for attempt in range(attempts):
         try:
