@@ -5,6 +5,7 @@ import { compatibleSouls, fixedStats, soulElementCompatible } from './model/load
 import { finalStats } from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
+  BuffTag,
   Candidate,
   Character,
   ComboDamageResult,
@@ -208,6 +209,19 @@ function ComboElementTable({
   )
 }
 
+function BuffTags({ tags }: { tags?: BuffTag[] }) {
+  if (!tags?.length) return null
+  return (
+    <span className="buff-tags">
+      {tags.map((tag, index) => (
+        <i className={`buff-tag is-${tag.kind}`} key={`${tag.kind}-${tag.label}-${index}`}>
+          {tag.label}
+        </i>
+      ))}
+    </span>
+  )
+}
+
 function SkillTooltip({
   combo,
   maxHeight,
@@ -361,7 +375,7 @@ function SkillTooltip({
               </span>
               <b className="skill-buff-card-value">{buff.value}</b>
               <em className="skill-buff-card-source">{buff.source}</em>
-              {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+              <BuffTags tags={buff.tags} />
             </div>
           ))}
         </div>
@@ -378,7 +392,7 @@ function SkillTooltip({
                 <span className="skill-buff-card-name">{buff.label}</span>
                 <b className="skill-buff-card-value">{buff.value}</b>
                 <em className="skill-buff-card-source">{buff.source}</em>
-                {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                <BuffTags tags={buff.tags} />
               </div>
             ))}
           </div>
@@ -788,7 +802,7 @@ function ResultCard({
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
                   <em>{buff.source}</em>
-                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                  <BuffTags tags={buff.tags} />
                 </div>
               ))}
             </div>
@@ -808,7 +822,7 @@ function ResultCard({
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
                   <em>{buff.source}</em>
-                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                  <BuffTags tags={buff.tags} />
                 </div>
               ))}
             </div>
@@ -826,7 +840,7 @@ function ResultCard({
                   <span>{buff.label}</span>
                   <b>{buff.value}</b>
                   <em>{buff.source}</em>
-                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                  <BuffTags tags={buff.tags} />
                 </div>
               ))}
             </div>
@@ -1617,7 +1631,7 @@ export default function App() {
                         <b>{buff.value}</b>
                       )}
                       <em>{buff.source}</em>
-                      {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                      <BuffTags tags={buff.tags} />
                     </div>
                   ))}
                 </div>

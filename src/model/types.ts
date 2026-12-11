@@ -296,12 +296,26 @@ export interface ComboElementDamage {
   elementBonus: number
 }
 
+export type BuffTagKind =
+  | 'permanent'
+  | 'always'
+  | 'conditional'
+  | 'short'
+  | 'coverage'
+  | 'target'
+
+export interface BuffTag {
+  kind: BuffTagKind
+  label: string
+}
+
 export interface ComboBuffView {
   label: string
   value: string
   source: string
   scope: 'base' | 'full'
   permanent?: boolean
+  tags?: BuffTag[]
 }
 
 export interface ActiveBuff {
@@ -313,6 +327,7 @@ export interface ActiveBuff {
   element?: string
   kind: EffectKind | 'main'
   permanent?: boolean
+  tags?: BuffTag[]
 }
 
 export interface ComboDamageResult {
@@ -449,6 +464,7 @@ export interface TeamBuffView {
   dynamic?: boolean
   source: string
   permanent?: boolean
+  tags?: BuffTag[]
   threshold?: ThresholdView
 }
 

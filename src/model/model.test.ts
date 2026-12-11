@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
-import type { Candidate, Character, Dataset, OptimizeRequest, Soul } from './types'
+import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
+import { classifyEffectTags } from './buffTags'
 import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, scoreFast } from './stats'
 import {
   providedBuffViews,
@@ -556,4 +557,58 @@ describe('optimizer', () => {
     },
     60_000,
   )
+})
+
+describe('buff tags', () => {
+  const cooldowns = { cooldowns: { 星鸣技: 20 } } as Character
+  const effect = (text: string, patch: Partial<Effect> = {}): Effect => ({
+    kind: 'stat',
+    stat: '1001',
+    value: 10,
+    condition: 'self',
+    stacks: 1,
+    triggered: true,
+    text,
+    ...patch,
+  })
+  const labels = (text: string, patch: Partial<Effect> = {}) =>
+    classifyEffectTags(effect(text, patch), cooldowns).map((tag) => tag.label)
+
+  it('marks battle-end effects as sustainable', () => {
+    expect(labels('防御穿透提高0.6%，持续至战斗结束')).toContain('可永续')
+  })
+
+  it('marks unconditional static effects as always-on', () => {
+    expect(labels('全队攻击力提高10%', { triggered: false })).toEqual(['常驻'])
+  })
+
+  it('keeps mark conditions out of the sustainable bucket', () => {
+    expect(labels('拥有2枚及以上水印记时，重击暴击率提高10%')).toEqual(['条件'])
+  })
+
+  it('treats long stacking windows as sustainable', () => {
+    expect(
+      labels('每次造成伤害，攻击力提高1.2%，持续15秒，可叠加10层', { stacks: 10 }),
+    ).toEqual(['可永续'])
+  })
+
+  it('uses coverage or short-trigger labels against skill cooldown', () => {
+    expect(labels('施放星鸣技后，攻击力提高10%，持续10秒')).toEqual([
+      '短时触发（10s）',
+    ])
+    expect(labels('施放星鸣技后，攻击力提高10%，持续12秒')).toEqual(['60%覆盖'])
+    expect(labels('施放星鸣技后，攻击力提高10%，持续24秒')).toEqual(['可永续'])
+  })
+
+  it('does not time a standalone leading stat clause', () => {
+    expect(
+      labels('生命值上限提高100%，攻击命中后使敌方防御降低20%，持续6秒'),
+    ).toEqual(['常驻'])
+  })
+
+  it('keeps target debuffs as a separate blue tag', () => {
+    expect(
+      labels('命中后使敌方防御力降低20%，持续6秒', { kind: 'enemyDef' }),
+    ).toEqual(['短时触发（6s）', '目标减益'])
+  })
 })

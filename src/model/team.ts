@@ -1,4 +1,5 @@
 import type {
+  BuffTag,
   Candidate,
   Character,
   Dataset,
@@ -11,6 +12,12 @@ import type {
   TeamSolveResponse,
   ThresholdView,
 } from './types'
+import {
+  classifyEffectTags,
+  CONDITIONAL_TAG,
+  PERMANENT_TAG,
+  TARGET_TAG,
+} from './buffTags'
 import { characterElements } from './loadout'
 import { optimize } from './optimize'
 import {
@@ -40,6 +47,7 @@ interface BuffOp {
   label?: string
   source?: string
   permanent?: boolean
+  tags?: BuffTag[]
   /** Cap for attribute-scaled buffs; preview shows 至多 this value. */
   max?: number
   /** Value depends on unsolved gear; left preview should not show it. */
@@ -430,6 +438,7 @@ function effectOps(
     selfApplied,
     source,
     permanent: teamEffectIsPermanent(effect, character),
+    tags: classifyEffectTags(effect, character),
   }
   if (effect.kind === 'stat' && effect.stat) {
     const index = IDX[effect.stat]
@@ -595,6 +604,20 @@ function formatSource(owner: string, detail?: string): string {
   return `${owner} · ${detail}`
 }
 
+function isTargetOp(op: BuffOp): boolean {
+  return (
+    op.index === EXTRA.vuln ||
+    op.index === EXTRA.enemyDef ||
+    Boolean(op.label && /易伤|敌方防御|抗性降低/.test(op.label))
+  )
+}
+
+function fallbackOpTags(op: BuffOp): BuffTag[] {
+  const tags: BuffTag[] = [op.permanent ? PERMANENT_TAG : CONDITIONAL_TAG]
+  if (isTargetOp(op)) tags.push(TARGET_TAG)
+  return tags
+}
+
 function formatOps(
   dataset: Dataset,
   ops: BuffOp[],
@@ -616,6 +639,7 @@ function formatOps(
       op.delta,
       op.source ?? source,
       op.permanent ? 1 : 0,
+      (op.tags ?? []).map((tag) => tag.label).join(','),
       op.max ?? '',
       op.dynamic ? 1 : 0,
       op.selfApplied ? 1 : 0,
@@ -650,13 +674,14 @@ function formatOps(
     const flat = FLAT_OP_INDEXES.has(op.index)
     const value = `${Number(op.delta.toFixed(2))}${flat ? '' : '%'}`
     const displaySource = formatSource(source, op.source)
+    const tags = op.tags ?? fallbackOpTags(op)
 
     const elementKey = elementKeyByOp.get(op)
     if (elementKey && allElementKeys.has(elementKey)) {
       if (emittedAllElement.has(elementKey)) continue
       emittedAllElement.add(elementKey)
       const label = op.label ?? '全属性伤害增幅'
-      const key = `${label}|${value}|${displaySource}`
+      const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}`
       if (seen.has(key)) continue
       seen.add(key)
       views.push({
@@ -669,6 +694,7 @@ function formatOps(
         dynamic: op.dynamic,
         source: displaySource,
         permanent: op.permanent,
+        tags,
       })
       continue
     }
@@ -682,7 +708,7 @@ function formatOps(
           : op.index === EXTRA.enemyDef
             ? '敌方防御降低'
             : (dataset.stats[stat] ?? stat ?? '队友增益'))
-    const key = `${label}|${value}|${displaySource}`
+    const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}`
     if (seen.has(key)) continue
     seen.add(key)
     views.push({
@@ -695,6 +721,7 @@ function formatOps(
       dynamic: op.dynamic,
       source: displaySource,
       permanent: op.permanent,
+      tags,
     })
   }
   return views

@@ -11,6 +11,7 @@ import type {
   SlotItem,
   Soul,
 } from './types'
+import { classifyEffectTags } from './buffTags'
 import {
   characterElements,
   combinedEntryLevels,
@@ -116,6 +117,7 @@ function effectBuffs(
     const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
     const value = effect.value * stacks
     const permanent = effectIsPermanent(effect, character)
+    const tags = classifyEffectTags(effect, character)
 
     if (effect.kind === 'stat' && effect.stat) {
       const name = dataset.stats[effect.stat] ?? effect.stat
@@ -127,6 +129,7 @@ function effectBuffs(
         stat: effect.stat,
         kind: 'stat',
         permanent,
+        tags,
       })
       continue
     }
@@ -138,6 +141,7 @@ function effectBuffs(
         skill: effect.skill,
         kind: 'mult',
         permanent,
+        tags,
       })
       continue
     }
@@ -148,6 +152,7 @@ function effectBuffs(
         source,
         kind: 'allElement',
         permanent,
+        tags,
       })
       continue
     }
@@ -158,6 +163,7 @@ function effectBuffs(
         source,
         kind: 'overloadDmg',
         permanent,
+        tags,
       })
       continue
     }
@@ -168,6 +174,7 @@ function effectBuffs(
         source,
         kind: 'enemyDef',
         permanent,
+        tags,
       })
       continue
     }
@@ -178,6 +185,7 @@ function effectBuffs(
         source,
         kind: 'vuln',
         permanent,
+        tags,
       })
       continue
     }
@@ -189,6 +197,7 @@ function effectBuffs(
         element: effect.element,
         kind: 'elementVuln',
         permanent,
+        tags,
       })
     }
   }

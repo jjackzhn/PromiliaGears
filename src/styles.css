@@ -2385,11 +2385,18 @@ a:hover {
   color: var(--muted-2);
 }
 
-.permanent-tag {
-  position: static;
+.buff-tags {
   grid-area: permanent;
   justify-self: end;
   align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.buff-tag {
   padding: 1px 4px;
   border: 1px solid rgba(134, 239, 172, 0.22);
   border-radius: 4px;
@@ -2399,6 +2406,31 @@ a:hover {
   font-style: normal;
   line-height: 1.3;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.buff-tag.is-always {
+  border-color: rgba(134, 239, 172, 0.32);
+  color: #bbf7d0;
+}
+
+.buff-tag.is-conditional,
+.buff-tag.is-coverage {
+  border-color: rgba(251, 191, 36, 0.3);
+  background: rgba(245, 158, 11, 0.09);
+  color: #fcd34d;
+}
+
+.buff-tag.is-short {
+  border-color: rgba(248, 113, 113, 0.32);
+  background: rgba(239, 68, 68, 0.09);
+  color: #fca5a5;
+}
+
+.buff-tag.is-target {
+  border-color: rgba(125, 211, 252, 0.32);
+  background: rgba(14, 165, 233, 0.1);
+  color: #7dd3fc;
 }
 
 .threshold-list {
