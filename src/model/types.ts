@@ -444,6 +444,8 @@ export interface TeamMemberResult {
   buffedDamage: number
   /** Team buffs received from the other two slots. */
   teamBuffs: TeamBuffView[]
+  /** Team buffs this member contributes to the party. */
+  providedBuffs: TeamBuffView[]
 }
 
 export interface TeamSolveResponse {

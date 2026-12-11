@@ -77,9 +77,20 @@ function skillCooldown(text: string, character: Character): number {
 function effectIsPermanent(effect: Effect, character: Character): boolean {
   if (!effect.triggered) return true
   const duration = effect.text?.match(/持续(\d+(?:\.\d+)?)秒/)?.[1]
-  if (!duration) return false
+  if (!duration) {
+    return !/每次|当|触发|命中|施放|引爆|消耗|受到|处于|击破|闪避|格挡|拾取|切换/.test(
+      effect.text ?? '',
+    )
+  }
   const cd = skillCooldown(effect.text ?? '', character)
-  return cd > 0 && Number(duration) >= cd
+  if (cd > 0) return Number(duration) >= cd
+  // CD 0 (energy skills / basic attacks) or a repeatable non-skill trigger:
+  // the wiki calculator treats these as "fixed permanent" by default.
+  const text = effect.text ?? ''
+  return (
+    /星决技|普攻|重击/.test(text) ||
+    /引爆|命中|施放|召唤|拾取|攻击|切换|离场/.test(text)
+  )
 }
 
 function effectBuffs(

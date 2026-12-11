@@ -383,14 +383,24 @@ describe('optimizer', () => {
       soulStar: 0,
       sets: [{ setId: '11', pieces: 4 }],
     })
-    expect(views.some((view) => view.source.startsWith('灵子·'))).toBe(true)
+    const soulView = views.find((view) => view.source.startsWith('灵子·'))
+    expect(soulView).toBeDefined()
     expect(views.some((view) => view.source.startsWith('套装·'))).toBe(true)
     const fourPiece = views.find((view) => view.source.includes('4件'))
     expect(fourPiece?.permanent).toBe(true)
+
+    expect(views.some((view) => view.label === '暴击率')).toBe(true)
+    expect(views.some((view) => view.label === '暴击伤害')).toBe(true)
 
     const rows = supportThresholds('108002', stats)
     expect(rows).toHaveLength(2)
     expect(rows[0].current).toBeGreaterThan(0)
     expect(rows[0].detail).toContain('1600')
+    // 智慧之灵总上限 20%：基础 10%，生命只补额外 10%。
+    expect(rows[0].cap).toBe(10)
+    expect(rows[0].bonus).toBeLessThanOrEqual(10)
+    // 星携技治疗总上限 30%：基础 15%，生命只补额外 15%。
+    expect(rows[1].cap).toBe(15)
+    expect(rows[1].bonus).toBeLessThanOrEqual(15)
   })
 })

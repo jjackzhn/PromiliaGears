@@ -61,8 +61,12 @@ type SupportProfile = (stats: FinalStats) => BuffOp[]
  * assumed 1: the user's model assumes the team contains the matching element.
  */
 const SUPPORT_PROFILES: Record<string, SupportProfile> = {
-  // 寒悠悠：火伤 16 + 超限强度 8%×2 + 星决 24%
-  '101003': () => [perm(element('火', 16)), perm(overloadPercent(40))],
+  // 寒悠悠：天赋火伤 16；灼灼超限强度 16；星决继承超限强度 24。
+  '101003': () => [
+    perm({ ...element('火', 16), source: '寒悠悠·天赋' }),
+    perm({ ...overloadPercent(16), source: '寒悠悠·灼灼' }),
+    perm({ ...overloadPercent(24), source: '寒悠悠·星决' }),
+  ],
   // 芃芃：火/地 8 + 20（两段技能），重击 6%×3
   '101007': () => [
     perm(element('火', 28)),
@@ -71,7 +75,8 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   ],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
   '101014': (stats) => {
-    const perStack = 5 + Math.min(10, Math.floor(stats.overload / 240))
+    // 初始 5%，每 240 超限强度额外 +1%，总上限 10%/层（额外上限 5%）。
+    const perStack = 5 + Math.min(5, Math.floor(stats.overload / 240))
     return [...allElements(perStack * 3), overloadCrit(15), perm(damage(32))]
   },
   // 莉莉：风伤 20 + 15，主控攻击 10%
@@ -99,9 +104,9 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   ],
   // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
   '107002': (stats) => {
-    const star = 16 + Math.min(32, Math.floor(stats.hp / 1000))
-    const passive =
-      (4 + Math.min(8, Math.floor(stats.hp / 4000))) * 4
+    // 星决初始 16%（总额外上限 32%）；拾取每层初始 4%（总额外上限 8%）。
+    const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
+    const passive = (4 + Math.min(4, Math.floor(stats.hp / 4000))) * 4
     return [
       perm(element('木', star + passive)),
       perm(element('风', star + passive)),
@@ -110,8 +115,16 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
   '108002': (stats) => [
-    perm(critRate(10 + Math.min(20, Math.floor(stats.hp / 1600)) + 21)),
-    perm(critDamage(15 + Math.min(30, Math.floor(stats.hp / 1000)) + 20)),
+    // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%）。
+    perm({
+      ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 21),
+      source: '璐璐卡·智慧之灵',
+    }),
+    // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）。
+    perm({
+      ...critDamage(15 + Math.min(15, Math.floor(stats.hp / 1000)) + 20),
+      source: '璐璐卡·星携治疗',
+    }),
   ],
   // 卡塔露：增伤 + 按防御给主控固定攻击 + 易伤
   '108005': (stats) => [
@@ -130,12 +143,23 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
 function teamEffectIsPermanent(effect: Effect, character: Character): boolean {
   if (!effect.triggered) return true
   const duration = effect.text?.match(/持续(\d+(?:\.\d+)?)秒/)?.[1]
-  if (!duration) return false
+  if (!duration) {
+    // Static team effects (set bonuses, soul passives) have no duration;
+    // only conditional/triggered wording keeps them out of the perpetual list.
+    return !/每次|当|触发|命中|施放|引爆|消耗|受到|处于|击破|闪避|格挡|拾取|切换/.test(
+      effect.text ?? '',
+    )
+  }
   const category = ['星鸣技', '星决技', '星携技', '普攻', '重击'].find((entry) =>
     effect.text?.includes(entry),
   )
   const cd = category ? (character.cooldowns?.[category] ?? 0) : 0
-  return cd > 0 && Number(duration) >= cd
+  if (cd > 0) return Number(duration) >= cd
+  const text = effect.text ?? ''
+  return (
+    /星决技|普攻|重击/.test(text) ||
+    /引爆|命中|施放|召唤|拾取|攻击|切换|离场/.test(text)
+  )
 }
 
 function effectOps(
@@ -367,8 +391,8 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
         '基础超限强度',
         stats.overload,
         240,
-        10,
-        '每 240 点超限强度，全属性增伤 +1%，单层上限 +10%（最多 3 层）',
+        5,
+        '初始 5%，每 240 点超限强度额外 +1%，单层总上限 10%（最多 3 层）',
       ),
     ]
   }
@@ -378,15 +402,15 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
         '基础生命值上限',
         stats.hp,
         1000,
-        32,
-        '星决技：每 1000 点生命，风/木增伤额外 +1%，上限 +32%',
+        16,
+        '星决技初始 16%，每 1000 点生命额外 +1%，总上限 32%',
       ),
       thresholdView(
         '基础生命值上限',
         stats.hp,
         4000,
-        8,
-        '拾取种子：每 4000 点生命，风/木增伤额外 +1%，每层上限 +8%（最多 4 层）',
+        4,
+        '拾取种子每层初始 4%，每 4000 点生命额外 +1%，每层总上限 8%（最多 4 层）',
       ),
     ]
   }
@@ -396,15 +420,15 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
         '基础生命值上限',
         stats.hp,
         1600,
-        20,
-        '智慧之灵：每 1600 点生命，全队暴击率额外 +1%，上限 +20%',
+        10,
+        '智慧之灵初始 10%，生命每 1600 点额外 +1%，总上限 20%',
       ),
       thresholdView(
         '基础生命值上限',
         stats.hp,
         1000,
-        30,
-        '星携技治疗：每 1000 点生命，全队暴伤额外 +1%，上限 +30%',
+        15,
+        '星携技治疗初始 15%，生命每 1000 点额外 +1%，总上限 30%',
       ),
     ]
   }
@@ -414,18 +438,18 @@ export function supportThresholds(characterId: string, stats: FinalStats): Thres
 /** Allocation-free cap progress used in the 1.44M-candidate support loop. */
 function supportCapRatio(characterId: string, stats: FinalStats): number {
   if (characterId === '101014') {
-    return Math.min(1, Math.min(10, Math.floor(stats.overload / 240)) / 10)
+    return Math.min(1, Math.min(5, Math.floor(stats.overload / 240)) / 5)
   }
   if (characterId === '107002') {
     return Math.min(
-      Math.min(1, Math.min(32, Math.floor(stats.hp / 1000)) / 32),
-      Math.min(1, Math.min(8, Math.floor(stats.hp / 4000)) / 8),
+      Math.min(1, Math.min(16, Math.floor(stats.hp / 1000)) / 16),
+      Math.min(1, Math.min(4, Math.floor(stats.hp / 4000)) / 4),
     )
   }
   if (characterId === '108002') {
     return Math.min(
-      Math.min(1, Math.min(20, Math.floor(stats.hp / 1600)) / 20),
-      Math.min(1, Math.min(30, Math.floor(stats.hp / 1000)) / 30),
+      Math.min(1, Math.min(10, Math.floor(stats.hp / 1600)) / 10),
+      Math.min(1, Math.min(15, Math.floor(stats.hp / 1000)) / 15),
     )
   }
   return 1
@@ -615,6 +639,16 @@ export function solveTeam(
             member.request.level,
           ),
           teamBuffs: [],
+          providedBuffs: providedBuffViews(
+            dataset,
+            member.character,
+            finalStats(rawOf(candidate)),
+            {
+              soulId: candidate.soulId ?? member.request.soulId,
+              soulStar: candidate.soulStar ?? member.request.soulStar,
+              sets: candidate.equippedSets,
+            },
+          ),
         },
       ],
       teamDamage: scoreFast(rawOf(candidate), member.character, member.request.level),
@@ -680,6 +714,16 @@ export function solveTeam(
             other.character.name,
             build.character.id === main,
           ),
+    ),
+    providedBuffs: providedBuffViews(
+      dataset,
+      build.character,
+      finalStats(rawOf(build.candidate)),
+      {
+        soulId: build.candidate.soulId ?? build.request.soulId,
+        soulStar: build.candidate.soulStar ?? build.request.soulStar,
+        sets: build.candidate.equippedSets,
+      },
     ),
   }))
 

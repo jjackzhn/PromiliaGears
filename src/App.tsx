@@ -443,6 +443,7 @@ interface ResultCardProps {
   dataset: Dataset
   scoreCaption?: string
   teamBuffs?: TeamBuffView[]
+  providedBuffs?: TeamBuffView[]
   expanded: boolean
   onToggle: () => void
   onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
@@ -459,6 +460,7 @@ function ResultCard({
   dataset,
   scoreCaption = '伤害指数',
   teamBuffs = [],
+  providedBuffs = [],
   expanded,
   onToggle,
   onEntryHover,
@@ -637,12 +639,12 @@ function ResultCard({
             <p className="buff-empty">无自身装备增益</p>
           )}
         </section>
-        <section className="buff-section">
-          <div className="buff-section-head">
-            <b>队友拐力</b>
-            <span>{teamBuffs.length} 条</span>
-          </div>
-          {teamBuffs.length ? (
+        {teamBuffs.length ? (
+          <section className="buff-section">
+            <div className="buff-section-head">
+              <b>队友拐力</b>
+              <span>{teamBuffs.length} 条</span>
+            </div>
             <div className="buff-card-grid">
               {teamBuffs.map((buff, index) => (
                 <div className="buff-card is-team" key={`${buff.label}-${buff.source}-${index}`}>
@@ -653,10 +655,26 @@ function ResultCard({
                 </div>
               ))}
             </div>
-          ) : (
-            <p className="buff-empty">无队友增益</p>
-          )}
-        </section>
+          </section>
+        ) : null}
+        {providedBuffs.length ? (
+          <section className="buff-section is-provided">
+            <div className="buff-section-head">
+              <b>提供拐力</b>
+              <span>{providedBuffs.length} 条</span>
+            </div>
+            <div className="buff-card-grid">
+              {providedBuffs.map((buff, index) => (
+                <div className="buff-card is-provided" key={`${buff.label}-${buff.source}-${index}`}>
+                  <span>{buff.label}</span>
+                  <b>{buff.value}</b>
+                  <em>{buff.source}</em>
+                  {buff.permanent ? <i className="permanent-tag">可永续</i> : null}
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
 
       <button className="details-toggle" onClick={onToggle} aria-expanded={expanded}>
@@ -1078,6 +1096,9 @@ export default function App() {
     : 0
   const activeTeamBuffs =
     teamResult?.members.find((member) => member.request.characterId === character?.id)?.teamBuffs ?? []
+  const activeProvidedBuffs =
+    teamResult?.members.find((member) => member.request.characterId === character?.id)
+      ?.providedBuffs ?? []
   const isSupportCharacter =
     character?.profession === '增幅' || character?.profession === '赋予'
   const bestSupportCandidate = result?.candidates[0] ?? null
@@ -1642,6 +1663,7 @@ export default function App() {
                   dataset={dataset!}
                   scoreCaption="队伍收益"
                   teamBuffs={activeTeamBuffs}
+                  providedBuffs={activeProvidedBuffs}
                   expanded={expanded === index}
                   onToggle={() => setExpanded(expanded === index ? null : index)}
                   onEntryHover={showAffixTip}
