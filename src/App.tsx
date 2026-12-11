@@ -974,6 +974,7 @@ export default function App() {
 
   const setActive = (patch: Partial<TeamSlotState>) => {
     updateSlot(activeSlot, patch)
+    setTeamResult(null)
     markDirty()
   }
 
