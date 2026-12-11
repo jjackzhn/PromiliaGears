@@ -67,12 +67,15 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     tags.push(ALWAYS_TAG)
   } else if (!effect.triggered) {
     tags.push(conditional ? CONDITIONAL_TAG : ALWAYS_TAG)
+  } else if (stacking && duration !== undefined && duration >= STACKING_PERMANENT_SECONDS) {
+    // Stacking buffs get the wiki's fixed-permanent default first; a stack
+    // refresh window of ten seconds or more is normally sustainable even if
+    // the stack itself has an entry condition.
+    tags.push(PERMANENT_TAG)
   } else if (conditional || duration === undefined) {
     // Trigger condition without a fixed window, or a window that is bound to
     // the condition rather than to a skill cast.
     tags.push(CONDITIONAL_TAG)
-  } else if (stacking && duration >= STACKING_PERMANENT_SECONDS) {
-    tags.push(PERMANENT_TAG)
   } else {
     const cd = skillCooldown(text, character)
     if (cd > 0) {

@@ -600,6 +600,14 @@ describe('buff tags', () => {
     expect(labels('施放星鸣技后，攻击力提高10%，持续24秒')).toEqual(['可永续'])
   })
 
+  it('gives stacking windows the permanent default before condition', () => {
+    expect(
+      labels('拥有2枚雷印记时，每次重击命中敌方，雷伤提高2.8%，持续12秒，可叠加5层', {
+        stacks: 5,
+      }),
+    ).toEqual(['可永续'])
+  })
+
   it('does not time a standalone leading stat clause', () => {
     expect(
       labels('生命值上限提高100%，攻击命中后使敌方防御降低20%，持续6秒'),
