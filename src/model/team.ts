@@ -9,6 +9,8 @@ import type {
   OptimizeResponse,
   TeamBuffView,
   TeamMemberResult,
+  TeamSolution,
+  TeamSolutionMember,
   TeamSolveResponse,
   ThresholdView,
 } from './types'
@@ -907,6 +909,103 @@ export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number
   return total
 }
 
+function materializeSolution(
+  dataset: Dataset,
+  builds: TeamMemberBuild[],
+  candidates: Candidate[],
+): TeamSolution {
+  const selected = builds.map((build, index) => ({
+    ...build,
+    candidate: candidates[index] ?? build.candidate,
+  }))
+  const opsByMember = dedupeSetOps(selected.map((build) => opsFor(build, dataset)))
+  const main = mainCharacterId(selected)
+  const members: TeamSolutionMember[] = selected.map((build, index) => {
+    const buffedRaw = applyOps(
+      rawOf(build.candidate),
+      opsForTarget(opsByMember, index),
+      build.character.id === main,
+    )
+    const damage = damageOf(buffedRaw, build.character, build.request.level)
+    const teamBuffs = selected.flatMap((other, otherIndex) =>
+      otherIndex === index
+        ? []
+        : formatOps(
+            dataset,
+            opsByMember[otherIndex],
+            other.character.name,
+            build.character.id === main,
+          ),
+    )
+    const candidate: Candidate = {
+      ...build.candidate,
+      baseStats: build.candidate.baseStats ?? build.candidate.stats,
+      stats: damage.stats,
+      components: damage.components,
+      rawStats: Array.from(buffedRaw),
+      teamBuffs,
+      combos: (build.character.combos ?? []).map((combo) => ({
+        ...comboDamage(
+          buffedRaw,
+          build.character,
+          build.request.level,
+          combo,
+          build.candidate.skillLevel,
+          build.candidate.buffs ?? [],
+        ),
+        teamBuffs,
+      })),
+    }
+    return {
+      request: build.request,
+      characterId: build.character.id,
+      candidate,
+      buffedDamage: scoreFast(buffedRaw, build.character, build.request.level),
+      teamBuffs,
+      providedBuffs: formatOps(
+        dataset,
+        opsByMember[index],
+        build.character.name,
+        true,
+      ),
+    }
+  })
+  const damage = members.reduce((sum, member) => sum + member.buffedDamage, 0)
+  for (const member of members) member.candidate.teamScore = damage
+  return { damage, members }
+}
+
+function enumerateSolutions(
+  dataset: Dataset,
+  builds: TeamMemberBuild[],
+  results: OptimizeResponse[],
+  limit = 5,
+): TeamSolution[] {
+  const pools = builds.map((build, index) => {
+    const candidates = results[index]?.candidates
+    return candidates?.length ? candidates : [build.candidate]
+  })
+  const ranked: Array<{ candidates: Candidate[]; damage: number }> = []
+  const walk = (depth: number, picked: Candidate[]) => {
+    if (depth === pools.length) {
+      const selected = builds.map((build, index) => ({
+        ...build,
+        candidate: picked[index],
+      }))
+      ranked.push({ candidates: [...picked], damage: teamDamage(selected, dataset) })
+      return
+    }
+    for (const candidate of pools[depth]) {
+      picked.push(candidate)
+      walk(depth + 1, picked)
+      picked.pop()
+    }
+  }
+  walk(0, [])
+  ranked.sort((left, right) => right.damage - left.damage)
+  return ranked.slice(0, limit).map((entry) => materializeSolution(dataset, builds, entry.candidates))
+}
+
 function makeScorer(
   dataset: Dataset,
   fixed: TeamMemberBuild[],
@@ -1049,7 +1148,14 @@ export function solveTeam(
       (done, total) => onProgress?.(0, done, total),
     )
     const candidate = result.candidates[0]
+    const build: TeamMemberBuild = {
+      request: member.request,
+      character: member.character,
+      candidate,
+    }
+    const solutions = enumerateSolutions(dataset, [build], [result])
     return {
+      solutions,
       members: [
         {
           request: member.request,
@@ -1073,7 +1179,9 @@ export function solveTeam(
           ),
         },
       ],
-      teamDamage: scoreFast(rawOf(candidate), member.character, member.request.level),
+      teamDamage:
+        solutions[0]?.damage ??
+        scoreFast(rawOf(candidate), member.character, member.request.level),
       elapsedMs: performance.now() - started,
     }
   }
@@ -1114,7 +1222,8 @@ export function solveTeam(
     }
   }
 
-  const total = teamDamage(builds, dataset)
+  const solutions = enumerateSolutions(dataset, builds, results)
+  const total = solutions[0]?.damage ?? teamDamage(builds, dataset)
   const opsByMember = dedupeSetOps(builds.map((build) => opsFor(build, dataset)))
   const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
@@ -1180,6 +1289,7 @@ export function solveTeam(
 
   return {
     members: teamMembers,
+    solutions,
     teamDamage: total,
     elapsedMs: performance.now() - started,
   }

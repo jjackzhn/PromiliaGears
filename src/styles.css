@@ -726,6 +726,12 @@ a:hover {
   color: var(--muted);
 }
 
+.results-heading p.solution-hint {
+  margin-top: 3px;
+  font-size: 11px;
+  color: rgba(231, 195, 124, 0.72);
+}
+
 .result-meta {
   display: flex;
   gap: 7px;

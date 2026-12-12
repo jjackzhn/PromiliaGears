@@ -554,6 +554,14 @@ describe('optimizer', () => {
       expect(split).toBeDefined()
       expect(split?.stats.elements['水']).toBeCloseTo(0.72, 3)
       expect(split?.stats.elements['冰']).toBeCloseTo(0.36, 3)
+      expect(solved.solutions).toHaveLength(5)
+      expect(solved.solutions[0].damage).toBeGreaterThanOrEqual(
+        solved.solutions[1].damage,
+      )
+      for (const solution of solved.solutions) {
+        expect(solution.members).toHaveLength(2)
+        expect(solution.members[0].candidate.teamScore).toBeCloseTo(solution.damage, 0)
+      }
     },
     60_000,
   )

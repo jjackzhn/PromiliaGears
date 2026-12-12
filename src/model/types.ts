@@ -480,8 +480,27 @@ export interface TeamMemberResult {
   providedBuffs: TeamBuffView[]
 }
 
+export interface TeamSolutionMember {
+  request: OptimizeRequest
+  characterId: string
+  candidate: Candidate
+  buffedDamage: number
+  /** Team buffs received from the other slots in this solution. */
+  teamBuffs: TeamBuffView[]
+  /** Team buffs this member contributes to the party in this solution. */
+  providedBuffs: TeamBuffView[]
+}
+
+export interface TeamSolution {
+  /** Whole-party damage for this combination of member builds. */
+  damage: number
+  members: TeamSolutionMember[]
+}
+
 export interface TeamSolveResponse {
   members: TeamMemberResult[]
+  /** Top five full-team combinations, ranked by whole-party damage. */
+  solutions: TeamSolution[]
   teamDamage: number
   elapsedMs: number
 }

@@ -1001,6 +1001,7 @@ export default function App() {
   const [activeSlot, setActiveSlot] = useState(0)
   const [pickerSlot, setPickerSlot] = useState<number | null>(null)
   const [teamResult, setTeamResult] = useState<TeamSolveResponse | null>(null)
+  const [activeSolution, setActiveSolution] = useState(0)
   const [solving, setSolving] = useState(false)
   const [progress, setProgress] = useState(0)
   const [progressSlot, setProgressSlot] = useState(0)
@@ -1075,6 +1076,7 @@ export default function App() {
           }),
         )
         setTeamResult(message.result)
+        setActiveSolution(0)
         setActiveSlot(meta.slots[0] ?? 0)
         setSolving(false)
         setDirty(false)
@@ -1200,6 +1202,7 @@ export default function App() {
   const setActive = (patch: Partial<TeamSlotState>) => {
     updateSlot(activeSlot, patch)
     setTeamResult(null)
+    setActiveSolution(0)
     markDirty()
   }
 
@@ -1224,6 +1227,7 @@ export default function App() {
     setActiveSlot(slotIndex)
     setPickerSlot(null)
     setTeamResult(null)
+    setActiveSolution(0)
     setDirty(true)
   }
 
@@ -1248,14 +1252,11 @@ export default function App() {
     runSolve(requests, slots)
   }
 
-  const bestScore = result?.candidates[0]
+  const solutions = teamResult?.solutions ?? []
+  const activeSolutionData = solutions[activeSolution] ?? solutions[0] ?? null
+  const bestScore = solutions[0]?.damage ?? (result?.candidates[0]
     ? (result.candidates[0].teamScore ?? result.candidates[0].score)
-    : 0
-  const activeTeamBuffs =
-    teamResult?.members.find((member) => member.request.characterId === character?.id)?.teamBuffs ?? []
-  const activeProvidedBuffs =
-    teamResult?.members.find((member) => member.request.characterId === character?.id)
-      ?.providedBuffs ?? []
+    : 0)
   const isSupportCharacter =
     character?.profession === '增幅' || character?.profession === '赋予'
   const bestSupportCandidate = result?.candidates[0] ?? null
@@ -1449,6 +1450,7 @@ export default function App() {
                   onClick={() => {
                     updateSlot(activeSlot, { characterId: '', result: null })
                     setTeamResult(null)
+                    setActiveSolution(0)
                     markDirty()
                   }}
                 >
@@ -1733,12 +1735,17 @@ export default function App() {
           <div className="results-heading">
             <div>
               <span className="eyebrow">SOLUTION</span>
-              <h2>最优五套装备</h2>
+              <h2>最优五套队伍方案</h2>
               <p>
                 {character
                   ? `${character.name} · ${character.profession} · ${levelStage.label} · 临阶${levelStage.rankLabel} · ${grade === 0 ? '未定弦' : `定弦${grade}`} · ${selectedSoul?.name ?? '无灵子'}`
                   : '选择角色后开始解算'}
               </p>
+              {solutions.length ? (
+                <p className="solution-hint">
+                  按全队总伤害排序；切换角色查看同一方案中该角色的配装。
+                </p>
+              ) : null}
             </div>
             {result ? (
               <div className="result-meta">
@@ -1749,24 +1756,27 @@ export default function App() {
             ) : null}
           </div>
 
-          {teamResult ? (
+          {teamResult && activeSolutionData ? (
             <div className="team-summary">
               <div className="team-summary-total">
                 <span>队伍总伤害</span>
-                <b>{formatInt(teamResult.teamDamage)}</b>
-                <small>{(teamResult.elapsedMs / 1000).toFixed(2)} s · 已计入互拐</small>
+                <b>{formatInt(activeSolutionData.damage)}</b>
+                <small>
+                  方案 {Math.min(activeSolution, solutions.length - 1) + 1} / {solutions.length} ·{' '}
+                  {(teamResult.elapsedMs / 1000).toFixed(2)} s · 已计入互拐
+                </small>
               </div>
               <div className="team-summary-members">
-                {teamResult.members.map((member) => {
+                {activeSolutionData.members.map((member) => {
                   const memberCharacter = dataset?.characters.find(
-                    (entry) => entry.id === member.request.characterId,
+                    (entry) => entry.id === member.characterId,
                   )
                   const slotIndex = team.findIndex(
-                    (slot) => slot.characterId === member.request.characterId,
+                    (slot) => slot.characterId === member.characterId,
                   )
                   return (
                     <button
-                      key={member.request.characterId}
+                      key={member.characterId}
                       className={`team-summary-member ${slotIndex === activeSlot ? 'active' : ''}`}
                       onClick={() => {
                         if (slotIndex >= 0) setActiveSlot(slotIndex)
@@ -1776,7 +1786,7 @@ export default function App() {
                         <img src={avatarUrl(memberCharacter)} alt={memberCharacter.name} />
                       ) : null}
                       <span>
-                        <b>{memberCharacter?.name ?? member.request.characterId}</b>
+                        <b>{memberCharacter?.name ?? member.characterId}</b>
                         <small>{memberCharacter?.profession}</small>
                       </span>
                       <strong>{formatInt(member.buffedDamage)}</strong>
@@ -1796,6 +1806,43 @@ export default function App() {
               <p>编入最多 3 名角色，分别设置等级、定弦与灵子后，按队伍总伤害求解。</p>
               <p>每名角色枚举 16 × 10 × 10 × 30 × 30 种五星装备组合；辅助与输出互相计入对方的拐力。</p>
             </div>
+          ) : solutions.length ? (
+            <div className="result-list">
+              {solutions.map((solution, index) => {
+                const member = solution.members.find(
+                  (entry) => entry.characterId === character?.id,
+                )
+                const candidate = member?.candidate
+                if (!candidate) return null
+                return (
+                  <ResultCard
+                    key={`${index}-${candidate.items.map((entry) => entry.item.id).join('-')}`}
+                    candidate={candidate}
+                    rank={index + 1}
+                    bestScore={bestScore}
+                    character={character ?? dataset!.characters[0]}
+                    dataset={dataset!}
+                    scoreCaption="队伍总伤害"
+                    teamBuffs={member?.teamBuffs ?? []}
+                    providedBuffs={member?.providedBuffs ?? []}
+                    expanded={expanded.has(index)}
+                    onToggle={() => {
+                      setActiveSolution(index)
+                      setExpanded((previous) => {
+                        const next = new Set(previous)
+                        if (next.has(index)) next.delete(index)
+                        else next.add(index)
+                        return next
+                      })
+                    }}
+                    onEntryHover={showAffixTip}
+                    onEntryLeave={hideAffixTip}
+                    onSkillHover={showSkillTip}
+                    onSkillLeave={scheduleSkillTipHide}
+                  />
+                )
+              })}
+            </div>
           ) : (
             <div className="result-list">
               {result.candidates.map((candidate, index) => (
@@ -1806,9 +1853,7 @@ export default function App() {
                   bestScore={bestScore}
                   character={character ?? dataset!.characters[0]}
                   dataset={dataset!}
-                  scoreCaption="队伍收益"
-                  teamBuffs={activeTeamBuffs}
-                  providedBuffs={activeProvidedBuffs}
+                  scoreCaption="伤害指数"
                   expanded={expanded.has(index)}
                   onToggle={() =>
                     setExpanded((previous) => {
@@ -1854,7 +1899,7 @@ export default function App() {
               <div>
                 <h3>队伍与循环</h3>
                 <p>
-                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按“阈值上限 → 装备/套装拐力 → 充能 → 个人输出”排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。每个角色仍按归一化到 3000% 的技能伤害份额表结算。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按“阈值上限 → 装备/套装拐力 → 充能 → 个人输出”排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。每个角色仍按归一化到 3000% 的技能伤害份额表结算，整队再按总伤害取前 5 套方案；切换角色只改变当前方案中展示的配装，不改变方案排序。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。
                 </p>
               </div>
             </div>
