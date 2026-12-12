@@ -2435,6 +2435,12 @@ a:hover {
   color: #fca5a5;
 }
 
+.buff-tag.is-break {
+  border-color: rgba(192, 132, 252, 0.34);
+  background: rgba(168, 85, 247, 0.1);
+  color: #d8b4fe;
+}
+
 .buff-tag.is-target {
   border-color: rgba(125, 211, 252, 0.32);
   background: rgba(14, 165, 233, 0.1);

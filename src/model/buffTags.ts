@@ -14,6 +14,7 @@ const TARGET_KINDS = new Set<EffectKind>(['enemyDef', 'vuln', 'elementVuln'])
 export const PERMANENT_TAG: BuffTag = { kind: 'permanent', label: '可永续' }
 export const ALWAYS_TAG: BuffTag = { kind: 'always', label: '常驻' }
 export const CONDITIONAL_TAG: BuffTag = { kind: 'conditional', label: '条件' }
+export const BREAK_TAG: BuffTag = { kind: 'break', label: '失衡' }
 export const TARGET_TAG: BuffTag = { kind: 'target', label: '目标减益' }
 
 export function isTargetEffect(kind: EffectKind): boolean {
@@ -41,13 +42,12 @@ function entranceTag(duration: number | undefined): BuffTag {
   }
 }
 
-function timedTag(duration: number, cd: number): BuffTag {
-  if (cd > 0) {
-    const ratio = Math.min(1, duration / cd)
-    if (ratio >= 1) return PERMANENT_TAG
-    if (ratio > 0.5) {
-      return { kind: 'coverage', label: `${Math.round(ratio * 100)}%覆盖` }
-    }
+function timedTag(duration: number, cd: number): BuffTag | null {
+  if (cd <= 0) return null
+  const ratio = Math.min(1, duration / cd)
+  if (ratio >= 1) return PERMANENT_TAG
+  if (ratio > 0.5) {
+    return { kind: 'coverage', label: `${Math.round(ratio * 100)}%覆盖` }
   }
   return { kind: 'short', label: `短时触发（${secondsLabel(duration)}s）` }
 }
@@ -127,6 +127,10 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
 
   if (BATTLE_END.test(text)) {
     tags.push(PERMANENT_TAG)
+  } else if (breakTrigger) {
+    // Stance-break triggers belong to the break-window mechanic; do not judge
+    // them by duration/coverage until that system exists.
+    tags.push(BREAK_TAG)
   } else if (ENTRANCE.test(text)) {
     tags.push(entranceTag(duration))
   } else if (leadingUnconditional(effect, text)) {
@@ -135,9 +139,10 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     tags.push(ALWAYS_TAG)
   } else if (!effect.triggered) {
     tags.push(conditional ? CONDITIONAL_TAG : ALWAYS_TAG)
-  } else if (summonCd > 0) {
-    tags.push(duration === undefined ? PERMANENT_TAG : timedTag(duration, summonCd))
-  } else if (!breakTrigger && canTrigger(text, character)) {
+  } else if (summonCd > 0 && duration !== undefined) {
+    const tag = timedTag(duration, summonCd)
+    if (tag) tags.push(tag)
+  } else if (canTrigger(text, character)) {
     // Elemental / overload / mark triggers can be refreshed by the wearer;
     // the wiki treats them as sustained even when the individual window is
     // shorter than the nominal cooldown.
@@ -152,7 +157,8 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     // the condition rather than to a skill cast.
     tags.push(CONDITIONAL_TAG)
   } else {
-    tags.push(timedTag(duration, skillCooldown(text, character)))
+    const tag = timedTag(duration, skillCooldown(text, character))
+    if (tag) tags.push(tag)
   }
 
   // A target debuff is orthogonal to the uptime bucket: it can be short,

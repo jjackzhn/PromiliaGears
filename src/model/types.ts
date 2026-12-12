@@ -303,6 +303,7 @@ export type BuffTagKind =
   | 'short'
   | 'coverage'
   | 'entrance'
+  | 'break'
   | 'target'
 
 export interface BuffTag {

@@ -522,6 +522,7 @@ function ResultCard({
   onSkillHover,
   onSkillLeave,
 }: ResultCardProps) {
+  const [detailsOpen, setDetailsOpen] = useState(true)
   const displayScore = candidate.teamScore ?? candidate.score
   const relative = bestScore > 0 ? (displayScore / bestScore) * 100 : 100
   const panelStats = candidate.baseStats ?? candidate.stats
@@ -848,12 +849,19 @@ function ResultCard({
         ) : null}
       </div>
 
-      <button className="details-toggle" onClick={onToggle} aria-expanded={expanded}>
-        {expanded ? '收起细节' : '查看伤害、技能与套装'}
-        <span>{expanded ? '−' : '+'}</span>
+      <button
+        className="details-toggle"
+        onClick={(event) => {
+          event.stopPropagation()
+          setDetailsOpen((open) => !open)
+        }}
+        aria-expanded={detailsOpen}
+      >
+        {detailsOpen ? '收起细节' : '查看伤害、技能与套装'}
+        <span>{detailsOpen ? '−' : '+'}</span>
       </button>
 
-      {expanded ? (
+      {expanded && detailsOpen ? (
         <div className="details-grid">
           <div className="details-panel">
             <h4>伤害构成</h4>

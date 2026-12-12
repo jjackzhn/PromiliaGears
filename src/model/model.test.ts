@@ -618,8 +618,8 @@ describe('buff tags', () => {
 
   it('keeps target debuffs as a separate blue tag', () => {
     expect(
-      labels('命中后使敌方防御力降低20%，持续6秒', { kind: 'enemyDef' }),
-    ).toEqual(['短时触发（6s）', '目标减益'])
+      labels('施放星鸣技后使敌方防御力降低20%，持续10秒', { kind: 'enemyDef' }),
+    ).toEqual(['短时触发（10s）', '目标减益'])
   })
 
   it('uses a separate green entrance tag', () => {
@@ -653,15 +653,24 @@ describe('buff tags', () => {
     ).toEqual(['可永续'])
     expect(
       labels('造成火属性伤害后，火伤提高10%，持续12秒'),
-    ).toEqual(['短时触发（12s）'])
+    ).toEqual([])
   })
 
-  it('leaves break-stance triggers for later review', () => {
+  it('marks break-stance triggers without judging duration', () => {
     expect(
       labelsFor(
         '破坏敌方架势槽后，全队攻击力提高15%，持续24秒',
         character('102001'),
       ),
-    ).toEqual(['短时触发（24s）'])
+    ).toEqual(['失衡'])
+  })
+
+  it('shows no tag when the uptime is genuinely unclear', () => {
+    expect(
+      labelsFor(
+        '获得「风息」效果时，超限强度提高150点，持续15秒',
+        character('102001'),
+      ),
+    ).toEqual([])
   })
 })
