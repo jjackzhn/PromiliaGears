@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
 import { classifyEffectTags } from './buffTags'
-import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, newStats, scoreFast } from './stats'
+import {
+  ALL_ELEMENT_INDEX,
+  comboDamage,
+  ELEMENT_NAMES,
+  finalStats,
+  IDX,
+  newStats,
+  scoreFast,
+} from './stats'
 import {
   providedBuffViews,
   solveTeam,
@@ -335,7 +343,8 @@ describe('optimizer', () => {
       level: 100,
       mode: 'max',
     })
-    expect(result.combos).toBe(1_440_000)
+    expect(result.combos).toBeGreaterThan(0)
+    expect(result.combos).toBeLessThan(1_440_000)
     expect(result.candidates).toHaveLength(5)
     expect(result.candidates[0].items).toHaveLength(5)
     expect(result.candidates[0].score).toBeGreaterThan(0)
@@ -352,6 +361,64 @@ describe('optimizer', () => {
       result.candidates.some((candidate) =>
         candidate.equippedSets.some((entry) => entry.pieces === 1),
       ),
+    ).toBe(true)
+  }, 60_000)
+
+  it('drops off-element equipment but keeps neutral parts', () => {
+    const result = optimize(dataset, {
+      characterId: '101003',
+      grade: 0,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const allowed = new Set(['火', '木'])
+    for (const candidate of [...result.candidates, ...result.diverse]) {
+      for (const { item } of candidate.items) {
+        for (const main of item.main) {
+          const element = ELEMENT_NAMES[main.stat]
+          if (element) expect(allowed.has(element)).toBe(true)
+        }
+      }
+    }
+    expect(
+      result.candidates.some((candidate) =>
+        candidate.items.some(({ item }) =>
+          item.main.every((main) => !ELEMENT_NAMES[main.stat]),
+        ),
+      ),
+    ).toBe(true)
+    expect(
+      new Set(
+        result.diverse.flatMap((candidate) =>
+          candidate.setBonuses
+            .filter((bonus) => bonus.pieces >= 4)
+            .map((bonus) => bonus.setId),
+        ),
+      ).size,
+    ).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('keeps every eligible four-piece set in the team candidate pool', () => {
+    const ids = ['红宝石', '姬瑟贝露', '璐璐卡'].map(
+      (name) => dataset.characters.find((entry) => entry.name === name)!.id,
+    )
+    const solved = solveTeam(
+      dataset,
+      ids.map((id) => ({
+        characterId: id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max' as const,
+      })),
+    )
+    const set = dataset.sets.find((entry) => entry.name === '愈伤的慈悲')!
+    const hasFourPiece = (candidate: Candidate) =>
+      candidate.setBonuses.some((bonus) => bonus.setId === set.id && bonus.pieces >= 4)
+    expect(solved.members[2].result.diverse.some(hasFourPiece)).toBe(true)
+    expect(
+      solved.solutions.some((solution) => hasFourPiece(solution.members[2].candidate)),
     ).toBe(true)
   }, 60_000)
 

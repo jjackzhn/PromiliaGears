@@ -319,6 +319,37 @@ type ScoreStats = ((
   display?: (stats: Float64Array, setCounts: Uint8Array) => number
 }
 
+interface ScanSeed {
+  score: number
+  stats: Float64Array
+  armorIndex: number
+  accessoryIndex: number
+}
+
+/**
+ * Element damage on an equipment part may be a main stat or a structured
+ * affix effect.  A part with no element damage is neutral and must stay
+ * eligible; only parts that actually carry an off-element bonus are dropped.
+ */
+function itemHasAllowedElements(item: Equipment, allowed: Set<string>): boolean {
+  for (const main of item.main) {
+    const element = ELEMENT_NAMES[main.stat]
+    if (element && main.value !== 0 && !allowed.has(element)) return false
+  }
+  for (const entry of item.entries) {
+    for (const [stat, value] of Object.entries(entry.attrs ?? {})) {
+      const element = ELEMENT_NAMES[stat]
+      if (element && value !== 0 && !allowed.has(element)) return false
+    }
+    for (const effect of entry.effects ?? []) {
+      if (effect.kind !== 'stat' || !effect.stat || effect.value === 0) continue
+      const element = ELEMENT_NAMES[effect.stat]
+      if (element && !allowed.has(element)) return false
+    }
+  }
+  return true
+}
+
 export function optimize(
   dataset: Dataset,
   request: OptimizeRequest,
@@ -337,25 +368,22 @@ export function optimize(
   const mode: OptimizeMode = request.mode
 
   const rawSlots = equipmentBySlot(dataset)
-  // Supports currently prefer their own elemental mains for display sanity.
-  // Revisit once a rotation-based recharge model can price off-element ER gear.
-  const allowedEquipmentElements = request.equipmentElements?.length
-    ? new Set(request.equipmentElements)
-    : null
-  const slots = allowedEquipmentElements
-    ? (Object.fromEntries(
-        Object.entries(rawSlots).map(([slot, list]) => {
-          const filtered = list.filter((item) =>
-            item.main.every((main) => {
-              const element: string | undefined = ELEMENT_NAMES[main.stat]
-              return !element || allowedEquipmentElements.has(element)
-            }),
-          )
-          // Never strand a slot without candidates; fall back to the full pool.
-          return [slot, filtered.length ? filtered : list]
-        }),
-      ) as Record<number, Equipment[]>)
-    : rawSlots
+  const allowedEquipmentElements = new Set(
+    [character.mainElement, character.subElement].filter(
+      (element): element is string => Boolean(element),
+    ),
+  )
+  const slots = Object.fromEntries(
+    Object.entries(rawSlots).map(([slot, list]) => {
+      const filtered = list.filter((item) =>
+        itemHasAllowedElements(item, allowedEquipmentElements),
+      )
+      if (!filtered.length) {
+        throw new Error(`角色「${character.name}」没有元素匹配的${slot}部位`)
+      }
+      return [slot, filtered]
+    }),
+  ) as Record<number, Equipment[]>
   const setIndex = new Map(dataset.sets.map((set, index) => [set.id, index]))
   const entryIndex = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
   const maxLevels = Uint8Array.from(dataset.entryTables.map((table) => table.maxLevel))
@@ -505,6 +533,7 @@ export function optimize(
   const topStats: Float64Array[] = []
   const topArmor: number[] = []
   const topAcc: number[] = []
+  const bestFourPiece = new Map<string, ScanSeed>()
 
   let done = 0
   let lastReport = 0
@@ -527,6 +556,21 @@ export function optimize(
       const score = scoreStats
         ? scoreStats(combined, counts)
         : scoreFast(combined, character, level)
+
+      for (let s = 0; s < counts.length; s += 1) {
+        if (counts[s] < 4) continue
+        const setId = dataset.sets[s]?.id
+        if (!setId) continue
+        const previous = bestFourPiece.get(setId)
+        if (!previous || score > previous.score) {
+          bestFourPiece.set(setId, {
+            score,
+            stats: Float64Array.from(combined),
+            armorIndex: ai,
+            accessoryIndex: bi,
+          })
+        }
+      }
 
       if (topScores.length < TOP_KEEP || score > topScores[topScores.length - 1]) {
         let position = topScores.length
@@ -554,9 +598,9 @@ export function optimize(
   }
   onProgress?.(total, total)
 
-  const toCandidate = (rank: number): Candidate => {
-    const armorCombo = armor[topArmor[rank]]
-    const accessoryCombo = accessories[topAcc[rank]]
+  const toCandidate = (seed: ScanSeed): Candidate => {
+    const armorCombo = armor[seed.armorIndex]
+    const accessoryCombo = accessories[seed.accessoryIndex]
     const equipped = [...armorCombo.items, ...accessoryCombo.items]
     const items: SlotItem[] = equipped.map((item) => ({
       slot: item.slot,
@@ -578,7 +622,7 @@ export function optimize(
       .map((entry) => `${entry.setId}x${entry.pieces}`)
       .sort()
       .join('|')
-    const stats = topStats[rank]
+    const stats = seed.stats
     const teamScore = scoreStats?.display?.(stats, itemCounts)
     const damage = damageOf(stats, character, level)
     const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
@@ -595,7 +639,7 @@ export function optimize(
       setBonuses,
     )
     return {
-      score: topScores[rank],
+      score: seed.score,
       teamScore,
       items,
       entries,
@@ -616,7 +660,14 @@ export function optimize(
     }
   }
 
-  const ranked: Candidate[] = topScores.map((_, index) => toCandidate(index))
+  const ranked: Candidate[] = topScores.map((_, index) =>
+    toCandidate({
+      score: topScores[index],
+      stats: topStats[index],
+      armorIndex: topArmor[index],
+      accessoryIndex: topAcc[index],
+    }),
+  )
   const seen = new Set<string>()
   const chosen: Candidate[] = []
   for (const candidate of ranked) {
@@ -636,6 +687,7 @@ export function optimize(
   return {
     candidates: chosen,
     top: ranked.slice(0, 20),
+    diverse: [...bestFourPiece.values()].map((seed) => toCandidate(seed)),
     combos: total,
     elapsedMs: performance.now() - started,
   }

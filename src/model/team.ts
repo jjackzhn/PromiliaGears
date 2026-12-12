@@ -20,7 +20,6 @@ import {
   PERMANENT_TAG,
   TARGET_TAG,
 } from './buffTags'
-import { characterElements } from './loadout'
 import { optimize } from './optimize'
 import {
   ALL_ELEMENT_INDEX,
@@ -980,10 +979,20 @@ function enumerateSolutions(
   builds: TeamMemberBuild[],
   results: OptimizeResponse[],
   limit = 5,
+  includeFourPieceCoverage = true,
 ): TeamSolution[] {
   const pools = builds.map((build, index) => {
-    const candidates = results[index]?.candidates
-    return candidates?.length ? candidates : [build.candidate]
+    const result = results[index]
+    const seen = new Set<string>()
+    const candidates = [
+      ...(result?.candidates ?? []),
+      ...(includeFourPieceCoverage ? (result?.diverse ?? []) : []),
+    ].filter((candidate) => {
+      if (seen.has(candidate.signature)) return false
+      seen.add(candidate.signature)
+      return true
+    })
+    return candidates.length ? candidates : [build.candidate]
   })
   const ranked: Array<{ candidates: Candidate[]; damage: number }> = []
   const walk = (depth: number, picked: Candidate[]) => {
@@ -1112,15 +1121,6 @@ const isSupport = (character: Character): boolean =>
   character.profession === '增幅' || character.profession === '赋予'
 
 /** Accessory elemental mains are self-only; supports keep only their own elements. */
-function equipmentRequest(
-  request: OptimizeRequest,
-  character: Character,
-): OptimizeRequest {
-  return isSupport(character)
-    ? { ...request, equipmentElements: [...characterElements(character)] }
-    : request
-}
-
 /**
  * Coordinate descent: solve supports first, then let the damage dealers see
  * the support builds.  Supports' own value is already the team total, so one
@@ -1144,7 +1144,7 @@ export function solveTeam(
     const member = members[0]
     const result = optimize(
       dataset,
-      equipmentRequest(member.request, member.character),
+      member.request,
       (done, total) => onProgress?.(0, done, total),
     )
     const candidate = result.candidates[0]
@@ -1153,7 +1153,7 @@ export function solveTeam(
       character: member.character,
       candidate,
     }
-    const solutions = enumerateSolutions(dataset, [build], [result])
+    const solutions = enumerateSolutions(dataset, [build], [result], 5, false)
     return {
       solutions,
       members: [
@@ -1190,7 +1190,7 @@ export function solveTeam(
     const member = members[i]
     const result = optimize(
       dataset,
-      equipmentRequest(member.request, member.character),
+      member.request,
       (done, total) => onProgress?.(i, done, total),
     )
     results[i] = result
@@ -1210,7 +1210,7 @@ export function solveTeam(
     const scorer = makeScorer(dataset, fixed, member.character, member.request)
     const result = optimize(
       dataset,
-      equipmentRequest(member.request, member.character),
+      member.request,
       (done, total) => onProgress?.(index, done, total),
       scorer,
     )

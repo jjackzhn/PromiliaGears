@@ -424,8 +424,6 @@ export type OptimizeMode = 'max' | 'stable'
 export interface OptimizeRequest {
   characterId: string
   grade: number
-  /** Restrict elemental main stats to these elements; 无 also counts as an element. */
-  equipmentElements?: string[]
   soulId: string | null
   soulStar?: number
   level: number
@@ -437,6 +435,8 @@ export interface OptimizeRequest {
 export interface OptimizeResponse {
   candidates: Candidate[]
   top: Candidate[]
+  /** Best candidate for every four-piece set, kept for team combination coverage. */
+  diverse: Candidate[]
   combos: number
   elapsedMs: number
 }
