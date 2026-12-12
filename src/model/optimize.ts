@@ -24,6 +24,7 @@ import {
 } from './loadout'
 import {
   addEffects,
+  addOutOfCombatMap,
   comboDamage,
   damageOf,
   ELEMENT_NAMES,
@@ -434,6 +435,26 @@ export function optimize(
   }
 
   const setCache = new Map<number, Float64Array>()
+  const staticOutPct = new Set(['1001', '1003', '1005'])
+  const addSetBundle = (
+    stats: Float64Array,
+    effects: Effect[],
+  ): void => {
+    for (const effect of effects) {
+      if (
+        effect.kind === 'stat' &&
+        effect.stat &&
+        staticOutPct.has(effect.stat) &&
+        effect.condition === 'self' &&
+        !effect.triggered
+      ) {
+        const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+        addOutOfCombatMap(stats, { [effect.stat]: effect.value * stacks })
+      } else {
+        addEffects(stats, [effect], mode, allowedElements)
+      }
+    }
+  }
   const setStatsFor = (counts: Uint8Array): Float64Array => {
     let key = 0
     for (let i = 0; i < counts.length; i += 1) key = key * 5 + Math.min(counts[i], 4)
@@ -445,7 +466,7 @@ export function optimize(
       const set = dataset.sets[i]
       for (const effect of set.effects) {
         if (effect.pieces <= counts[i]) {
-          addEffects(stats, effect.effects, mode, allowedElements)
+          addSetBundle(stats, effect.effects)
         }
       }
     }

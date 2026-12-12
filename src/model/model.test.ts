@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
 import { classifyEffectTags } from './buffTags'
-import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, scoreFast } from './stats'
+import { ALL_ELEMENT_INDEX, comboDamage, finalStats, IDX, newStats, scoreFast } from './stats'
 import {
   providedBuffViews,
   solveTeam,
@@ -101,7 +101,7 @@ describe('equipment stats', () => {
   it('reads both legendary main stats', () => {
     const item = dataset.equipment.find((entry) => entry.id === '1460311')!
     const stats = equipmentMainStats(item)
-    expect(stats[IDX['1001']]).toBeCloseTo(30, 5) // 1001 attack %
+    expect(stats[IDX['11001']]).toBeCloseTo(30, 5) // out-of-combat attack %
     expect(stats[IDX['58']]).toBeCloseTo(36, 5) // 58 lightning damage
   })
 
@@ -138,7 +138,7 @@ describe('equipment stats', () => {
     const index = dataset.entryTables.findIndex((table) => table.id === '1004')
     expect(levels[index]).toBe(10)
     const stats = sumEntryStats(entryLevelStats(dataset, 'max'), levels)
-    expect(stats[IDX['1003']]).toBeCloseTo(68, 5) // 坚守 Lv10 = DEF +68%
+    expect(stats[IDX['11003']]).toBeCloseTo(68, 5) // 坚守 Lv10 = out-of-combat DEF +68%
   })
 })
 
@@ -560,7 +560,7 @@ describe('optimizer', () => {
 })
 
 describe('buff tags', () => {
-  const cooldowns = { cooldowns: { 星鸣技: 20 } } as unknown as Character
+  const cooldowns = { cooldowns: { 星鸣技: 20, 星携技: 24 } } as unknown as Character
   const effect = (text: string, patch: Partial<Effect> = {}): Effect => ({
     kind: 'stat',
     stat: '1001',
@@ -672,5 +672,48 @@ describe('buff tags', () => {
         character('102001'),
       ),
     ).toEqual([])
+  })
+
+  it('uses the healer star-skill cooldown for healing-triggered buffs', () => {
+    expect(
+      labels('携带者进行治疗后，受治疗角色攻击力提高15%，持续30秒', {
+        stat: '1001',
+        condition: 'onHeal',
+      }),
+    ).toEqual(['可永续'])
+  })
+})
+
+describe('three-stage panel', () => {
+  it('applies out-of-combat percent before in-combat percent', () => {
+    const stats = newStats()
+    stats[IDX['1']] = 100
+    stats[IDX['11001']] = 100
+    stats[IDX['1001']] = 50
+    expect(finalStats(stats).atk).toBeCloseTo(300, 5)
+  })
+
+  it('moves equipment main ATK% into the out-of-combat pool', () => {
+    const item = dataset.equipment.find((entry) => entry.id === '1460311')
+    expect(item).toBeDefined()
+    const stats = equipmentMainStats(item!)
+    expect(stats[IDX['11001']]).toBeCloseTo(30, 5)
+    expect(stats[IDX['1001']]).toBeCloseTo(0, 5)
+  })
+})
+
+describe('healing team set', () => {
+  it('propagates the healed-target attack buff and marks it sustainable', () => {
+    const lulu = character('108002')
+    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, lulu, stats, {
+      grade: 6,
+      sets: [{ setId: '15', pieces: 4 }],
+    })
+    const buff = views.find(
+      (entry) => entry.label === '攻击%' && entry.value === '15%' && entry.source.includes('愈伤'),
+    )
+    expect(buff).toBeDefined()
+    expect(buff?.tags?.some((tag) => tag.label === '可永续')).toBe(true)
   })
 })

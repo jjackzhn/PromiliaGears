@@ -26,6 +26,8 @@ export const STAT_KEYS = [
   '229', '230', '231',
   '1001', '1003', '1005', '1229',
   '2001', '2003', '2005', '2229',
+  // Out-of-combat (second-stage) percentages for ATK / DEF / HP.
+  '11001', '11003', '11005',
 ] as const
 
 export const N_STATS = STAT_KEYS.length
@@ -79,7 +81,28 @@ export const RATIO_STATS = new Set([
   '51', '52', '53', '54', '55', '56', '57', '58', '59', '60',
   '125', '127', '129', '131', '133', '231',
   '1001', '1003', '1005', '1229',
+  '11001', '11003', '11005',
 ])
+
+/**
+ * Equipment affixes and main stats, plus soul sub-stats, put their ATK/DEF/HP
+ * percentages into the out-of-combat (second-stage) pool.  Combat effects keep
+ * using 1001/1003/1005.
+ */
+export function outOfCombatStat(stat: string): string {
+  if (stat === '1001') return '11001'
+  if (stat === '1003') return '11003'
+  if (stat === '1005') return '11005'
+  return stat
+}
+
+export function addOutOfCombatMap(
+  stats: Float64Array,
+  map: Record<string, number> | undefined | null,
+): void {
+  if (!map) return
+  for (const [stat, raw] of Object.entries(map)) addRaw(stats, outOfCombatStat(stat), raw)
+}
 
 export function newStats(): Float64Array {
   return new Float64Array(N_TOTAL)
@@ -160,14 +183,29 @@ export function addEffects(
   for (const effect of effects) addEffect(stats, effect, mode, allowedElements)
 }
 
-function total(raw: number, percent: number, flat: number): number {
-  return raw * (1 + percent / 100) + flat
+function staged(raw: number, outPct: number, outFlat: number, inPct: number): number {
+  return (raw * (1 + outPct / 100) + outFlat) * (1 + inPct / 100)
 }
 
 export function finalStats(stats: Float64Array): FinalStats {
-  const atk = total(stats[IDX['1']], stats[IDX['1001']], stats[IDX['2001']])
-  const def = total(stats[IDX['3']], stats[IDX['1003']], stats[IDX['2003']])
-  const hp = total(stats[IDX['5']], stats[IDX['1005']], stats[IDX['2005']])
+  const atk = staged(
+    stats[IDX['1']],
+    stats[IDX['11001']],
+    stats[IDX['2001']],
+    stats[IDX['1001']],
+  )
+  const def = staged(
+    stats[IDX['3']],
+    stats[IDX['11003']],
+    stats[IDX['2003']],
+    stats[IDX['1003']],
+  )
+  const hp = staged(
+    stats[IDX['5']],
+    stats[IDX['11005']],
+    stats[IDX['2005']],
+    stats[IDX['1005']],
+  )
   const overload = stats[IDX['229']] * (1 + stats[IDX['1229']] / 100) + stats[IDX['2229']]
   const elements: Record<string, number> = {}
   for (let id = 52; id <= 60; id += 1) {
@@ -613,9 +651,24 @@ export function comboDamage(
  * Keep the two implementations in sync when the damage formula changes.
  */
 export function scoreFast(stats: Float64Array, character: Character, level: number): number {
-  const atk = total(stats[IDX['1']], stats[IDX['1001']], stats[IDX['2001']])
-  const def = total(stats[IDX['3']], stats[IDX['1003']], stats[IDX['2003']])
-  const hp = total(stats[IDX['5']], stats[IDX['1005']], stats[IDX['2005']])
+  const atk = staged(
+    stats[IDX['1']],
+    stats[IDX['11001']],
+    stats[IDX['2001']],
+    stats[IDX['1001']],
+  )
+  const def = staged(
+    stats[IDX['3']],
+    stats[IDX['11003']],
+    stats[IDX['2003']],
+    stats[IDX['1003']],
+  )
+  const hp = staged(
+    stats[IDX['5']],
+    stats[IDX['11005']],
+    stats[IDX['2005']],
+    stats[IDX['1005']],
+  )
   const overload = stats[IDX['229']] * (1 + stats[IDX['1229']] / 100) + stats[IDX['2229']]
   const critRate = Math.min(1, Math.max(0, stats[IDX['7']] / 100))
   const critDmg = Math.max(1, stats[IDX['8']] / 100)

@@ -23,7 +23,11 @@ export function isTargetEffect(kind: EffectKind): boolean {
 
 function skillCooldown(text: string, character: Character): number {
   const category = SKILL_CATEGORIES.find((entry) => text.includes(entry))
-  return category ? (character.cooldowns?.[category] ?? 0) : 0
+  if (category) return character.cooldowns?.[category] ?? 0
+  // Healing-triggered buffs (e.g. 愈伤 4pc on 璐璐卡) are refreshed by the
+  // healer's star-skill loop, not by a named damage skill in the text.
+  if (/治疗/.test(text)) return character.cooldowns?.['星携技'] ?? 0
+  return 0
 }
 
 function durationOf(text: string): number | undefined {

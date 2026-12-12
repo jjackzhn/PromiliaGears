@@ -1,5 +1,5 @@
 import type { Character, Dataset, Equipment, OptimizeMode, Soul } from './types'
-import { addEffects, addRawMap, newStats, N_TOTAL } from './stats'
+import { addEffects, addOutOfCombatMap, addRawMap, newStats, N_TOTAL } from './stats'
 
 /** Elements the character can actually deal, used to gate element-triggered buffs. */
 export function characterElements(character: Character): Set<string> {
@@ -55,7 +55,7 @@ export function soulStats(
 
   for (const [stat, values] of Object.entries(soul.attrs)) {
     const index = Math.max(0, Math.min(values.length - 1, Math.round(level) - 1))
-    addRawMap(stats, { [stat]: values[index] })
+    addOutOfCombatMap(stats, { [stat]: values[index] })
   }
 
   for (const rank of soul.ranks) {
@@ -80,7 +80,7 @@ export function soulStats(
  */
 export function equipmentMainStats(item: Equipment): Float64Array {
   const stats = newStats()
-  for (const main of item.main) addRawMap(stats, { [main.stat]: main.value })
+  for (const main of item.main) addOutOfCombatMap(stats, { [main.stat]: main.value })
   return stats
 }
 
@@ -94,7 +94,7 @@ export function entryLevelStats(
   return dataset.entryTables.map((table) =>
     table.levels.map((level) => {
       const stats = newStats()
-      addRawMap(stats, level.attrs)
+      addOutOfCombatMap(stats, level.attrs)
       addEffects(stats, level.effects, mode, allowedElements)
       return stats
     }),

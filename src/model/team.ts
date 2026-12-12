@@ -429,7 +429,7 @@ function effectOps(
   character: Character,
 ): BuffOp[] {
   const text = effect.text ?? ''
-  if (!/全队|主控角色|队友/.test(text)) return []
+  if (!/全队|主控角色|队友|受治疗角色|受到治疗/.test(text)) return []
   const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
   const delta = effect.value * stacks
   const mainOnly = text.includes('主控角色') && !text.includes('全队')
@@ -526,7 +526,7 @@ function setTeamOps(
             dataset,
             effect,
             `套装·${set.name} ${bundle.pieces}件`,
-            true,
+            effect.condition === 'self',
             character,
           ).map((op) => ({ ...op, setId: set.id })),
         )
