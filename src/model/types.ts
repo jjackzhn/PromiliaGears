@@ -82,6 +82,8 @@ export interface ComboConditional {
   kind: 'elementBonus' | 'multiplier'
   element?: string
   value: number
+  /** Optional per-skill-level additive multiplier; overrides ``value`` at that level. */
+  multiplierValues?: number[]
   label: string
 }
 

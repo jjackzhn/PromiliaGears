@@ -3,6 +3,7 @@ import type {
   Character,
   CharacterCombo,
   ComboBuffView,
+  ComboConditional,
   ComboDamageResult,
   ComboElementDamage,
   ComboFactors,
@@ -571,6 +572,8 @@ export function comboDamage(
     ([[character.mainElement, 1]] as [string, number][])
   const elements = normalizeElements(combo.elements, fallbackElements)
   const conditionals = combo.conditionals ?? []
+  const conditionalValue = (entry: ComboConditional): number =>
+    entry.multiplierValues?.[index] ?? entry.value
   const multIndex = MULT_INDEX[combo.category]
   const categoryMultiplier = multIndex === undefined ? 1 : 1 + stats[multIndex] / 100
   const basisValue =
@@ -630,12 +633,15 @@ export function comboDamage(
 
   const globalAdd = conditionals
     .filter((entry) => entry.kind === 'multiplier' && !entry.element)
-    .reduce((sum, entry) => sum + entry.value, 0)
+    .reduce((sum, entry) => sum + conditionalValue(entry), 0)
   const elementAdds = new Map<string, number>()
   const elementBonuses = new Map<string, number>()
   for (const entry of conditionals) {
     if (entry.kind === 'multiplier' && entry.element) {
-      elementAdds.set(entry.element, (elementAdds.get(entry.element) ?? 0) + entry.value)
+      elementAdds.set(
+        entry.element,
+        (elementAdds.get(entry.element) ?? 0) + conditionalValue(entry),
+      )
     }
     if (entry.kind === 'elementBonus' && entry.element) {
       elementBonuses.set(

@@ -259,6 +259,32 @@ describe('skill combos', () => {
     ])
   })
 
+  it('lists 104001 ghost-hand follow-ups with level-specific dark-mark conditionals', () => {
+    const hero = character('104001')
+    const ghost = (hero.combos ?? []).filter((entry) => entry.id.includes('-ghost'))
+    expect(
+      ghost.map((entry) => [
+        entry.id,
+        entry.name,
+        entry.category,
+        entry.multipliers[0],
+        entry.multipliers.at(-1),
+      ]),
+    ).toEqual([
+      ['104001-normal-ghost3', '普攻 · 第三段·鬼手协同（4层业火）', '普攻', 330, 693],
+      ['104001-normal-ghost4', '普攻 · 第四段·鬼手协同（1层业火）', '普攻', 60, 126],
+      ['104001-normal-ghost5', '普攻 · 第五段·鬼手协同（1层业火）', '普攻', 60, 126],
+    ])
+    expect(ghost.every((entry) => entry.markCost === 0)).toBe(true)
+    expect(ghost[0].conditionals?.[0].multiplierValues?.[0]).toBe(165)
+    expect(ghost[0].conditionals?.[0].multiplierValues?.at(-1)).toBe(346.5)
+    expect(hero.passives.flatMap((passive) => passive.effects)).toEqual([])
+
+    const stats = characterStats(hero, 0, 100, 'max')
+    expect(comboDamage(stats, hero, 100, ghost[0], 1).fullMultiplier).toBeCloseTo(495, 4)
+    expect(comboDamage(stats, hero, 100, ghost[0], 12).fullMultiplier).toBeCloseTo(1039.5, 4)
+  })
+
   it('keeps generated mark types and counts', () => {
     const jiser = combo('112001', '女仆的问候礼')
     expect(jiser.markGain).toBe(2)

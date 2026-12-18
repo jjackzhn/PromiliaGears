@@ -225,6 +225,11 @@ function validateCombo(value: unknown, path: string): void {
       fail(`${p}.element`, 'unknown element')
     }
     num(conditional.value, `${p}.value`)
+    if ('multiplierValues' in conditional) {
+      arr(conditional.multiplierValues, `${p}.multiplierValues`, 12, 12).forEach(
+        (value, valueIndex) => num(value, `${p}.multiplierValues[${valueIndex}]`),
+      )
+    }
     str(conditional.label, `${p}.label`, 0, 300)
   })
 }
