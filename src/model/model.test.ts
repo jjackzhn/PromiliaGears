@@ -1,0 +1,1139 @@
+import { describe, expect, it } from 'vitest'
+import datasetJson from '../../public/data/dataset.json'
+import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
+import { breakWindowCoverage, classifyEffectTags } from './buffTags'
+import {
+  addEffect,
+  ALL_ELEMENT_INDEX,
+  comboDamage,
+  ELEMENT_NAMES,
+  finalStats,
+  IDX,
+  levelSuppression,
+  newStats,
+  scoreFast,
+  targetDefense,
+} from './stats'
+import {
+  providedBuffViews,
+  solveTeam,
+  supportOps,
+  supportThresholds,
+  teamDamage,
+} from './team'
+import {
+  characterStats,
+  combinedEntryLevels,
+  entryLevelStats,
+  equipmentMainStats,
+  soulElementCompatible,
+  soulStats,
+  sumEntryStats,
+} from './loadout'
+import { optimize } from './optimize'
+
+const dataset = datasetJson as unknown as Dataset
+
+function character(id: string): Character {
+  const found = dataset.characters.find((item) => item.id === id)
+  if (!found) throw new Error(`missing character ${id}`)
+  return found
+}
+
+function soul(id: string): Soul {
+  const found = dataset.souls.find((item) => item.id === id)
+  if (!found) throw new Error(`missing soul ${id}`)
+  return found
+}
+
+describe('character panel', () => {
+  it('reproduces 寒悠悠 Lv100 rank 12 grade 0', () => {
+    const stats = finalStats(characterStats(character('101003'), 0, 100, 'max'))
+    expect(stats.atk).toBeCloseTo(979.03, 1)
+    expect(stats.hp).toBeCloseTo(5324.84, 1)
+    expect(stats.overload).toBeCloseTo(682, 1)
+  })
+
+  it('applies soul flat stats and grade-0 skill', () => {
+    const stats = finalStats(soulStats(soul('10149'), 100, 'max'))
+    expect(stats.atk).toBeCloseTo(492, 1)
+    expect(stats.hp).toBeCloseTo(2592, 1)
+    // 4★ soul at max star: panel 205 overload × (1 + 14% in-combat overload)
+    expect(stats.overload).toBeCloseTo(233.7, 1)
+  })
+
+  it('layers panel-fixed and in-combat-fixed overload around the in-combat percentage', () => {
+    const stats = newStats()
+    stats[IDX['229']] = 200
+    stats[IDX['2229']] = 100
+    stats[IDX['1229']] = 20
+    expect(finalStats(stats).overload).toBeCloseTo(360, 5)
+
+    addEffect(
+      stats,
+      {
+        kind: 'stat',
+        stat: '2229',
+        value: 100,
+        condition: 'self',
+        stacks: 1,
+        triggered: true,
+        text: '触发后超限强度提高100点',
+      },
+      'max',
+    )
+    expect(finalStats(stats).overload).toBeCloseTo(460, 5)
+
+    addEffect(
+      stats,
+      {
+        kind: 'stat',
+        stat: '2229',
+        value: 100,
+        condition: 'self',
+        stacks: 1,
+        triggered: false,
+        source: 'grade:test:3',
+        text: '超限强度提高100点',
+      },
+      'max',
+    )
+    expect(finalStats(stats).overload).toBeCloseTo(580, 5)
+  })
+
+  it('does not double count grade attributes already present in attrs', () => {
+    const stats = finalStats(characterStats(character('101003'), 5, 100, 'max'))
+    expect(stats.hp).toBeCloseTo(5924.84, 1)
+  })
+
+  it('excludes triggered passives in stable mode', () => {
+    const max = finalStats(characterStats(character('101003'), 0, 100, 'max'))
+    const stable = finalStats(characterStats(character('101003'), 0, 100, 'stable'))
+    expect(max.elements['火']).toBeCloseTo(0.1, 3)
+    expect(stable.elements['火']).toBeCloseTo(0, 3)
+  })
+
+  it('stops at rank IX for the Lv100 rank-IX stage', () => {
+    const full = finalStats(characterStats(character('101003'), 0, 100, 'max', 12))
+    const rankNine = finalStats(characterStats(character('101003'), 0, 100, 'max', 9))
+    expect(rankNine.atk).toBeLessThan(full.atk)
+    expect(rankNine.hp).toBeLessThan(full.hp)
+  })
+
+  it('uses the selected soul star grade', () => {
+    const dark = character('101014')
+    const zero = finalStats(soulStats(soul('10083'), 100, 'max', dark, 0))
+    const four = finalStats(soulStats(soul('10083'), 100, 'max', dark, 4))
+    expect(zero.atk).toBeCloseTo(635 * 1.22, 0)
+    expect(four.atk).toBeCloseTo(635 * 1.44, 0)
+  })
+
+  it('gates element-triggered soul buffs', () => {
+    const fire = character('101003') // 火 / 木
+    const dark = character('101014') // 冰 / 暗
+    const fireStats = finalStats(soulStats(soul('10083'), 100, 'max', fire))
+    const darkStats = finalStats(soulStats(soul('10083'), 100, 'max', dark))
+    expect(fireStats.atk).toBeCloseTo(635, 0)
+    expect(darkStats.atk).toBeCloseTo(635 * 1.22, 0)
+    expect(soulElementCompatible(soul('10083'), fire)).toBe(false)
+    expect(soulElementCompatible(soul('10083'), dark)).toBe(true)
+  })
+})
+
+describe('target defense', () => {
+  it('scales with the input level', () => {
+    expect(targetDefense(60)).toBe(800)
+    expect(targetDefense(90)).toBe(950)
+    expect(targetDefense(100)).toBe(1000)
+  })
+
+  it('suppresses under-leveled attackers against a higher target', () => {
+    expect(levelSuppression(60, 100)).toBeCloseTo(0.96 ** 40, 10)
+    expect(levelSuppression(100, 60)).toBe(1)
+  })
+})
+
+describe('dataset scope', () => {
+  it('only ships 4/5-star souls and 5-star equipment', () => {
+    expect(dataset.souls).toHaveLength(57)
+    expect(dataset.souls.every((entry) => entry.rarity >= 4)).toBe(true)
+    expect(dataset.equipment.every((entry) => entry.rarity === 5)).toBe(true)
+  })
+
+  it('includes the hero and souls added in resource version 35377333', () => {
+    expect(dataset.characters).toHaveLength(24)
+    expect(dataset.characters.find((entry) => entry.id === '104001')).toMatchObject({
+      name: '源千代',
+      rarity: 5,
+      profession: '爆发',
+      mainElement: '暗',
+      signatureSoulId: '10164',
+      fourStarSignatureSoulId: '10086',
+    })
+    expect(
+      dataset.souls
+        .filter((entry) => ['10086', '10148', '10164'].includes(entry.id))
+        .map((entry) => [entry.id, entry.name, entry.rarity]),
+    ).toEqual([
+      ['10086', '庭有时雨', 4],
+      ['10148', '不思议集市', 4],
+      ['10164', '斩尽妖影', 5],
+    ])
+  })
+})
+
+describe('equipment stats', () => {
+  it('reads both legendary main stats', () => {
+    const item = dataset.equipment.find((entry) => entry.id === '1460311')!
+    const stats = equipmentMainStats(item)
+    expect(stats[IDX['11001']]).toBeCloseTo(30, 5) // out-of-combat attack %
+    expect(stats[IDX['58']]).toBeCloseTo(36, 5) // 58 lightning damage
+  })
+
+  it('keeps only the final level of each affix on a piece', () => {
+    const item = dataset.equipment.find((entry) => entry.id === '1460111')!
+    expect(item.entries.map((entry) => [entry.name, entry.level])).toEqual([
+      ['坚守', 6],
+      ['超限强度', 4],
+    ])
+    const stats = equipmentMainStats(item)
+    // Legendary main stats are second-stage flat HP, not a first-stage 31.5% HP roll.
+    expect(stats[IDX['2005']]).toBeCloseTo(3150, 5)
+    expect(stats[IDX['5']]).toBeCloseTo(0, 5)
+  })
+
+  it('flags only affixes with a Lv10 extra passive', () => {
+    const flags = Object.fromEntries(
+      dataset.entryTables.map((table) => [table.id, table.hasLv10Passive]),
+    )
+    expect(flags['1001']).toBe(true) // 累势
+    expect(flags['1003']).toBe(true) // 壁立
+    expect(flags['1005']).toBe(true) // 生息
+    expect(flags['1007']).toBe(true) // 超限强度
+    expect(flags['1002']).toBe(false) // 猛击：纯数值成长
+    expect(flags['1004']).toBe(false) // 坚守：纯数值成长
+  })
+
+  it('sums affix levels across pieces and applies the Lv10 breakpoint', () => {
+    const top = dataset.equipment.find((entry) => entry.id === '1460111')! // 坚守 Lv6
+    const other = dataset.equipment.find((entry) => entry.id === '1460911')! // 坚守 Lv4
+    const { levels, entries } = combinedEntryLevels(dataset, [top, other])
+    const guard = entries.find((entry) => entry.id === '1004')!
+    expect(guard.level).toBe(10)
+    const index = dataset.entryTables.findIndex((table) => table.id === '1004')
+    expect(levels[index]).toBe(10)
+    const stats = sumEntryStats(entryLevelStats(dataset, 'max'), levels)
+    expect(stats[IDX['11003']]).toBeCloseTo(68, 5) // 坚守 Lv10 = out-of-combat DEF +68%
+  })
+})
+
+describe('skill combos', () => {
+  function combo(characterId: string, namePart: string) {
+    const found = character(characterId).combos?.find((entry) => entry.name.includes(namePart))
+    if (!found) throw new Error(`missing combo ${characterId} ${namePart}`)
+    return found
+  }
+
+  it('reads full-combo totals from the skill text', () => {
+    expect(combo('101003', '鸢回影').multipliers.at(-1)).toBe(798)
+    expect(combo('101010', '画扇春').multipliers.at(-1)).toBe(752)
+    expect(combo('101010', '画扇春').markGain).toBe(1)
+    expect(combo('103002', '灵感的火花').multipliers.at(-1)).toBe(189)
+    expect(combo('103002', '强化普攻').multipliers.at(-1)).toBe(1932)
+  })
+
+  it('uses the full-charge multiplier for 104001 and parses the new 10164 effects', () => {
+    expect(combo('104001', '重击').multipliers.at(-1)).toBe(557)
+    expect(combo('104001', '普攻').multipliers.at(-1)).toBe(1241)
+    const shadow = soul('10164')
+    expect(
+      shadow.grades[0].effects.map((effect) => [
+        effect.stat,
+        effect.value,
+        effect.stacks,
+        effect.requiredElements,
+      ]),
+    ).toEqual([
+      ['7', 5, 4, ['暗']],
+      ['8', 14, 4, ['暗']],
+    ])
+  })
+
+  it('keeps generated mark types and counts', () => {
+    const jiser = combo('112001', '女仆的问候礼')
+    expect(jiser.markGain).toBe(2)
+    expect(jiser.markGainParts).toEqual([
+      { element: '雷', count: 1 },
+      { element: '暗', count: 1 },
+    ])
+    expect(combo('107002', '森之祈愿').markGainParts).toEqual([
+      { element: '木', count: 1 },
+      { element: '风', count: 1 },
+    ])
+    expect(combo('199008', '肉垫冲击').markGainParts).toEqual([
+      { element: '光', count: 2 },
+      { element: '木', count: 1 },
+    ])
+    expect(combo('101010', '画扇春').markGainParts).toEqual([
+      { element: '风', count: 1 },
+    ])
+
+    const jiserResult = comboDamage(
+      characterStats(character('112001'), 0, 100, 'max'),
+      character('112001'),
+      100,
+      jiser,
+      12,
+    )
+    expect(jiserResult.markGainParts).toEqual(jiser.markGainParts)
+  })
+
+  it('applies the overload-crit expectation to mark riders', () => {
+    const hero = character('101010')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const ultimate = combo('101010', '世间缘')
+    const result = comboDamage(stats, hero, 100, ultimate, 12)
+    const final = finalStats(stats)
+    expect(result.overloadCritRate).toBeCloseTo(final.overloadCrit, 5)
+    expect(result.overloadCritMult).toBe(2)
+    expect(result.overloadCritFactor).toBeCloseTo(1 + final.overloadCrit, 5)
+
+    const boosted = new Float64Array(stats)
+    boosted[IDX['231']] += 5000
+    const boostedResult = comboDamage(boosted, hero, 100, ultimate, 12)
+    expect(boostedResult.overloadCritRate).toBeGreaterThan(result.overloadCritRate)
+    expect(boostedResult.markDamage).toBeGreaterThan(result.markDamage)
+  })
+
+  it('applies general damage bonuses once, not at 1/100 scale', () => {
+    const hero = character('101008')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const normal = combo('101008', '佩式拳掌')
+    const before = comboDamage(stats, hero, 100, normal, 12).baseDamage
+    const boosted = new Float64Array(stats)
+    boosted[IDX['21']] += 10
+    const after = comboDamage(boosted, hero, 100, normal, 12).baseDamage
+    expect(after / before).toBeCloseTo(1.1, 3)
+  })
+
+  it('labels base heavies, normal hit counts, and derived heavy notes', () => {
+    expect(combo('101008', '佩式拳掌').name).toBe('普攻 · 佩式拳掌（4段）')
+    expect(combo('109002', '流水贯石').name).toBe('普攻 · 流水贯石（6段）')
+    expect(combo('103002', '灵感的火花').name).toBe('普攻 · 灵感的火花（3段）')
+    expect(combo('101008', '基础').name).toBe('重击 · 基础')
+    expect(combo('109002', '基础').name).toBe('重击 · 基础')
+    expect(combo('107003', '第二型').note).toContain('普攻第二段后重击派生')
+    expect(combo('107003', '第三型').note).toContain('普攻第三/四段后重击派生')
+    expect(combo('109002', '第二型').note).toContain('满蓄力突刺派生')
+    expect(combo('101008', '强化').note).toContain('长按重击蓄力')
+  })
+
+  it('splits 阿比 heavy attack into base / second / third forms', () => {
+    const forms = character('107003').combos?.filter((entry) => entry.category === '重击') ?? []
+    expect(forms.map((entry) => entry.name)).toEqual([
+      '重击 · 基础',
+      '重击 · 第二型',
+      '重击 · 第三型',
+    ])
+    expect(forms.map((entry) => entry.multipliers.at(-1))).toEqual([252, 336, 1302])
+    expect(forms[2].markMax).toBe(2)
+  })
+
+  it('splits mixed elements and applies burst mark-hold conditionals', () => {
+    const pepe = character('101008')
+    const pepeStats = characterStats(pepe, 0, 100, 'max')
+    const ultimate = combo('101008', '佩佩元气弹')
+    const ultimateDamage = comboDamage(pepeStats, pepe, 100, ultimate, 12, [])
+    expect(ultimateDamage.elements.map((entry) => entry.element)).toEqual(['地', '光'])
+    expect(ultimateDamage.elements[0].share).toBeCloseTo(0.7169, 3)
+    expect(ultimateDamage.conditionals).toHaveLength(1)
+    expect(ultimateDamage.buffs.some((buff) => buff.source === '技能条件')).toBe(false)
+    expect(ultimateDamage.buffs.some((buff) => /持有\d+枚/.test(buff.label))).toBe(false)
+    expect(ultimateDamage.fullDamage).toBeGreaterThan(ultimateDamage.baseDamage)
+    expect(ultimateDamage.fullElements[0].damage).toBeGreaterThan(
+      ultimateDamage.elements[0].damage,
+    )
+
+    const heavy = combo('101008', '强化')
+    expect(heavy.multipliers.at(-1)).toBe(3035)
+    expect(heavy.elements.map((entry) => entry[0])).toEqual(['地', '光'])
+    const heavyDamage = comboDamage(pepeStats, pepe, 100, heavy, 12, [])
+    expect(heavyDamage.fullDamage).toBeGreaterThan(heavyDamage.baseDamage)
+
+    const xiaer = character('109002')
+    const second = combo('109002', '第二型')
+    const secondDamage = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      12,
+      [],
+    )
+    // Resource version 35377333 changed the mark-hold bonus from +630% to +210%.
+    expect(secondDamage.fullMultiplier).toBe(945)
+    expect(secondDamage.fullDamage).toBeGreaterThan(secondDamage.baseDamage)
+  })
+
+  it('adds overload damage for a full-mark cast but not for mark generation', () => {
+    const hero = character('107003')
+    const stats = characterStats(hero, 0, 100, 'max')
+    const third = combo('107003', '第三型')
+    const result = comboDamage(stats, hero, 100, third, 12)
+    expect(result.multiplier).toBe(1302)
+    expect(result.fullDamage).toBeGreaterThan(result.baseDamage)
+
+    const wind = character('101010')
+    const normal = combo('101010', '画扇春')
+    const normalResult = comboDamage(characterStats(wind, 0, 100, 'max'), wind, 100, normal, 12)
+    expect(normalResult.fullDamage).toBe(normalResult.baseDamage)
+    expect(normalResult.markGain).toBe(1)
+  })
+
+  it('settles each consumed mark with its own element', () => {
+    const tushan = character('101010')
+    const tushanStats = characterStats(tushan, 0, 100, 'max')
+    const ultimate = combo('101010', '世间缘')
+    const result = comboDamage(tushanStats, tushan, 100, ultimate, 12)
+    expect(result.markPlans).toHaveLength(1)
+    expect(result.markPlan.map((part) => `${part.count}${part.element}`)).toEqual([
+      '3风',
+      '3光',
+    ])
+    expect(result.markBreakdown).toHaveLength(2)
+    expect(result.markBreakdown.map((part) => part.element).sort()).toEqual(['光', '风'])
+    expect(
+      result.markBreakdown.reduce((sum, part) => sum + part.damage, 0),
+    ).toBeCloseTo(result.markDamage, 5)
+
+    const abi = character('107003')
+    const abiResult = comboDamage(
+      characterStats(abi, 0, 100, 'max'),
+      abi,
+      100,
+      combo('107003', '饿龙吐息'),
+      12,
+    )
+    expect(abiResult.markPlans).toHaveLength(2)
+    expect(abiResult.markPlan).toHaveLength(1)
+    expect(abiResult.markPlan[0].count).toBe(2)
+
+    const anise = character('112002')
+    const aniseResult = comboDamage(
+      characterStats(anise, 0, 100, 'max'),
+      anise,
+      100,
+      combo('112002', '治疗时间到'),
+      12,
+    )
+    expect(aniseResult.markDamage).toBe(0)
+    expect(aniseResult.fullDamage).toBeCloseTo(aniseResult.baseDamage, 5)
+  })
+})
+
+describe('optimizer', () => {
+  it('returns five distinct set signatures for a full run', () => {
+    const result = optimize(dataset, {
+      characterId: '101003',
+      grade: 0,
+      soulId: '10149',
+      level: 100,
+      mode: 'max',
+    })
+    expect(result.combos).toBeGreaterThan(0)
+    expect(result.combos).toBeLessThan(1_440_000)
+    expect(result.candidates).toHaveLength(5)
+    expect(result.candidates[0].items).toHaveLength(5)
+    expect(result.candidates[0].score).toBeGreaterThan(0)
+    expect(result.candidates[0].score).toBeGreaterThanOrEqual(result.candidates[1].score)
+    expect(result.candidates[0].signature).not.toBe(result.candidates[1].signature)
+    for (const candidate of result.candidates) {
+      expect(candidate.equippedSets.every((entry) => entry.pieces >= 1)).toBe(true)
+      expect(candidate.setBonuses.every((entry) => entry.pieces >= 2)).toBe(true)
+      expect(candidate.equippedSets.length).toBeGreaterThanOrEqual(
+        candidate.setBonuses.length,
+      )
+    }
+    expect(
+      result.candidates.some((candidate) =>
+        candidate.equippedSets.some((entry) => entry.pieces === 1),
+      ),
+    ).toBe(true)
+  }, 60_000)
+
+  it('drops off-element equipment but keeps neutral parts', () => {
+    const result = optimize(dataset, {
+      characterId: '101003',
+      grade: 0,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const allowed = new Set(['火', '木'])
+    for (const candidate of [...result.candidates, ...result.diverse]) {
+      for (const { item } of candidate.items) {
+        for (const main of item.main) {
+          const element = ELEMENT_NAMES[main.stat]
+          if (element) expect(allowed.has(element)).toBe(true)
+        }
+      }
+    }
+    expect(
+      result.candidates.some((candidate) =>
+        candidate.items.some(({ item }) =>
+          item.main.every((main) => !ELEMENT_NAMES[main.stat]),
+        ),
+      ),
+    ).toBe(true)
+    expect(
+      new Set(
+        result.diverse.flatMap((candidate) =>
+          candidate.setBonuses
+            .filter((bonus) => bonus.pieces >= 4)
+            .map((bonus) => bonus.setId),
+        ),
+      ).size,
+    ).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('keeps every eligible four-piece set in the team candidate pool', () => {
+    const ids = ['红宝石', '姬瑟贝露', '璐璐卡'].map(
+      (name) => dataset.characters.find((entry) => entry.name === name)!.id,
+    )
+    const solved = solveTeam(
+      dataset,
+      ids.map((id) => ({
+        characterId: id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max' as const,
+      })),
+    )
+    const set = dataset.sets.find((entry) => entry.name === '愈伤的慈悲')!
+    const hasFourPiece = (candidate: Candidate) =>
+      candidate.setBonuses.some((bonus) => bonus.setId === set.id && bonus.pieces >= 4)
+    expect(solved.members[2].result.diverse.some(hasFourPiece)).toBe(true)
+    expect(
+      solved.solutions.some((solution) => hasFourPiece(solution.members[2].candidate)),
+    ).toBe(true)
+  }, 60_000)
+
+  it('applies support buffs to both damage dealers and the support', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const fake = (raw: Float64Array): Candidate =>
+      ({ rawStats: Array.from(raw), score: 0 } as Candidate)
+    const request = (id: string): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const solo =
+      scoreFast(pepeRaw, pepe, 100) + scoreFast(hanyouRaw, hanyou, 100)
+    const team = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw) },
+      ],
+      dataset,
+    )
+    expect(team).toBeGreaterThan(solo)
+    expect(team / solo).toBeLessThan(1.5)
+  })
+
+  it('uses the highest member level as the shared target', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const fake = (raw: Float64Array): Candidate =>
+      ({ rawStats: Array.from(raw), score: 0 } as Candidate)
+    const request = (
+      id: string,
+      level: number,
+      targetLevel?: number,
+    ): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level,
+      targetLevel,
+      mode: 'max',
+    })
+    const mixed = teamDamage(
+      [
+        { request: request(pepe.id, 60), character: pepe, candidate: fake(pepeRaw) },
+        { request: request(hanyou.id, 100), character: hanyou, candidate: fake(hanyouRaw) },
+      ],
+      dataset,
+    )
+    const explicitShared = teamDamage(
+      [
+        { request: request(pepe.id, 60, 100), character: pepe, candidate: fake(pepeRaw) },
+        {
+          request: request(hanyou.id, 100, 100),
+          character: hanyou,
+          candidate: fake(hanyouRaw),
+        },
+      ],
+      dataset,
+    )
+    const allHigh = teamDamage(
+      [
+        { request: request(pepe.id, 100), character: pepe, candidate: fake(pepeRaw) },
+        { request: request(hanyou.id, 100), character: hanyou, candidate: fake(hanyouRaw) },
+      ],
+      dataset,
+    )
+    expect(mixed).toBeCloseTo(explicitShared, 6)
+    expect(mixed).toBeLessThan(allHigh)
+  })
+
+  it('does not stack the same party set from multiple members', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const request = (id: string): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const setFour = [{ setId: '11', name: '行旅磨锋', pieces: 4 }]
+    const fake = (raw: Float64Array, sets: typeof setFour): Candidate =>
+      ({ rawStats: Array.from(raw), equippedSets: sets, score: 0 } as Candidate)
+    const noSet = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, []) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+      ],
+      dataset,
+    )
+    const oneSet = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+      ],
+      dataset,
+    )
+    expect(oneSet).toBeGreaterThan(noSet)
+    const twoSets = teamDamage(
+      [
+        { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
+        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, setFour) },
+      ],
+      dataset,
+    )
+    expect(twoSets).toBeCloseTo(oneSet, 8)
+  })
+
+  it('keeps all-element set bonuses in the all-element accumulator', () => {
+    const pepe = character('101008')
+    const stats = finalStats(characterStats(pepe, 6, 100, 'max'))
+    const ops = supportOps(dataset, pepe, stats, {
+      grade: 6,
+      sets: [{ setId: '11', pieces: 4 }],
+    })
+    const allElement = ops.find((op) => op.index === ALL_ELEMENT_INDEX)
+    expect(allElement?.delta).toBe(25)
+    expect(
+      ops.filter((op) => op.index === ALL_ELEMENT_INDEX),
+    ).toHaveLength(1)
+  })
+
+  it('applies all-element bonuses to 无 attribute damage', () => {
+    const star = character('199001')
+    const stats = characterStats(star, 0, 100, 'max')
+    const final = finalStats(stats)
+    expect(final.allElement).toBeCloseTo(0.1, 5)
+    expect(final.elements['无']).toBeCloseTo(0.1, 5)
+
+    const combo = star.combos?.find((entry) => entry.category === '普攻')
+    expect(combo?.elements).toEqual([['无', 1]])
+    const result = comboDamage(stats, star, 100, combo!, 12)
+    expect(result.elements[0].element).toBe('无')
+    expect(result.elements[0].elementFactor).toBeCloseTo(1.1, 5)
+
+    const stable = finalStats(characterStats(star, 0, 100, 'stable'))
+    expect(stable.elements['无'] ?? 0).toBeCloseTo(0, 5)
+  })
+
+  it('lists soul/set team effects and evaluates explicit thresholds', () => {
+    const lulu = character('108002')
+    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, lulu, stats, {
+      soulId: '10011',
+      soulStar: 0,
+      sets: [{ setId: '11', pieces: 4 }],
+    })
+    const soulView = views.find((view) => view.source.includes('灵子·'))
+    expect(soulView).toBeDefined()
+    expect(soulView?.source).toContain('璐璐卡')
+    expect(views.some((view) => view.source.includes('套装·'))).toBe(true)
+    const fourPiece = views.find((view) => view.source.includes('4件'))
+    expect(fourPiece?.permanent).toBe(true)
+
+    expect(views.some((view) => view.label === '暴击率')).toBe(true)
+    expect(views.find((view) => view.label === '暴击率')?.maxValue).toBe('41%')
+    expect(views.find((view) => view.label === '暴击伤害')?.value).toBe('30%')
+    expect(views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('30%')
+    const grade6Views = providedBuffViews(dataset, lulu, stats, {
+      grade: 6,
+      soulId: '10011',
+      soulStar: 0,
+      sets: [{ setId: '11', pieces: 4 }],
+    })
+    expect(grade6Views.find((view) => view.label === '暴击伤害')?.value).toBe('60%')
+    expect(grade6Views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('60%')
+
+    const rows = supportThresholds('108002', stats)
+    expect(rows).toHaveLength(2)
+    expect(rows[0].current).toBeGreaterThan(0)
+    expect(rows[0].detail).toContain('1600')
+    // 智慧之灵总上限 20%：基础 10%，生命只补额外 10%。
+    expect(rows[0].cap).toBe(10)
+    expect(rows[0].bonus).toBeLessThanOrEqual(10)
+    // 星携技治疗总上限 30%：基础 15%，生命只补额外 15%。
+    expect(rows[1].cap).toBe(15)
+    expect(rows[1].bonus).toBeLessThanOrEqual(15)
+  })
+
+  it('folds all-element team buffs and keeps the owner in the source', () => {
+    const star = character('199001')
+    const stats = finalStats(characterStats(star, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, star, stats, { grade: 6 })
+    const all = views.filter((view) => view.label === '全属性伤害增幅')
+    expect(all).toHaveLength(1)
+    expect(all[0].value).toBe('15%')
+    expect(all[0].source).toContain('星临者')
+    expect(all[0].source).toContain('定弦6')
+    expect(all[0].source).toContain('星序微明')
+    const ops = supportOps(dataset, star, stats, { grade: 6 })
+    expect(ops.some((op) => op.index === IDX['51'] && op.delta === 15)).toBe(true)
+
+    const vuln = views.filter((view) => view.label === '全属性易伤')
+    expect(vuln).toHaveLength(1)
+    expect(vuln[0].value).toBe('20%')
+
+    const starLow = providedBuffViews(dataset, star, stats, { grade: 0 })
+    expect(starLow.some((view) => view.label === '全属性伤害增幅')).toBe(false)
+    expect(
+      starLow.find((view) => view.label === '全属性易伤')?.value,
+    ).toBe('10%')
+
+    const lanz = character('101014')
+    const lanzStats = finalStats(characterStats(lanz, 6, 100, 'max'))
+    const lanzViews = providedBuffViews(dataset, lanz, lanzStats, {
+      grade: 6,
+    })
+    expect(
+      lanzViews.find((view) => view.label === '超限会心率')?.source,
+    ).toContain('百毒不侵')
+    const lanzLow = providedBuffViews(dataset, lanz, lanzStats, { grade: 0 })
+    expect(lanzLow.some((view) => view.label === '超限会心率')).toBe(false)
+
+    const star4 = providedBuffViews(dataset, star, stats, { grade: 4 })
+    expect(
+      star4.find((view) => view.label === '防御穿透')?.value,
+    ).toBe('15%')
+
+    const lulu = character('108002')
+    const luluStats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const lulu0 = providedBuffViews(dataset, lulu, luluStats, { grade: 0 })
+    expect(lulu0.some((view) => view.source.includes('祖灵啊'))).toBe(false)
+    expect(lulu0.some((view) => view.label === '敌方防御降低')).toBe(false)
+    const lulu1 = providedBuffViews(dataset, lulu, luluStats, { grade: 1 })
+    const luluCrit = lulu1.find((view) => view.source.includes('祖灵啊'))
+    expect(luluCrit?.value).toBe('20%')
+    expect(luluCrit?.permanent).toBeFalsy()
+    const lulu6 = providedBuffViews(dataset, lulu, luluStats, { grade: 6 })
+    const luluDef = lulu6.find((view) => view.label === '敌方防御降低')
+    expect(luluDef?.value).toBe('20%')
+    expect(luluDef?.source).toContain('直到一切安宁')
+    expect(luluDef?.permanent).toBeFalsy()
+  })
+
+  it(
+    'recomputes each alternative result from its own raw stats',
+    () => {
+      const request = (id: string): OptimizeRequest => ({
+        characterId: id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+      })
+      const solved = solveTeam(dataset, [request('101008'), request('108002')])
+      const lulu = solved.members[1]
+      const split = lulu.result.candidates.find((candidate) => {
+        const mains = candidate.items.flatMap(({ item }) => item.main)
+        const water = mains.filter(
+          (main) => main.stat === '57' && main.value === 3600,
+        ).length
+        const ice = mains.filter(
+          (main) => main.stat === '56' && main.value === 3600,
+        ).length
+        return water === 2 && ice === 1
+      })
+      expect(split).toBeDefined()
+      expect(split?.stats.elements['水']).toBeCloseTo(0.72, 3)
+      expect(split?.stats.elements['冰']).toBeCloseTo(0.36, 3)
+      expect(solved.solutions).toHaveLength(5)
+      expect(solved.solutions[0].damage).toBeGreaterThanOrEqual(
+        solved.solutions[1].damage,
+      )
+      for (const solution of solved.solutions) {
+        expect(solution.members).toHaveLength(2)
+        expect(solution.members[0].candidate.teamScore).toBeCloseTo(solution.damage, 0)
+      }
+    },
+    60_000,
+  )
+})
+
+describe('buff tags', () => {
+  const cooldowns = { cooldowns: { 星鸣技: 20, 星携技: 24 } } as unknown as Character
+  const effect = (text: string, patch: Partial<Effect> = {}): Effect => ({
+    kind: 'stat',
+    stat: '1001',
+    value: 10,
+    condition: 'self',
+    stacks: 1,
+    triggered: true,
+    text,
+    ...patch,
+  })
+  const labels = (text: string, patch: Partial<Effect> = {}) =>
+    classifyEffectTags(effect(text, patch), cooldowns).map((tag) => tag.label)
+  const labelsFor = (text: string, character: Character, patch: Partial<Effect> = {}) =>
+    classifyEffectTags(effect(text, patch), character).map((tag) => tag.label)
+
+  it('marks battle-end effects as sustainable', () => {
+    expect(labels('防御穿透提高0.6%，持续至战斗结束')).toContain('可永续')
+  })
+
+  it('marks unconditional static effects as always-on', () => {
+    expect(labels('全队攻击力提高10%', { triggered: false })).toEqual(['常驻'])
+  })
+
+  it('keeps mark conditions out of the sustainable bucket', () => {
+    expect(labels('拥有2枚及以上水印记时，重击暴击率提高10%')).toEqual(['条件'])
+  })
+
+  it('treats long stacking windows as sustainable', () => {
+    expect(
+      labels('每次造成伤害，攻击力提高1.2%，持续15秒，可叠加10层', { stacks: 10 }),
+    ).toEqual(['可永续'])
+  })
+
+  it('uses coverage or short-trigger labels against skill cooldown', () => {
+    expect(labels('施放星鸣技后，攻击力提高10%，持续10秒')).toEqual([
+      '短时触发（10s）',
+    ])
+    expect(labels('施放星鸣技后，攻击力提高10%，持续12秒')).toEqual(['60%覆盖'])
+    expect(labels('施放星鸣技后，攻击力提高10%，持续24秒')).toEqual(['可永续'])
+  })
+
+  it('gives stacking windows the permanent default before condition', () => {
+    expect(
+      labels('拥有2枚雷印记时，每次重击命中敌方，雷伤提高2.8%，持续12秒，可叠加5层', {
+        stacks: 5,
+      }),
+    ).toEqual(['可永续'])
+  })
+
+  it('does not time a standalone leading stat clause', () => {
+    expect(
+      labels('生命值上限提高100%，攻击命中后使敌方防御降低20%，持续6秒'),
+    ).toEqual(['常驻'])
+  })
+
+  it('keeps target debuffs as a separate blue tag', () => {
+    expect(
+      labels('施放星鸣技后使敌方防御力降低20%，持续10秒', { kind: 'enemyDef' }),
+    ).toEqual(['短时触发（10s）', '目标减益'])
+  })
+
+  it('uses a separate green entrance tag', () => {
+    expect(labels('携带者入场时，攻击力提高10%，持续15秒')).toEqual(['入场 (15s)'])
+  })
+
+  it('inherits the summoning skill cooldown', () => {
+    expect(
+      labelsFor(
+        '召唤木棺上场时，使全队超限会心率提高15%，持续24秒',
+        character('101014'),
+      ),
+    ).toEqual(['可永续'])
+    expect(
+      labelsFor(
+        '召唤「智慧之灵」时，全队暴击伤害提高20%，持续24秒',
+        character('108002'),
+      ),
+    ).toEqual(['可永续'])
+  })
+
+  it('treats reachable elemental or mark triggers as sustainable', () => {
+    expect(
+      labelsFor(
+        '造成超限伤害时，自身超限会心率提高15%，持续15秒',
+        character('101010'),
+      ),
+    ).toEqual(['可永续'])
+    expect(
+      labelsFor('造成风属性伤害后，风伤提高10%，持续12秒', character('102001')),
+    ).toEqual(['可永续'])
+    expect(
+      labels('造成火属性伤害后，火伤提高10%，持续12秒'),
+    ).toEqual([])
+  })
+
+  it('keeps break triggers as an independent tag with raw duration labels', () => {
+    expect(
+      labelsFor(
+        '破坏敌方架势槽后，全队攻击力提高15%，持续24秒',
+        character('102001'),
+      ),
+    ).toEqual(['24秒', '失衡'])
+    expect(
+      classifyEffectTags(
+        effect('破坏敌方架势槽后，全队攻击力提高15%，持续24秒'),
+        cooldowns,
+      ).map((tag) => [tag.kind, tag.label]),
+    ).toEqual([
+      ['break-long', '24秒'],
+      ['break', '失衡'],
+    ])
+    expect(
+      labels('命中失衡目标时，使敌方防御力降低20%，持续10秒', { kind: 'enemyDef' }),
+    ).toEqual(['10秒', '失衡', '目标减益'])
+    expect(
+      classifyEffectTags(
+        effect('命中失衡目标时，使敌方防御力降低20%，持续10秒', { kind: 'enemyDef' }),
+        cooldowns,
+      ).map((tag) => [tag.kind, tag.label]),
+    ).toEqual([
+      ['break-short', '10秒'],
+      ['break', '失衡'],
+      ['target', '目标减益'],
+    ])
+    expect(
+      classifyEffectTags(
+        effect('命中失衡目标时，使敌方防御力降低20%，持续11秒'),
+        cooldowns,
+      ).map((tag) => [tag.kind, tag.label]),
+    ).toEqual([
+      ['break-long', '11秒'],
+      ['break', '失衡'],
+    ])
+  })
+
+  it('shows no tag when the uptime is genuinely unclear', () => {
+    expect(
+      labelsFor(
+        '获得「风息」效果时，超限强度提高150点，持续15秒',
+        character('102001'),
+      ),
+    ).toEqual([])
+  })
+
+  it('uses the healer star-skill cooldown for healing-triggered buffs', () => {
+    expect(
+      labels('携带者进行治疗后，受治疗角色攻击力提高15%，持续30秒', {
+        stat: '1001',
+        condition: 'onHeal',
+      }),
+    ).toEqual(['可永续'])
+  })
+})
+
+describe('stance break burst', () => {
+  it('applies the 1.5x break damage multiplier when enabled', () => {
+    const hero = character('101003')
+    const stats = characterStats(hero, 0, 100, 'max')
+    expect(scoreFast(stats, hero, 100, 100, true)).toBeCloseTo(
+      scoreFast(stats, hero, 100, 100, false) * 1.5,
+      6,
+    )
+    const combo = hero.combos![0]
+    const normal = comboDamage(stats, hero, 100, combo, 12)
+    const burst = comboDamage(stats, hero, 100, combo, 12, [], 100, true)
+    expect(burst.baseDamage).toBeCloseTo(normal.baseDamage * 1.5, 6)
+    expect(burst.breakBurst).toBe(true)
+    expect(normal.breakBurst).toBe(false)
+  })
+
+  it('includes break-conditioned buffs with an 11-second coverage window', () => {
+    const hero = character('101003')
+    const breakSoul = soul('10238')
+    const off = soulStats(breakSoul, 100, 'max', hero, 0, false)
+    const on = soulStats(breakSoul, 100, 'max', hero, 0, true)
+    expect(off[IDX['1001']]).toBeCloseTo(0, 5)
+    expect(on[IDX['1001']]).toBeCloseTo(15, 5)
+    const effect = breakSoul.grades[0].effects[0]
+    expect(breakWindowCoverage(effect)).toBe(1)
+    expect(breakWindowCoverage({ ...effect, text: '全队攻击力提高15%，持续5秒' })).toBeCloseTo(
+      5 / 11,
+      6,
+    )
+  })
+
+  it('uses full break coverage for skill details while equipment keeps coverage', () => {
+    const shortDataset = structuredClone(dataset)
+    const shortSoul = shortDataset.souls.find((entry) => entry.id === '10238')
+    expect(shortSoul).toBeDefined()
+    for (const grade of shortSoul!.grades) {
+      for (const effect of grade.effects) {
+        effect.text = effect.text?.replace('持续24秒', '持续5秒')
+      }
+    }
+    const result = optimize(shortDataset, {
+      characterId: '111001',
+      grade: 0,
+      soulId: '10238',
+      soulStar: 0,
+      level: 100,
+      mode: 'max',
+      breakBurst: true,
+    })
+    const candidate = result.candidates[0]
+    const discounted = candidate.buffs?.find((buff) => buff.source.includes('破坏大王'))
+    const full = candidate.comboBuffs?.find((buff) => buff.source.includes('破坏大王'))
+    expect(discounted?.value).toBe('6.82%')
+    expect(full?.value).toBe('15%')
+    expect(candidate.comboRawStats).toBeDefined()
+    expect(
+      (candidate.comboRawStats?.[IDX['1001']] ?? 0) -
+        (candidate.rawStats?.[IDX['1001']] ?? 0),
+    ).toBeCloseTo(15 * (1 - 5 / 11), 5)
+  }, 60_000)
+
+  it('uses full break coverage for team skill details while team cards keep coverage', () => {
+    const shortDataset = structuredClone(dataset)
+    const shortSoul = shortDataset.souls.find((entry) => entry.id === '10238')
+    expect(shortSoul).toBeDefined()
+    for (const grade of shortSoul!.grades) {
+      for (const effect of grade.effects) {
+        effect.text = effect.text?.replace('持续24秒', '持续5秒')
+      }
+    }
+    const solved = solveTeam(shortDataset, [
+      {
+        characterId: '111001',
+        grade: 0,
+        soulId: '10238',
+        soulStar: 0,
+        level: 100,
+        mode: 'max',
+        breakBurst: true,
+      },
+      {
+        characterId: '101003',
+        grade: 0,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+        breakBurst: true,
+      },
+    ])
+    const target = solved.solutions[0].members[1]
+    const card = target.teamBuffs.find(
+      (view) => view.source.includes('破坏大王') && view.label.includes('攻击'),
+    )
+    const skill = target.candidate.combos[0].teamBuffs?.find(
+      (view) => view.source.includes('破坏大王') && view.label.includes('攻击'),
+    )
+    expect(card?.value).toBe('6.82%')
+    expect(skill?.value).toBe('15%')
+    expect(
+      (target.candidate.comboRawStats?.[IDX['1001']] ?? 0) -
+        (target.candidate.rawStats?.[IDX['1001']] ?? 0),
+    ).toBeCloseTo(15 * (1 - 5 / 11), 5)
+  }, 60_000)
+
+  it('keeps break buffs listed while gating their team contribution', () => {
+    const pepe = character('101008')
+    const hanyou = character('101003')
+    const pepeRaw = characterStats(pepe, 6, 100, 'max')
+    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const fake = (raw: Float64Array, soulId: string | null = null): Candidate =>
+      ({ rawStats: Array.from(raw), soulId, score: 0 } as Candidate)
+    const request = (id: string, breakBurst = false): OptimizeRequest => ({
+      characterId: id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      breakBurst,
+    })
+    const damage = (breakBurst: boolean, breakSoul: boolean) =>
+      teamDamage(
+        [
+          {
+            request: request(pepe.id, breakBurst),
+            character: pepe,
+            candidate: fake(pepeRaw),
+          },
+          {
+            request: request(hanyou.id, false),
+            character: hanyou,
+            candidate: fake(hanyouRaw, breakSoul ? '10238' : null),
+          },
+        ],
+        dataset,
+      )
+    expect(damage(false, true)).toBeCloseTo(damage(false, false), 8)
+    expect(damage(true, true)).toBeGreaterThan(damage(true, false))
+
+    const views = providedBuffViews(dataset, hanyou, finalStats(hanyouRaw), {
+      soulId: '10238',
+      soulStar: 0,
+    })
+    const breakView = views.find((view) =>
+      view.tags?.some((tag) => tag.kind === 'break'),
+    )
+    expect(breakView).toBeDefined()
+    expect(breakView?.value).toBe('15%')
+  })
+})
+
+describe('three-stage panel', () => {
+  it('applies out-of-combat percent before in-combat percent', () => {
+    const stats = newStats()
+    stats[IDX['1']] = 100
+    stats[IDX['11001']] = 100
+    stats[IDX['1001']] = 50
+    expect(finalStats(stats).atk).toBeCloseTo(300, 5)
+  })
+
+  it('moves equipment main ATK% into the out-of-combat pool', () => {
+    const item = dataset.equipment.find((entry) => entry.id === '1460311')
+    expect(item).toBeDefined()
+    const stats = equipmentMainStats(item!)
+    expect(stats[IDX['11001']]).toBeCloseTo(30, 5)
+    expect(stats[IDX['1001']]).toBeCloseTo(0, 5)
+  })
+})
+
+describe('healing team set', () => {
+  it('propagates the healed-target attack buff and marks it sustainable', () => {
+    const lulu = character('108002')
+    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, lulu, stats, {
+      grade: 6,
+      sets: [{ setId: '15', pieces: 4 }],
+    })
+    const buff = views.find(
+      (entry) => entry.label === '攻击%' && entry.value === '15%' && entry.source.includes('愈伤'),
+    )
+    expect(buff).toBeDefined()
+    expect(buff?.tags?.some((tag) => tag.label === '可永续')).toBe(true)
+  })
+})
