@@ -1633,7 +1633,6 @@ a:hover {
   min-width: 0;
   color: #c5d0e4;
   line-height: 1.35;
-  overflow-wrap: anywhere;
 }
 
 .skill-buff-card-value {
@@ -1649,12 +1648,9 @@ a:hover {
 .skill-buff-card-source {
   grid-area: source;
   min-width: 0;
-  overflow: hidden;
   color: var(--muted-2);
   font-size: 8px;
   font-style: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .skill-buff-card i.is-full {
@@ -2423,11 +2419,8 @@ a:hover {
   background: linear-gradient(150deg, rgba(125, 211, 252, 0.08), rgba(5, 9, 19, 0.3));
 }
 
-.buff-card span {
+.buff-card .buff-card-name {
   grid-area: name;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 9px;
   color: var(--muted);
 }
@@ -2442,11 +2435,8 @@ a:hover {
   white-space: nowrap;
 }
 
-.buff-card em {
+.buff-card .buff-card-source {
   grid-area: source;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 7.5px;
   font-style: normal;
   color: var(--muted-2);
@@ -2518,11 +2508,8 @@ a:hover {
   background: rgba(148, 170, 210, 0.045);
 }
 
-.provided-buff span {
+.provided-buff .provided-buff-name {
   grid-area: name;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 9px;
   color: var(--muted);
 }
@@ -2537,11 +2524,8 @@ a:hover {
   white-space: nowrap;
 }
 
-.provided-buff em {
+.provided-buff .provided-buff-source {
   grid-area: source;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 7.5px;
   font-style: normal;
   color: var(--muted-2);
@@ -2689,4 +2673,50 @@ a:hover {
 .buff-card.is-provided {
   border-color: rgba(231, 195, 124, 0.18);
   background: linear-gradient(150deg, rgba(231, 195, 124, 0.07), rgba(5, 9, 19, 0.3));
+}
+
+/* Buff card labels/sources: one line, scroll continuously when wider than the card. */
+.marquee-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  align-items: baseline;
+  column-gap: 24px;
+}
+
+.marquee-chunk {
+  flex: none;
+  white-space: nowrap;
+}
+
+.marquee-text.is-overflow .marquee-track {
+  animation: buff-marquee-left var(--marquee-duration, 8s) linear infinite;
+  will-change: transform;
+}
+
+@keyframes buff-marquee-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 12px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-text.is-overflow .marquee-track {
+    animation: none;
+    transform: none;
+  }
+
+  .marquee-text.is-overflow .marquee-chunk[aria-hidden='true'] {
+    display: none;
+  }
 }

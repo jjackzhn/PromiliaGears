@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
-import { comboMultiplierLabel, formatComboMultiplier } from './model/comboFormat'
+import { MarqueeText } from './MarqueeText'
+import {
+  comboMultiplierLabel,
+  formatComboMultiplier,
+  formatFullComboMultiplier,
+} from './model/comboFormat'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
 import { finalStats, targetDefense } from './model/stats'
@@ -336,9 +341,7 @@ function SkillTooltip({
           <div className="skill-factor-list">
             <div>
               <span>满印记倍率</span>
-              <b>
-                {combo.fullMultiplier.toFixed(1)}% → {combo.fullFactors.ratio.toFixed(1)}%
-              </b>
+              <b>{formatFullComboMultiplier(combo)}</b>
             </div>
             {combo.markDamage > 0 ? (
               <>
@@ -395,12 +398,14 @@ function SkillTooltip({
         <div className="skill-buff-list">
           {[...baseBuffs, ...fullBuffs].map((buff, index) => (
             <div className="skill-buff-card" key={`${buff.label}-${buff.source}-${index}`}>
-              <span className="skill-buff-card-name">
+              <MarqueeText className="skill-buff-card-name" title={buff.label}>
                 {buff.scope === 'full' ? <i className="is-full">满</i> : null}
                 {buff.label}
-              </span>
+              </MarqueeText>
               <b className="skill-buff-card-value">{buff.value}</b>
-              <em className="skill-buff-card-source">{buff.source}</em>
+              <MarqueeText className="skill-buff-card-source" title={buff.source}>
+                {buff.source}
+              </MarqueeText>
               <BuffTags tags={buff.tags} />
             </div>
           ))}
@@ -418,9 +423,13 @@ function SkillTooltip({
                 className="skill-buff-card is-team"
                 key={`team-${buff.label}-${buff.source}-${index}`}
               >
-                <span className="skill-buff-card-name">{buff.label}</span>
+                <MarqueeText className="skill-buff-card-name" title={buff.label}>
+                  {buff.label}
+                </MarqueeText>
                 <b className="skill-buff-card-value">{buff.value}</b>
-                <em className="skill-buff-card-source">{buff.source}</em>
+                <MarqueeText className="skill-buff-card-source" title={buff.source}>
+                  {buff.source}
+                </MarqueeText>
                 <BuffTags tags={buff.tags} />
               </div>
             ))}
@@ -833,9 +842,13 @@ function ResultCard({
             <div className="buff-card-grid">
               {equipmentBuffs.map((buff, index) => (
                 <div className="buff-card" key={`${buff.label}-${buff.source}-${index}`}>
-                  <span>{buff.label}</span>
+                  <MarqueeText className="buff-card-name" title={buff.label}>
+                    {buff.label}
+                  </MarqueeText>
                   <b>{buff.value}</b>
-                  <em>{buff.source}</em>
+                  <MarqueeText className="buff-card-source" title={buff.source}>
+                    {buff.source}
+                  </MarqueeText>
                   <BuffTags tags={buff.tags} />
                 </div>
               ))}
@@ -856,9 +869,13 @@ function ResultCard({
             <div className="buff-card-grid">
               {teamBuffs.map((buff, index) => (
                 <div className="buff-card is-team" key={`${buff.label}-${buff.source}-${index}`}>
-                  <span>{buff.label}</span>
+                  <MarqueeText className="buff-card-name" title={buff.label}>
+                    {buff.label}
+                  </MarqueeText>
                   <b>{buff.value}</b>
-                  <em>{buff.source}</em>
+                  <MarqueeText className="buff-card-source" title={buff.source}>
+                    {buff.source}
+                  </MarqueeText>
                   <BuffTags tags={buff.tags} />
                 </div>
               ))}
@@ -877,9 +894,13 @@ function ResultCard({
             <div className="buff-card-grid">
               {providedBuffs.map((buff, index) => (
                 <div className="buff-card is-provided" key={`${buff.label}-${buff.source}-${index}`}>
-                  <span>{buff.label}</span>
+                  <MarqueeText className="buff-card-name" title={buff.label}>
+                    {buff.label}
+                  </MarqueeText>
                   <b>{buff.value}</b>
-                  <em>{buff.source}</em>
+                  <MarqueeText className="buff-card-source" title={buff.source}>
+                    {buff.source}
+                  </MarqueeText>
                   <BuffTags tags={buff.tags} />
                 </div>
               ))}
@@ -1749,13 +1770,17 @@ export default function App() {
                 <div className="provided-buff-list">
                   {providedBuffs.map((buff, index) => (
                     <div className="provided-buff" key={`${buff.label}-${buff.source}-${index}`}>
-                      <span>{buff.label}</span>
+                      <MarqueeText className="provided-buff-name" title={buff.label}>
+                        {buff.label}
+                      </MarqueeText>
                       {buff.maxValue ? (
                         <b>至多{buff.maxValue}</b>
                       ) : buff.dynamic ? null : (
                         <b>{buff.value}</b>
                       )}
-                      <em>{buff.source}</em>
+                      <MarqueeText className="provided-buff-source" title={buff.source}>
+                        {buff.source}
+                      </MarqueeText>
                       <BuffTags tags={buff.tags} />
                     </div>
                   ))}

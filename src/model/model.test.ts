@@ -5,6 +5,7 @@ import { breakWindowCoverage, classifyEffectTags } from './buffTags'
 import {
   comboMultiplierLabel,
   formatComboMultiplier,
+  formatFullComboMultiplier,
   formatPercentNumber,
 } from './comboFormat'
 import {
@@ -373,6 +374,35 @@ describe('skill combos', () => {
     expect(formatComboMultiplier(partialResult)).toBe(
       `${formatPercentNumber(partialResult.multiplier)}% → ${formatPercentNumber(partialResult.factors.ratio)}%`,
     )
+  })
+
+  it('formats the full-mark multiplier with the same hit expression and conditional bonus', () => {
+    const ghoster = character('104001')
+    const ghost = (ghoster.combos ?? []).find(
+      (entry) => entry.id === '104001-normal-ghost3',
+    )!
+    const ghostResult = comboDamage(characterStats(ghoster, 0, 100, 'max'), ghoster, 100, ghost, 12)
+    expect(formatFullComboMultiplier(ghostResult)).toBe(
+      `(189%+189%+189%+63%+63%×2)+378% → ${formatPercentNumber(ghostResult.fullFactors.ratio)}%`,
+    )
+
+    const xiaer = character('109002')
+    const second = (xiaer.combos ?? []).find((entry) => entry.id === '109002-heavy-second')!
+    const secondResult = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      12,
+    )
+    expect(formatFullComboMultiplier(secondResult)).toBe(
+      `(147%+42%×4+420%)+210% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
+    )
+
+    const pepe = character('101008')
+    const heavy = (pepe.combos ?? []).find((entry) => entry.id === '101008-heavy-enhanced')!
+    const heavyResult = comboDamage(characterStats(pepe, 0, 100, 'max'), pepe, 100, heavy, 12)
+    expect(formatFullComboMultiplier(heavyResult)).toBe(formatComboMultiplier(heavyResult))
   })
 
   it('keeps generated mark types and counts', () => {
