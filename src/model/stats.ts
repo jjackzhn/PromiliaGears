@@ -34,6 +34,31 @@ export function visibleComboNote(note: string, grade: number): string {
     .join('；')
 }
 
+/**
+ * Aggregate per-combo grade multipliers for the rotation-level damage score.
+ * Combo rows carry the exact additive bonus; the optimizer only knows a
+ * category share, so weight the bonus by each combo's Lv12 multiplier.
+ */
+export function gradeMultiplierFactor(
+  character: Character,
+  grade: number,
+  category: string,
+): number {
+  if (grade <= 0) return 1
+  let base = 0
+  let bonus = 0
+  for (const combo of character.combos ?? []) {
+    if (combo.category !== category) continue
+    const weight = combo.multipliers.at(-1) ?? 0
+    base += weight
+    for (const entry of combo.gradeBonuses ?? []) {
+      if (grade < entry.grade) continue
+      bonus += entry.multiplierValues?.at(-1) ?? entry.value
+    }
+  }
+  return base > 0 ? 1 + bonus / base : 1
+}
+
 /** Target takes +50% damage while its stance is broken. */
 export const BREAK_DAMAGE_MULTIPLIER = 1.5
 
@@ -422,6 +447,7 @@ export function damageOf(
   level: number,
   targetLevel = level,
   breakBurst = false,
+  grade = 0,
 ): DamageResult {
   const final = finalStats(stats)
   const rotation = character.rotation
@@ -433,7 +459,9 @@ export function damageOf(
   for (const component of rotation.components as RotationComponent[]) {
     const overload = component.category === '超限'
     const marks = component.overloadMarks ?? 0
-    const ratio = overload ? 40 * marks : rotation.nominal * component.share
+    const ratio = overload
+      ? 40 * marks
+      : rotation.nominal * component.share * gradeMultiplierFactor(character, grade, component.category)
     if (ratio <= 0) continue
 
     components.push(
@@ -807,6 +835,7 @@ export function scoreFast(
   level: number,
   targetLevel = level,
   breakBurst = false,
+  grade = 0,
 ): number {
   const atk = staged(
     stats[IDX['1']],
@@ -846,6 +875,7 @@ export function scoreFast(
     if (ratio <= 0) continue
     const multIndex = MULT_INDEX[component.category]
     if (multIndex !== undefined) ratio *= 1 + stats[multIndex] / 100
+    ratio *= gradeMultiplierFactor(character, grade, component.category)
 
     const basis = component.basis === 'DEF' ? def : component.basis === 'HP' ? hp : atk
     const base = (basis * ratio) / 100

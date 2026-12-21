@@ -597,7 +597,7 @@ export function optimize(
       }
       const score = scoreStats
         ? scoreStats(combined, counts)
-        : scoreFast(combined, character, level, targetLevel, breakBurst)
+        : scoreFast(combined, character, level, targetLevel, breakBurst, grade)
 
       for (let s = 0; s < counts.length; s += 1) {
         if (counts[s] < 4) continue
@@ -666,7 +666,7 @@ export function optimize(
       .join('|')
     const stats = seed.stats
     const teamScore = scoreStats?.display?.(stats, itemCounts)
-    const damage = damageOf(stats, character, level, targetLevel, breakBurst)
+    const damage = damageOf(stats, character, level, targetLevel, breakBurst, grade)
     const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
     const buffs = collectBuffs(
       dataset,

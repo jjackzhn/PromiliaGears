@@ -14,6 +14,7 @@ import {
   comboDamage,
   ELEMENT_NAMES,
   finalStats,
+  gradeMultiplierFactor,
   IDX,
   levelSuppression,
   newStats,
@@ -346,6 +347,89 @@ describe('skill combos', () => {
     expect(ghostAtGrade6.gradeBonus).toBe(0)
   })
 
+  it('scopes named-form grade multipliers to the matching combo only', () => {
+    const ruby = character('103002')
+    const rubyStats = characterStats(ruby, 6, 100, 'max')
+    const rubyNormal = (ruby.combos ?? []).find((entry) => entry.id === '103002-normal')!
+    const rubyEnhanced = (ruby.combos ?? []).find(
+      (entry) => entry.id === '103002-normal-enhanced',
+    )!
+    const rubyNormal6 = comboDamage(rubyStats, ruby, 100, rubyNormal, 12, [], 100, false, 6)
+    const rubyEnhanced6 = comboDamage(
+      rubyStats,
+      ruby,
+      100,
+      rubyEnhanced,
+      12,
+      [],
+      100,
+      false,
+      6,
+    )
+    expect(rubyNormal6.gradeBonus).toBe(0)
+    expect(rubyNormal6.multiplier).toBe(189)
+    expect(rubyEnhanced6.multiplier).toBeCloseTo(2221.8, 4)
+    expect(rubyEnhanced6.gradeBonus).toBeCloseTo(289.8, 4)
+    expect(rubyEnhanced6.gradeBonusLabels).toEqual(['强化普攻伤害倍率'])
+    expect(
+      ruby.grades
+        .find((entry) => entry.grade === 6)
+        ?.effects.some((effect) => effect.kind === 'mult'),
+    ).toBe(false)
+
+    const pepe = character('101008')
+    const pepeStats = characterStats(pepe, 6, 100, 'max')
+    const pepeHeavy = (pepe.combos ?? []).find((entry) => entry.id === '101008-heavy')!
+    const pepeEnhanced = (pepe.combos ?? []).find(
+      (entry) => entry.id === '101008-heavy-enhanced',
+    )!
+    expect(comboDamage(pepeStats, pepe, 100, pepeHeavy, 12, [], 100, false, 6).multiplier).toBe(126)
+    const pepeEnhanced6 = comboDamage(
+      pepeStats,
+      pepe,
+      100,
+      pepeEnhanced,
+      12,
+      [],
+      100,
+      false,
+      6,
+    )
+    expect(pepeEnhanced6.multiplier).toBeCloseTo(4096.575, 4)
+    expect(pepeEnhanced6.gradeBonusLabels).toEqual(['强化重击伤害倍率'])
+
+    const xiaer = character('109002')
+    const xiaerStats = characterStats(xiaer, 2, 100, 'max')
+    const xiaerHeavy = (xiaer.combos ?? []).find((entry) => entry.id === '109002-heavy')!
+    const xiaerSecond = (xiaer.combos ?? []).find(
+      (entry) => entry.id === '109002-heavy-second',
+    )!
+    expect(comboDamage(xiaerStats, xiaer, 100, xiaerHeavy, 12, [], 100, false, 2).multiplier).toBe(
+      210,
+    )
+    const xiaerSecond2 = comboDamage(
+      xiaerStats,
+      xiaer,
+      100,
+      xiaerSecond,
+      12,
+      [],
+      100,
+      false,
+      2,
+    )
+    expect(xiaerSecond2.multiplier).toBeCloseTo(845.25, 4)
+    expect(xiaerSecond2.gradeBonusLabels).toEqual(['重击第二型伤害倍率'])
+
+    expect(gradeMultiplierFactor(character('104001'), 6, '普攻')).toBeCloseTo(
+      1 + 1094.1 / (1241.1 + 756 + 189 + 189),
+      6,
+    )
+    expect(gradeMultiplierFactor(character('104001'), 5, '普攻')).toBe(1)
+    expect(gradeMultiplierFactor(ruby, 6, '普攻')).toBeCloseTo(1 + 289.8 / 2121, 6)
+    expect(gradeMultiplierFactor(xiaer, 2, '重击')).toBeCloseTo(1 + 110.25 / 945, 6)
+  })
+
   it('formats hit-count multipliers from verified hit parts and falls back for partial combos', () => {
     const hero = character('104001')
     const stats = characterStats(hero, 6, 100, 'max')
@@ -665,6 +749,36 @@ describe('optimizer', () => {
       expect(stage3?.multiplier).toBeCloseTo(1281, 4)
       expect(stage3?.gradeBonus).toBeCloseTo(640.5, 4)
     }
+  }, 60_000)
+
+  it('shows 红宝石 grade 6 强化普攻 bonus only on the enhanced combo', () => {
+    const solo = optimize(dataset, {
+      characterId: '103002',
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const candidate = solo.candidates[0]
+    const cards = (candidate.comboBuffs ?? candidate.buffs ?? []).filter((buff) =>
+      buff.comboIds?.includes('103002-normal-enhanced'),
+    )
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toMatchObject({
+      label: '强化普攻伤害倍率',
+      value: '15%',
+      kind: 'mult',
+      comboIds: ['103002-normal-enhanced'],
+    })
+    expect(
+      (candidate.comboBuffs ?? candidate.buffs ?? []).some((buff) =>
+        buff.comboIds?.includes('103002-normal'),
+      ),
+    ).toBe(false)
+    const enhanced = candidate.combos.find((entry) => entry.id === '103002-normal-enhanced')
+    const normal = candidate.combos.find((entry) => entry.id === '103002-normal')
+    expect(enhanced?.gradeBonusLabels).toEqual(['强化普攻伤害倍率'])
+    expect(normal?.gradeBonusLabels).toEqual([])
   }, 60_000)
 
   it('drops off-element equipment but keeps neutral parts', () => {

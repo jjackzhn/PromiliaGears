@@ -939,6 +939,7 @@ export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number
       member.request.level,
       targetLevel,
       breakBurst,
+      member.request.grade,
     )
   }
   return total
@@ -971,6 +972,7 @@ function materializeSolution(
       build.request.level,
       targetLevel,
       breakBurst,
+      build.request.grade,
     )
     const teamBuffs = selected.flatMap((other, otherIndex) =>
       otherIndex === index
@@ -1035,6 +1037,7 @@ function materializeSolution(
         build.request.level,
         targetLevel,
         breakBurst,
+        build.request.grade,
       ),
       teamBuffs,
       providedBuffs: formatOps(
@@ -1147,6 +1150,7 @@ function makeScorer(
         fixed[i].request.level,
         targetLevel,
         fixedBreak,
+        fixed[i].request.grade,
       )
     }
     const fixedTeamOps = fixedOpsByMember.flat()
@@ -1162,6 +1166,7 @@ function makeScorer(
       level,
       targetLevel,
       candidateBreak,
+      request.grade,
     )
     total += personal
     const panel = finalStats(stats)
@@ -1269,6 +1274,7 @@ export function solveTeam(
             member.request.level,
             member.request.targetLevel ?? member.request.level,
             breakBurst,
+            member.request.grade,
           ),
           teamBuffs: [],
           providedBuffs: providedBuffViews(
@@ -1292,6 +1298,7 @@ export function solveTeam(
           member.request.level,
           member.request.targetLevel ?? member.request.level,
           breakBurst,
+          member.request.grade,
         ),
       elapsedMs: performance.now() - started,
     }
@@ -1351,6 +1358,7 @@ export function solveTeam(
       build.request.level,
       build.request.targetLevel ?? build.request.level,
       Boolean(build.request.breakBurst),
+      build.request.grade,
     ),
     teamBuffs: builds.flatMap((other, otherIndex) =>
       otherIndex === index
@@ -1394,6 +1402,7 @@ export function solveTeam(
         build.request.level,
         targetLevel,
         breakBurst,
+        build.request.grade,
       )
       const comboTeamBuffs = breakBurst
         ? builds.flatMap((other, otherIndex) =>
