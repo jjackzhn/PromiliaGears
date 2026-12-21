@@ -3,6 +3,11 @@ import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
 import { breakWindowCoverage, classifyEffectTags } from './buffTags'
 import {
+  comboMultiplierLabel,
+  formatComboMultiplier,
+  formatPercentNumber,
+} from './comboFormat'
+import {
   addEffect,
   ALL_ELEMENT_INDEX,
   comboDamage,
@@ -236,14 +241,14 @@ describe('skill combos', () => {
 
   it('reads full-combo totals from the skill text', () => {
     expect(combo('101003', '鸢回影').multipliers.at(-1)).toBe(798)
-    expect(combo('101010', '画扇春').multipliers.at(-1)).toBe(752)
+    expect(combo('101010', '画扇春').multipliers.at(-1)).toBe(751.8)
     expect(combo('101010', '画扇春').markGain).toBe(1)
     expect(combo('103002', '灵感的火花').multipliers.at(-1)).toBe(189)
     expect(combo('103002', '强化普攻').multipliers.at(-1)).toBe(1932)
   })
 
   it('uses the full-charge multiplier for 104001 and parses the new 10164 effects', () => {
-    expect(combo('104001', '重击').multipliers.at(-1)).toBe(557)
+    expect(combo('104001', '重击').multipliers.at(-1)).toBe(556.5)
     const normal = (character('104001').combos ?? []).filter((entry) =>
       /^104001-normal-[1-5]$/.test(entry.id),
     )
@@ -277,18 +282,18 @@ describe('skill combos', () => {
         entry.multipliers.at(-1),
       ]),
     ).toEqual([
-      ['104001-normal-ghost3', '普攻 · 第三段·鬼手协同（4层业火）', '普攻', 330, 693],
-      ['104001-normal-ghost4', '普攻 · 第四段·鬼手协同（1层业火）', '普攻', 60, 126],
-      ['104001-normal-ghost5', '普攻 · 第五段·鬼手协同（1层业火）', '普攻', 60, 126],
+      ['104001-normal-ghost3', '普攻 · 第三段·鬼手协同（4层业火）', '普攻', 360, 756],
+      ['104001-normal-ghost4', '普攻 · 第四段·鬼手协同（1层业火）', '普攻', 90, 189],
+      ['104001-normal-ghost5', '普攻 · 第五段·鬼手协同（1层业火）', '普攻', 90, 189],
     ])
     expect(ghost.every((entry) => entry.markCost === 0)).toBe(true)
-    expect(ghost[0].conditionals?.[0].multiplierValues?.[0]).toBe(165)
-    expect(ghost[0].conditionals?.[0].multiplierValues?.at(-1)).toBe(346.5)
+    expect(ghost[0].conditionals?.[0].multiplierValues?.[0]).toBe(180)
+    expect(ghost[0].conditionals?.[0].multiplierValues?.at(-1)).toBe(378)
     expect(hero.passives.flatMap((passive) => passive.effects)).toEqual([])
 
     const stats = characterStats(hero, 0, 100, 'max')
-    expect(comboDamage(stats, hero, 100, ghost[0], 1).fullMultiplier).toBeCloseTo(495, 4)
-    expect(comboDamage(stats, hero, 100, ghost[0], 12).fullMultiplier).toBeCloseTo(1039.5, 4)
+    expect(comboDamage(stats, hero, 100, ghost[0], 1).fullMultiplier).toBeCloseTo(540, 4)
+    expect(comboDamage(stats, hero, 100, ghost[0], 12).fullMultiplier).toBeCloseTo(1134, 4)
   })
 
   it('splits 104001 normal attacks by stage and applies grade 6 only to stages 3-5', () => {
@@ -325,15 +330,49 @@ describe('skill combos', () => {
     expect(grade0.map((entry) => entry.multiplier)).toEqual([42, 105, 640.5, 201.6, 252])
     expect(grade6.map((entry) => entry.multiplier)).toEqual([42, 105, 1281, 403.2, 504])
     expect(grade6.map((entry) => entry.gradeBonus)).toEqual([0, 0, 640.5, 201.6, 252])
-    expect(grade6[2].gradeBonusLabels).toEqual([
-      '定弦6：普攻第三段伤害倍率提高100%',
-    ])
+    expect(grade6[2].gradeBonusLabels).toEqual(['普攻第三段伤害倍率'])
     expect(grade6[2].multiplier).toBeCloseTo(grade0[2].multiplier * 2, 5)
 
     const ghost = (hero.combos ?? []).find((entry) => entry.id === '104001-normal-ghost3')!
     const ghostAtGrade6 = comboDamage(stats, hero, 100, ghost, 12, [], 100, false, 6)
-    expect(ghostAtGrade6.fullMultiplier).toBeCloseTo(1039.5, 4)
+    expect(ghostAtGrade6.fullMultiplier).toBeCloseTo(1134, 4)
     expect(ghostAtGrade6.gradeBonus).toBe(0)
+  })
+
+  it('formats hit-count multipliers from verified hit parts and falls back for partial combos', () => {
+    const hero = character('104001')
+    const stats = characterStats(hero, 6, 100, 'max')
+    const stage3 = (hero.combos ?? []).find((entry) => entry.id === '104001-normal-3')!
+    const result = comboDamage(stats, hero, 100, stage3, 12, [], 100, false, 6)
+
+    expect(stage3.hitCount).toBe(13)
+    expect(stage3.hitParts).toHaveLength(11)
+    expect(stage3.hitParts?.at(-1)).toMatchObject({ count: 3 })
+    expect(result.hitCount).toBe(13)
+    expect(result.hitParts.reduce((sum, part) => sum + part.count, 0)).toBe(13)
+    expect(result.hitParts.at(-1)).toEqual({ count: 3, value: 52.5 })
+    expect(comboMultiplierLabel(result.hitCount)).toBe('技能倍率（13 hit）')
+    const text = formatComboMultiplier(result)
+    expect(text.startsWith('(31.5%+42%+42%+52.5%')).toBe(true)
+    expect(text).toContain('52.5%×3)×(1+100%) → ')
+    expect(text.endsWith(`${formatPercentNumber(result.factors.ratio)}%`)).toBe(true)
+
+    const pepe = character('101008')
+    const partial = combo('101008', '佩佩元气弹')
+    const partialResult = comboDamage(
+      characterStats(pepe, 0, 100, 'max'),
+      pepe,
+      100,
+      partial,
+      12,
+    )
+    expect(partial.hitParts).toBeUndefined()
+    expect(partialResult.hitCount).toBe(0)
+    expect(partialResult.hitParts).toEqual([])
+    expect(comboMultiplierLabel(partialResult.hitCount)).toBe('技能倍率')
+    expect(formatComboMultiplier(partialResult)).toBe(
+      `${formatPercentNumber(partialResult.multiplier)}% → ${formatPercentNumber(partialResult.factors.ratio)}%`,
+    )
   })
 
   it('keeps generated mark types and counts', () => {
@@ -432,7 +471,7 @@ describe('skill combos', () => {
     )
 
     const heavy = combo('101008', '强化')
-    expect(heavy.multipliers.at(-1)).toBe(3035)
+    expect(heavy.multipliers.at(-1)).toBe(3034.5)
     expect(heavy.elements.map((entry) => entry[0])).toEqual(['地', '光'])
     const heavyDamage = comboDamage(pepeStats, pepe, 100, heavy, 12, [])
     expect(heavyDamage.fullDamage).toBeGreaterThan(heavyDamage.baseDamage)
@@ -553,6 +592,28 @@ describe('optimizer', () => {
     expect(
       soloCombos.find((entry) => entry.id === '104001-normal-2')?.multiplier,
     ).toBeCloseTo(105, 4)
+    const soloBuffs = solo.candidates[0].comboBuffs ?? solo.candidates[0].buffs ?? []
+    const stage6Cards = soloBuffs.filter((buff) =>
+      buff.comboIds?.includes('104001-normal-3'),
+    )
+    expect(stage6Cards).toHaveLength(1)
+    expect(stage6Cards[0]).toMatchObject({
+      label: '普攻第三段伤害倍率',
+      value: '100%',
+      source: '定弦·第六步：相伴而行',
+      kind: 'mult',
+      comboIds: ['104001-normal-3'],
+    })
+    const hero = character('104001')
+    const heroStats = characterStats(hero, 6, 100, 'max')
+    const stage3 = (hero.combos ?? []).find((entry) => entry.id === '104001-normal-3')!
+    const heavy = (hero.combos ?? []).find((entry) => entry.id === '104001-heavy')!
+    const stage3Detail = comboDamage(heroStats, hero, 100, stage3, 12, soloBuffs, 100, false, 6)
+    expect(
+      stage3Detail.buffs.find((buff) => buff.label === '普攻第三段伤害倍率')?.value,
+    ).toBe('100%')
+    const heavyDetail = comboDamage(heroStats, hero, 100, heavy, 12, soloBuffs, 100, false, 6)
+    expect(heavyDetail.buffs.some((buff) => buff.label === '普攻第三段伤害倍率')).toBe(false)
 
     const request = (characterId: string): OptimizeRequest => ({
       characterId,

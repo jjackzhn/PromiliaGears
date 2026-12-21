@@ -11,7 +11,7 @@ import type {
   SlotItem,
   Soul,
 } from './types'
-import { breakWindowCoverage, classifyEffectTags } from './buffTags'
+import { ALWAYS_TAG, breakWindowCoverage, classifyEffectTags } from './buffTags'
 import {
   characterElements,
   combinedEntryLevels,
@@ -274,6 +274,24 @@ function collectBuffs(
         breakCoverage,
       ),
     )
+  }
+  for (const combo of character.combos ?? []) {
+    for (const bonus of combo.gradeBonuses ?? []) {
+      if (bonus.grade > grade) continue
+      const base = combo.multipliers.at(-1) ?? 0
+      const valueAtMaxLevel = bonus.multiplierValues?.at(-1) ?? bonus.value
+      const percent = base > 0 ? (valueAtMaxLevel / base) * 100 : 0
+      const gradeEntry = character.grades.find((entry) => entry.grade === bonus.grade)
+      buffs.push({
+        label: bonus.label,
+        value: `${Number(percent.toFixed(2))}%`,
+        source: `定弦·${gradeEntry?.name ?? bonus.grade}`,
+        kind: 'mult',
+        comboIds: [combo.id],
+        permanent: true,
+        tags: [ALWAYS_TAG],
+      })
+    }
   }
   for (const passive of character.passives) {
     buffs.push(

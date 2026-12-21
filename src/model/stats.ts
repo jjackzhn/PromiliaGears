@@ -463,7 +463,10 @@ function buffApplies(buff: ActiveBuff, combo: CharacterCombo, full: boolean): bo
       (combo.markMax > 0 || combo.markCost > 0)
     )
   }
-  if (buff.kind === 'mult') return buff.skill === combo.category
+  if (buff.kind === 'mult') {
+    if (buff.comboIds?.length) return buff.comboIds.includes(combo.id)
+    return buff.skill === combo.category
+  }
   if (buff.kind === 'elementVuln') {
     return combo.elements.some(([element]) => element === buff.element)
   }
@@ -567,6 +570,11 @@ export function comboDamage(
   const index = Math.max(1, Math.min(combo.multipliers.length, Math.round(skillLevel))) - 1
   const baseMultiplier =
     combo.multipliers[index] ?? combo.multipliers[combo.multipliers.length - 1] ?? 0
+  const hitParts = (combo.hitParts ?? []).map((part) => ({
+    count: part.count,
+    value: part.multipliers[index] ?? 0,
+  }))
+  const hitCount = combo.hitCount ?? hitParts.reduce((sum, part) => sum + part.count, 0)
   const gradeBonuses = (combo.gradeBonuses ?? []).filter((entry) => grade >= entry.grade)
   const gradeBonus = gradeBonuses.reduce(
     (sum, entry) => sum + (entry.multiplierValues?.[index] ?? entry.value),
@@ -744,6 +752,8 @@ export function comboDamage(
     name: combo.name,
     category: combo.category,
     multiplier,
+    hitCount,
+    hitParts,
     fullMultiplier: fullRaw,
     baseDamage: base.total,
     fullDamage: full.total + markDamage,

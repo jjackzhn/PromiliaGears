@@ -196,6 +196,17 @@ function validateCombo(value: unknown, path: string): void {
   arr(combo.multipliers, `${path}.multipliers`, 1, 24).forEach((item, index) =>
     num(item, `${path}.multipliers[${index}]`, 0, 1_000_000),
   )
+  if ('hitCount' in combo) num(combo.hitCount, `${path}.hitCount`, 0, 1000, true)
+  if ('hitParts' in combo) {
+    arr(combo.hitParts, `${path}.hitParts`, 1, 100).forEach((item, index) => {
+      const p = `${path}.hitParts[${index}]`
+      const part = obj(item, p)
+      num(part.count, `${p}.count`, 1, 1000, true)
+      arr(part.multipliers, `${p}.multipliers`, 12, 12).forEach((value, valueIndex) =>
+        num(value, `${p}.multipliers[${valueIndex}]`, 0, 1_000_000),
+      )
+    })
+  }
   pairElements(combo.elements, `${path}.elements`, ELEMENT_SET)
   for (const field of ['markCost', 'markMax', 'markGain'] as const) {
     num(combo[field], `${path}.${field}`, 0, 100, true)

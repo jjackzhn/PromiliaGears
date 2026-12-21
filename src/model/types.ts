@@ -97,6 +97,13 @@ export interface ComboGradeBonus {
   label: string
 }
 
+export interface ComboHitPart {
+  /** Number of times this component hits per cast. */
+  count: number
+  /** Per-hit multiplier percentage at each skill level (index 0 = Lv1). */
+  multipliers: number[]
+}
+
 export interface ComboMarkPart {
   element: string
   count: number
@@ -117,6 +124,10 @@ export interface CharacterCombo {
   basis: 'ATK' | 'DEF' | 'HP'
   /** One entry per skill level (index 0 = Lv1). */
   multipliers: number[]
+  /** Total hit count per cast at every skill level. */
+  hitCount?: number
+  /** Per-hit component breakdown; each level's sum equals ``multipliers``. */
+  hitParts?: ComboHitPart[]
   /** Actual element split of this combo, normalized to 1. */
   elements: [string, number][]
   markCost: number
@@ -347,9 +358,17 @@ export interface ActiveBuff {
   stat?: string
   skill?: string
   element?: string
+  /** When present, this combo-specific multiplier applies only to these combo ids. */
+  comboIds?: string[]
   kind: EffectKind | 'main'
   permanent?: boolean
   tags?: BuffTag[]
+}
+
+export interface ComboHitPartValue {
+  count: number
+  /** Per-hit multiplier percentage at the selected skill level. */
+  value: number
 }
 
 export interface ComboDamageResult {
@@ -357,6 +376,10 @@ export interface ComboDamageResult {
   name: string
   category: string
   multiplier: number
+  /** Total hit count per cast for this combo. */
+  hitCount: number
+  /** Resolved per-hit breakdown at the selected skill level. */
+  hitParts: ComboHitPartValue[]
   fullMultiplier: number
   baseDamage: number
   fullDamage: number

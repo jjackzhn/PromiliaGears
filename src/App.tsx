@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
+import { comboMultiplierLabel, formatComboMultiplier } from './model/comboFormat'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
 import { finalStats, targetDefense } from './model/stats'
@@ -281,20 +282,9 @@ function SkillTooltip({
           </b>
         </div>
         <div>
-          <span>技能倍率</span>
-          <b>
-            {factors.multiplier.toFixed(1)}% → {factors.ratio.toFixed(1)}%
-          </b>
+          <span>{comboMultiplierLabel(combo.hitCount)}</span>
+          <b>{formatComboMultiplier(combo)}</b>
         </div>
-        {combo.gradeBonus > 0 ? (
-          <div>
-            <span>定弦加成</span>
-            <b>
-              +{combo.gradeBonus.toFixed(1)}%
-              <small>{combo.gradeBonusLabels.join('；')}</small>
-            </b>
-          </div>
-        ) : null}
         <div>
           <span>防御系数</span>
           <b>×{factors.defenseFactor.toFixed(3)}</b>
