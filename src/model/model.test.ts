@@ -442,8 +442,30 @@ describe('skill combos', () => {
     expect(xiaerSecond1.gradeBonusFactor).toBe(1)
     expect(xiaerSecond.conditionals?.[0].value).toBe(210)
     expect(xiaerSecond.conditionals?.[0].upgradedValue).toBe(630)
+    expect(xiaerSecond.conditionals?.[0].multiplierValues?.[0]).toBe(100)
+    expect(xiaerSecond.conditionals?.[0].multiplierValues?.at(-1)).toBe(210)
+    expect(xiaerSecond.conditionals?.[0].upgradedMultiplierValues?.[0]).toBe(300)
+    expect(xiaerSecond.conditionals?.[0].upgradedMultiplierValues?.at(-1)).toBe(630)
     expect(xiaerSecond.gradeBonuses?.[0].multiplierValues?.[0]).toBe(200)
     expect(xiaerSecond.gradeBonuses?.[0].display).toBe('flat')
+    const xiaerSecondLevel1 = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      xiaerSecond,
+      1,
+    )
+    expect(xiaerSecondLevel1.multiplier).toBe(350)
+    expect(xiaerSecondLevel1.fullMultiplier).toBe(650)
+    const xiaerSecondLevel7 = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      xiaerSecond,
+      7,
+    )
+    expect(xiaerSecondLevel7.multiplier).toBe(560)
+    expect(xiaerSecondLevel7.fullMultiplier).toBe(1040)
 
     expect(gradeMultiplierFactor(character('104001'), 6, '普攻')).toBeCloseTo(
       1 + 1094.1 / (1241.1 + 756 + 189 + 189),
