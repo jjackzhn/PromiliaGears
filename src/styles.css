@@ -1555,6 +1555,31 @@ a:hover {
   font-weight: 400;
 }
 
+.skill-factor-list .combo-multiplier-display {
+  color: #dbe5f4;
+  font-weight: 400;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.skill-factor-list .combo-multiplier-display .hit-count {
+  color: var(--muted-2);
+  font-size: 8.5px;
+  font-weight: 400;
+}
+
+.skill-factor-list .combo-multiplier-display .combo-multiplier-arrow {
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.skill-factor-list .combo-multiplier-display .combo-multiplier-total {
+  color: #dbe5f4;
+  font-weight: 600;
+}
+
 .skill-factor-list .is-total b {
   color: var(--gold);
   font-weight: 500;

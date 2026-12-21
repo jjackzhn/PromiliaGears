@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { MarqueeText } from './MarqueeText'
 import {
+  comboMultiplierDisplay,
   comboMultiplierLabel,
-  formatComboMultiplier,
-  formatFullComboMultiplier,
+  fullComboMultiplierDisplay,
 } from './model/comboFormat'
+import type { ComboMultiplierDisplay } from './model/comboFormat'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
 import { finalStats, targetDefense } from './model/stats'
@@ -240,6 +241,24 @@ function BreakNote() {
   return <small className="break-note">{BREAK_BUFF_NOTE}</small>
 }
 
+function ComboMultiplierValue({ display }: { display: ComboMultiplierDisplay }) {
+  return (
+    <span className="combo-multiplier-display">
+      {display.tokens.map((token, index) =>
+        token.muted ? (
+          <small className="hit-count" key={`count-${index}`}>
+            {token.text}
+          </small>
+        ) : (
+          token.text
+        ),
+      )}
+      <span className="combo-multiplier-arrow"> → </span>
+      <b className="combo-multiplier-total">{display.total}</b>
+    </span>
+  )
+}
+
 function SkillTooltip({
   combo,
   maxHeight,
@@ -288,7 +307,7 @@ function SkillTooltip({
         </div>
         <div>
           <span>{comboMultiplierLabel(combo.hitCount)}</span>
-          <b>{formatComboMultiplier(combo)}</b>
+          <ComboMultiplierValue display={comboMultiplierDisplay(combo)} />
         </div>
         <div>
           <span>防御系数</span>
@@ -341,7 +360,7 @@ function SkillTooltip({
           <div className="skill-factor-list">
             <div>
               <span>满印记倍率</span>
-              <b>{formatFullComboMultiplier(combo)}</b>
+              <ComboMultiplierValue display={fullComboMultiplierDisplay(combo)} />
             </div>
             {combo.markDamage > 0 ? (
               <>

@@ -3,10 +3,12 @@ import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
 import { breakWindowCoverage, classifyEffectTags } from './buffTags'
 import {
+  comboMultiplierDisplay,
   comboMultiplierLabel,
   formatComboMultiplier,
   formatFullComboMultiplier,
   formatPercentNumber,
+  fullComboMultiplierDisplay,
 } from './comboFormat'
 import {
   addEffect,
@@ -444,9 +446,14 @@ describe('skill combos', () => {
     expect(result.hitParts.at(-1)).toEqual({ count: 3, value: 52.5 })
     expect(comboMultiplierLabel(result.hitCount)).toBe('技能倍率（13 hit）')
     const text = formatComboMultiplier(result)
-    expect(text.startsWith('(31.5%+42%+42%+52.5%')).toBe(true)
-    expect(text).toContain('52.5%×3)×(1+100%) → ')
+    expect(text.startsWith('(31.5% + 42% + 42% + 52.5%')).toBe(true)
+    expect(text).toContain('52.5%×3) × (1 + 100%) → ')
     expect(text.endsWith(`${formatPercentNumber(result.factors.ratio)}%`)).toBe(true)
+    const display = comboMultiplierDisplay(result)
+    expect(display.tokens.filter((token) => token.muted).map((token) => token.text)).toEqual([
+      '×3',
+    ])
+    expect(display.total).toBe(`${formatPercentNumber(result.factors.ratio)}%`)
 
     const pepe = character('101008')
     const partial = combo('101008', '佩佩元气弹')
@@ -473,8 +480,13 @@ describe('skill combos', () => {
     )!
     const ghostResult = comboDamage(characterStats(ghoster, 0, 100, 'max'), ghoster, 100, ghost, 12)
     expect(formatFullComboMultiplier(ghostResult)).toBe(
-      `(189%+189%+189%+63%+63%×2)+378% → ${formatPercentNumber(ghostResult.fullFactors.ratio)}%`,
+      `(189% + 189% + 189% + 63% + 63%×2) + 378% → ${formatPercentNumber(ghostResult.fullFactors.ratio)}%`,
     )
+    expect(
+      fullComboMultiplierDisplay(ghostResult)
+        .tokens.filter((token) => token.muted)
+        .map((token) => token.text),
+    ).toEqual(['×2'])
 
     const xiaer = character('109002')
     const second = (xiaer.combos ?? []).find((entry) => entry.id === '109002-heavy-second')!
@@ -486,7 +498,7 @@ describe('skill combos', () => {
       12,
     )
     expect(formatFullComboMultiplier(secondResult)).toBe(
-      `(147%+42%×4+420%)+210% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
+      `(147% + 42%×4 + 420%) + 210% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
     )
 
     const pepe = character('101008')
