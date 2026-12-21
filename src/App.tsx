@@ -286,6 +286,15 @@ function SkillTooltip({
             {factors.multiplier.toFixed(1)}% → {factors.ratio.toFixed(1)}%
           </b>
         </div>
+        {combo.gradeBonus > 0 ? (
+          <div>
+            <span>定弦加成</span>
+            <b>
+              +{combo.gradeBonus.toFixed(1)}%
+              <small>{combo.gradeBonusLabels.join('；')}</small>
+            </b>
+          </div>
+        ) : null}
         <div>
           <span>防御系数</span>
           <b>×{factors.defenseFactor.toFixed(3)}</b>

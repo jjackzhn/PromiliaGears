@@ -558,13 +558,21 @@ export function comboDamage(
   buffs: ActiveBuff[] = [],
   targetLevel = level,
   breakBurst = false,
+  grade = 0,
 ): ComboDamageResult {
   const final = finalStats(stats)
   const defFactor = defenseFactor(stats, level, targetLevel)
   const levelFactor = levelSuppression(level, targetLevel)
   const breakFactor = breakBurst ? BREAK_DAMAGE_MULTIPLIER : 1
   const index = Math.max(1, Math.min(combo.multipliers.length, Math.round(skillLevel))) - 1
-  const multiplier = combo.multipliers[index] ?? combo.multipliers[combo.multipliers.length - 1] ?? 0
+  const baseMultiplier =
+    combo.multipliers[index] ?? combo.multipliers[combo.multipliers.length - 1] ?? 0
+  const gradeBonuses = (combo.gradeBonuses ?? []).filter((entry) => grade >= entry.grade)
+  const gradeBonus = gradeBonuses.reduce(
+    (sum, entry) => sum + (entry.multiplierValues?.[index] ?? entry.value),
+    0,
+  )
+  const multiplier = baseMultiplier + gradeBonus
   const fallbackElements =
     character.rotation.components.find((component) => component.category === combo.category)
       ?.elements ??
@@ -756,6 +764,8 @@ export function comboDamage(
     factors: baseFactors,
     fullFactors,
     conditionals: conditionals.map((entry) => entry.label),
+    gradeBonus,
+    gradeBonusLabels: gradeBonuses.map((entry) => entry.label),
     buffs: views,
     breakBurst,
   }

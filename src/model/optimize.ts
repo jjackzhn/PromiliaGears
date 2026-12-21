@@ -738,6 +738,7 @@ export function optimize(
           comboBuffs,
           targetLevel,
           breakBurst,
+          grade,
         ),
       ),
       skillLevel,

@@ -87,6 +87,16 @@ export interface ComboConditional {
   label: string
 }
 
+export interface ComboGradeBonus {
+  /** Minimum selected hero grade required for this bonus. */
+  grade: number
+  /** Additive percentage points (same unit as combo.multipliers). */
+  value: number
+  /** Optional per-skill-level additive multiplier; overrides ``value`` at that level. */
+  multiplierValues?: number[]
+  label: string
+}
+
 export interface ComboMarkPart {
   element: string
   count: number
@@ -119,6 +129,8 @@ export interface CharacterCombo {
   /** Whether consuming the marks also deals overload damage. */
   markDealsDamage?: boolean
   conditionals?: ComboConditional[]
+  /** Multiplier additions unlocked by the selected hero grade. */
+  gradeBonuses?: ComboGradeBonus[]
   note?: string
 }
 
@@ -366,6 +378,9 @@ export interface ComboDamageResult {
   factors: ComboFactors
   fullFactors: ComboFactors
   conditionals: string[]
+  /** Additive multiplier already included in ``multiplier`` from the selected grade. */
+  gradeBonus: number
+  gradeBonusLabels: string[]
   buffs: ComboBuffView[]
   /** Team-provided buffs already included in this combo's stats. */
   teamBuffs?: TeamBuffView[]

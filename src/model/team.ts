@@ -1020,6 +1020,7 @@ function materializeSolution(
           candidateBuffs,
           targetLevel,
           breakBurst,
+          build.request.grade,
         ),
         teamBuffs: comboTeamBuffs,
       })),
@@ -1425,6 +1426,7 @@ export function solveTeam(
           comboBuffs,
           targetLevel,
           breakBurst,
+          build.request.grade,
         ),
         teamBuffs: comboTeamBuffs,
       }))

@@ -232,6 +232,20 @@ function validateCombo(value: unknown, path: string): void {
     }
     str(conditional.label, `${p}.label`, 0, 300)
   })
+  if ('gradeBonuses' in combo) {
+    arr(combo.gradeBonuses, `${path}.gradeBonuses`, 0, 20).forEach((item, index) => {
+      const p = `${path}.gradeBonuses[${index}]`
+      const bonus = obj(item, p)
+      num(bonus.grade, `${p}.grade`, 0, 20, true)
+      num(bonus.value, `${p}.value`)
+      if ('multiplierValues' in bonus) {
+        arr(bonus.multiplierValues, `${p}.multiplierValues`, 12, 12).forEach(
+          (value, valueIndex) => num(value, `${p}.multiplierValues[${valueIndex}]`),
+        )
+      }
+      str(bonus.label, `${p}.label`, 0, 300)
+    })
+  }
 }
 
 function validateCharacter(

@@ -244,7 +244,13 @@ describe('skill combos', () => {
 
   it('uses the full-charge multiplier for 104001 and parses the new 10164 effects', () => {
     expect(combo('104001', '重击').multipliers.at(-1)).toBe(557)
-    expect(combo('104001', '普攻').multipliers.at(-1)).toBe(1241)
+    const normal = (character('104001').combos ?? []).filter((entry) =>
+      /^104001-normal-[1-5]$/.test(entry.id),
+    )
+    expect(normal).toHaveLength(5)
+    expect(
+      normal.reduce((sum, entry) => sum + (entry.multipliers.at(-1) ?? 0), 0),
+    ).toBeCloseTo(1241.1, 4)
     const shadow = soul('10164')
     expect(
       shadow.grades[0].effects.map((effect) => [
@@ -283,6 +289,51 @@ describe('skill combos', () => {
     const stats = characterStats(hero, 0, 100, 'max')
     expect(comboDamage(stats, hero, 100, ghost[0], 1).fullMultiplier).toBeCloseTo(495, 4)
     expect(comboDamage(stats, hero, 100, ghost[0], 12).fullMultiplier).toBeCloseTo(1039.5, 4)
+  })
+
+  it('splits 104001 normal attacks by stage and applies grade 6 only to stages 3-5', () => {
+    const hero = character('104001')
+    const normal = (hero.combos ?? []).filter((entry) =>
+      /^104001-normal-[1-5]$/.test(entry.id),
+    )
+    expect(normal.map((entry) => entry.id)).toEqual([
+      '104001-normal-1',
+      '104001-normal-2',
+      '104001-normal-3',
+      '104001-normal-4',
+      '104001-normal-5',
+    ])
+    expect(normal.map((entry) => entry.multipliers[0])).toEqual([20, 50, 305, 96, 120])
+    expect(normal.map((entry) => entry.multipliers.at(-1))).toEqual([
+      42,
+      105,
+      640.5,
+      201.6,
+      252,
+    ])
+    expect(normal.map((entry) => entry.gradeBonuses?.length ?? 0)).toEqual([0, 0, 1, 1, 1])
+    expect(normal.slice(2).map((entry) => entry.gradeBonuses?.[0].grade)).toEqual([6, 6, 6])
+    expect(
+      normal.slice(2).map((entry) => entry.gradeBonuses?.[0].multiplierValues?.at(-1)),
+    ).toEqual([640.5, 201.6, 252])
+
+    const stats = characterStats(hero, 6, 100, 'max')
+    const grade0 = normal.map((entry) => comboDamage(stats, hero, 100, entry, 12))
+    const grade6 = normal.map((entry) =>
+      comboDamage(stats, hero, 100, entry, 12, [], 100, false, 6),
+    )
+    expect(grade0.map((entry) => entry.multiplier)).toEqual([42, 105, 640.5, 201.6, 252])
+    expect(grade6.map((entry) => entry.multiplier)).toEqual([42, 105, 1281, 403.2, 504])
+    expect(grade6.map((entry) => entry.gradeBonus)).toEqual([0, 0, 640.5, 201.6, 252])
+    expect(grade6[2].gradeBonusLabels).toEqual([
+      '定弦6：普攻第三段伤害倍率提高100%',
+    ])
+    expect(grade6[2].multiplier).toBeCloseTo(grade0[2].multiplier * 2, 5)
+
+    const ghost = (hero.combos ?? []).find((entry) => entry.id === '104001-normal-ghost3')!
+    const ghostAtGrade6 = comboDamage(stats, hero, 100, ghost, 12, [], 100, false, 6)
+    expect(ghostAtGrade6.fullMultiplier).toBeCloseTo(1039.5, 4)
+    expect(ghostAtGrade6.gradeBonus).toBe(0)
   })
 
   it('keeps generated mark types and counts', () => {
@@ -485,6 +536,38 @@ describe('optimizer', () => {
         candidate.equippedSets.some((entry) => entry.pieces === 1),
       ),
     ).toBe(true)
+  }, 60_000)
+
+  it('threads the selected grade into 104001 combo details for solo and team solves', () => {
+    const solo = optimize(dataset, {
+      characterId: '104001',
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const soloCombos = solo.candidates[0].combos
+    const soloStage3 = soloCombos.find((entry) => entry.id === '104001-normal-3')
+    expect(soloStage3?.multiplier).toBeCloseTo(1281, 4)
+    expect(soloStage3?.gradeBonus).toBeCloseTo(640.5, 4)
+    expect(
+      soloCombos.find((entry) => entry.id === '104001-normal-2')?.multiplier,
+    ).toBeCloseTo(105, 4)
+
+    const request = (characterId: string): OptimizeRequest => ({
+      characterId,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    })
+    const solved = solveTeam(dataset, [request('104001'), request('101003')])
+    for (const solution of solved.solutions) {
+      const member = solution.members.find((entry) => entry.characterId === '104001')
+      const stage3 = member?.candidate.combos.find((entry) => entry.id === '104001-normal-3')
+      expect(stage3?.multiplier).toBeCloseTo(1281, 4)
+      expect(stage3?.gradeBonus).toBeCloseTo(640.5, 4)
+    }
   }, 60_000)
 
   it('drops off-element equipment but keeps neutral parts', () => {
