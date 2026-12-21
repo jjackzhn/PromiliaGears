@@ -333,6 +333,12 @@ describe('skill combos', () => {
     expect(grade6.map((entry) => entry.gradeBonus)).toEqual([0, 0, 640.5, 201.6, 252])
     expect(grade6[2].gradeBonusLabels).toEqual(['普攻第三段伤害倍率'])
     expect(grade6[2].multiplier).toBeCloseTo(grade0[2].multiplier * 2, 5)
+    expect(grade0[2].note).toBe('可连按 4 次（共 4 组）')
+    expect(grade0[3].note).toBe('')
+    expect(grade0[4].note).toBe('打完一套回到初始连段状态')
+    expect(grade6[2].note).toBe('可连按 4 次（共 4 组）；定弦6 使本段倍率提高 100%')
+    expect(grade6[3].note).toBe('定弦6 使本段倍率提高 100%')
+    expect(grade6[4].note).toBe('定弦6 使本段倍率提高 100%；打完一套回到初始连段状态')
 
     const ghost = (hero.combos ?? []).find((entry) => entry.id === '104001-normal-ghost3')!
     const ghostAtGrade6 = comboDamage(stats, hero, 100, ghost, 12, [], 100, false, 6)

@@ -18,6 +18,22 @@ import type {
 } from './types'
 import { breakWindowCoverage } from './buffTags'
 
+/**
+ * Hide 「定弦N …」 clauses from a combo note while the selected grade is
+ * below N. The data notes are shared by all grades, so this is where the
+ * display adapts to the active grade.
+ */
+export function visibleComboNote(note: string, grade: number): string {
+  if (!note) return ''
+  return note
+    .split('；')
+    .filter((part) => {
+      const match = /定弦\s*(\d+)/.exec(part)
+      return !match || Number(match[1]) <= grade
+    })
+    .join('；')
+}
+
 /** Target takes +50% damage while its stance is broken. */
 export const BREAK_DAMAGE_MULTIPLIER = 1.5
 
@@ -768,7 +784,7 @@ export function comboDamage(
     markPlans,
     markPlan,
     markBreakdown,
-    note: combo.note || '',
+    note: visibleComboNote(combo.note || '', grade),
     elements: base.list,
     fullElements: full.list,
     factors: baseFactors,
