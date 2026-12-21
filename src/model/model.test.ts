@@ -634,6 +634,10 @@ describe('skill combos', () => {
     expect(combo('107003', '第二型').note).toContain('普攻第二段后重击派生')
     expect(combo('107003', '第三型').note).toContain('普攻第三/四段后重击派生')
     expect(combo('109002', '第二型').note).toContain('满蓄力突刺派生')
+    expect(combo('109002', '第二型').note).toContain(
+      '持有2枚水/光印记时投枪伤害提高，星鸣技/星决技后8秒内额外提高',
+    )
+    expect(combo('109002', '第二型').note).not.toContain('改为 +630%')
     expect(combo('101008', '强化').note).toContain('长按重击蓄力')
   })
 
