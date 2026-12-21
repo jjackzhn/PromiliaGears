@@ -241,6 +241,13 @@ function validateCombo(value: unknown, path: string): void {
         (value, valueIndex) => num(value, `${p}.multiplierValues[${valueIndex}]`),
       )
     }
+    if ('upgradedValue' in conditional) num(conditional.upgradedValue, `${p}.upgradedValue`)
+    if ('upgradedMultiplierValues' in conditional) {
+      arr(conditional.upgradedMultiplierValues, `${p}.upgradedMultiplierValues`, 12, 12).forEach(
+        (value, valueIndex) =>
+          num(value, `${p}.upgradedMultiplierValues[${valueIndex}]`),
+      )
+    }
     str(conditional.label, `${p}.label`, 0, 300)
   })
   if ('gradeBonuses' in combo) {
@@ -253,6 +260,10 @@ function validateCombo(value: unknown, path: string): void {
         arr(bonus.multiplierValues, `${p}.multiplierValues`, 12, 12).forEach(
           (value, valueIndex) => num(value, `${p}.multiplierValues[${valueIndex}]`),
         )
+      }
+      if ('factorPercent' in bonus) num(bonus.factorPercent, `${p}.factorPercent`)
+      if ('display' in bonus && bonus.display !== 'percent' && bonus.display !== 'flat') {
+        fail(`${p}.display`, 'unknown grade bonus display')
       }
       str(bonus.label, `${p}.label`, 0, 300)
     })

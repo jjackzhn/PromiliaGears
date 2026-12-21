@@ -280,7 +280,14 @@ function collectBuffs(
       if (bonus.grade > grade) continue
       const base = combo.multipliers.at(-1) ?? 0
       const valueAtMaxLevel = bonus.multiplierValues?.at(-1) ?? bonus.value
-      const percent = base > 0 ? (valueAtMaxLevel / base) * 100 : 0
+      const percent =
+        bonus.factorPercent !== undefined
+          ? bonus.factorPercent
+          : bonus.display === 'flat'
+            ? valueAtMaxLevel
+            : base > 0
+              ? (valueAtMaxLevel / base) * 100
+              : 0
       const gradeEntry = character.grades.find((entry) => entry.grade === bonus.grade)
       buffs.push({
         label: bonus.label,

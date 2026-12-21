@@ -46,17 +46,24 @@ export function gradeMultiplierFactor(
 ): number {
   if (grade <= 0) return 1
   let base = 0
-  let bonus = 0
+  let boosted = 0
   for (const combo of character.combos ?? []) {
     if (combo.category !== category) continue
     const weight = combo.multipliers.at(-1) ?? 0
     base += weight
+    let additive = 0
+    let factor = 1
     for (const entry of combo.gradeBonuses ?? []) {
       if (grade < entry.grade) continue
-      bonus += entry.multiplierValues?.at(-1) ?? entry.value
+      if (entry.factorPercent !== undefined) {
+        factor *= 1 + entry.factorPercent / 100
+      } else {
+        additive += entry.multiplierValues?.at(-1) ?? entry.value
+      }
     }
+    boosted += (weight + additive) * factor
   }
-  return base > 0 ? 1 + bonus / base : 1
+  return base > 0 ? boosted / base : 1
 }
 
 /** Target takes +50% damage while its stance is broken. */
@@ -621,10 +628,26 @@ export function comboDamage(
   const hitCount = combo.hitCount ?? hitParts.reduce((sum, part) => sum + part.count, 0)
   const gradeBonuses = (combo.gradeBonuses ?? []).filter((entry) => grade >= entry.grade)
   const gradeBonus = gradeBonuses.reduce(
-    (sum, entry) => sum + (entry.multiplierValues?.[index] ?? entry.value),
+    (sum, entry) =>
+      sum +
+      (entry.factorPercent !== undefined
+        ? 0
+        : (entry.multiplierValues?.[index] ?? entry.value)),
     0,
   )
-  const multiplier = baseMultiplier + gradeBonus
+  const gradeBonusFlat = gradeBonuses.reduce(
+    (sum, entry) =>
+      sum +
+      (entry.display === 'flat' && entry.factorPercent === undefined
+        ? (entry.multiplierValues?.[index] ?? entry.value)
+        : 0),
+    0,
+  )
+  const gradeBonusFactor = gradeBonuses.reduce(
+    (factor, entry) => factor * (1 + (entry.factorPercent ?? 0) / 100),
+    1,
+  )
+  const multiplier = (baseMultiplier + gradeBonus) * gradeBonusFactor
   const fallbackElements =
     character.rotation.components.find((component) => component.category === combo.category)
       ?.elements ??
@@ -633,7 +656,10 @@ export function comboDamage(
   const elements = normalizeElements(combo.elements, fallbackElements)
   const conditionals = combo.conditionals ?? []
   const conditionalValue = (entry: ComboConditional): number =>
-    entry.multiplierValues?.[index] ?? entry.value
+    entry.upgradedMultiplierValues?.[index] ??
+    entry.upgradedValue ??
+    entry.multiplierValues?.[index] ??
+    entry.value
   const multIndex = MULT_INDEX[combo.category]
   const categoryMultiplier = multIndex === undefined ? 1 : 1 + stats[multIndex] / 100
   const basisValue =
@@ -710,7 +736,7 @@ export function comboDamage(
       )
     }
   }
-  const fullRaw = multiplier + globalAdd
+  const fullRaw = (baseMultiplier + gradeBonus + globalAdd) * gradeBonusFactor
   const full = split(
     (element) => (final.elements[element] ?? 0) * 100 + (elementBonuses.get(element) ?? 0),
     (element) =>
@@ -819,6 +845,8 @@ export function comboDamage(
     fullFactors,
     conditionals: conditionals.map((entry) => entry.label),
     gradeBonus,
+    gradeBonusFlat,
+    gradeBonusFactor,
     gradeBonusLabels: gradeBonuses.map((entry) => entry.label),
     buffs: views,
     breakBurst,

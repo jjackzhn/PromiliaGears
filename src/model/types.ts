@@ -84,6 +84,10 @@ export interface ComboConditional {
   value: number
   /** Optional per-skill-level additive multiplier; overrides ``value`` at that level. */
   multiplierValues?: number[]
+  /** Stronger value when the timed branch of this condition is active ("改为…"). */
+  upgradedValue?: number
+  /** Optional per-skill-level form of ``upgradedValue``. */
+  upgradedMultiplierValues?: number[]
   label: string
 }
 
@@ -94,6 +98,10 @@ export interface ComboGradeBonus {
   value: number
   /** Optional per-skill-level additive multiplier; overrides ``value`` at that level. */
   multiplierValues?: number[]
+  /** Multiplicative uplift in percent (15 means ×1.15) on the combo's whole multiplier, including conditionals. */
+  factorPercent?: number
+  /** Additive display style: default `percent` wraps the hits as ×(1+x%); `flat` appends +x%. */
+  display?: 'percent' | 'flat'
   label: string
 }
 
@@ -403,6 +411,10 @@ export interface ComboDamageResult {
   conditionals: string[]
   /** Additive multiplier already included in ``multiplier`` from the selected grade. */
   gradeBonus: number
+  /** Portion of ``gradeBonus`` that is a flat percentage-point addition. */
+  gradeBonusFlat: number
+  /** Multiplier applied after additive grade bonuses and conditional bonuses (1 when none). */
+  gradeBonusFactor: number
   gradeBonusLabels: string[]
   buffs: ComboBuffView[]
   /** Team-provided buffs already included in this combo's stats. */

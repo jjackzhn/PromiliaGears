@@ -420,8 +420,30 @@ describe('skill combos', () => {
       false,
       2,
     )
-    expect(xiaerSecond2.multiplier).toBeCloseTo(845.25, 4)
-    expect(xiaerSecond2.gradeBonusLabels).toEqual(['重击第二型伤害倍率'])
+    expect(xiaerSecond2.multiplier).toBeCloseTo(1328.25, 4)
+    expect(xiaerSecond2.fullMultiplier).toBeCloseTo(2052.75, 4)
+    expect(xiaerSecond2.gradeBonusFlat).toBeCloseTo(420, 4)
+    expect(xiaerSecond2.gradeBonusFactor).toBeCloseTo(1.15, 6)
+    expect(xiaerSecond2.gradeBonusLabels).toEqual(['重击第二型追加连击', '重击第二型伤害倍率'])
+    const xiaerSecond1 = comboDamage(
+      characterStats(xiaer, 1, 100, 'max'),
+      xiaer,
+      100,
+      xiaerSecond,
+      12,
+      [],
+      100,
+      false,
+      1,
+    )
+    expect(xiaerSecond1.multiplier).toBeCloseTo(1155, 4)
+    expect(xiaerSecond1.fullMultiplier).toBeCloseTo(1785, 4)
+    expect(xiaerSecond1.gradeBonusFlat).toBeCloseTo(420, 4)
+    expect(xiaerSecond1.gradeBonusFactor).toBe(1)
+    expect(xiaerSecond.conditionals?.[0].value).toBe(210)
+    expect(xiaerSecond.conditionals?.[0].upgradedValue).toBe(630)
+    expect(xiaerSecond.gradeBonuses?.[0].multiplierValues?.[0]).toBe(200)
+    expect(xiaerSecond.gradeBonuses?.[0].display).toBe('flat')
 
     expect(gradeMultiplierFactor(character('104001'), 6, '普攻')).toBeCloseTo(
       1 + 1094.1 / (1241.1 + 756 + 189 + 189),
@@ -429,7 +451,10 @@ describe('skill combos', () => {
     )
     expect(gradeMultiplierFactor(character('104001'), 5, '普攻')).toBe(1)
     expect(gradeMultiplierFactor(ruby, 6, '普攻')).toBeCloseTo(1 + 289.8 / 2121, 6)
-    expect(gradeMultiplierFactor(xiaer, 2, '重击')).toBeCloseTo(1 + 110.25 / 945, 6)
+    expect(gradeMultiplierFactor(xiaer, 2, '重击')).toBeCloseTo(
+      (210 + (735 + 420) * 1.15) / 945,
+      6,
+    )
   })
 
   it('formats hit-count multipliers from verified hit parts and falls back for partial combos', () => {
@@ -498,7 +523,21 @@ describe('skill combos', () => {
       12,
     )
     expect(formatFullComboMultiplier(secondResult)).toBe(
-      `(147% + 42%×4 + 420%) + 210% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
+      `(147% + 42%×4 + 420%) + 630% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
+    )
+    const secondAtGrade2 = comboDamage(
+      characterStats(xiaer, 2, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      12,
+      [],
+      100,
+      false,
+      2,
+    )
+    expect(formatFullComboMultiplier(secondAtGrade2)).toBe(
+      `((147% + 42%×4 + 420% + 420%) + 630%) × (1 + 15%) → ${formatPercentNumber(secondAtGrade2.fullFactors.ratio)}%`,
     )
 
     const pepe = character('101008')
@@ -618,8 +657,10 @@ describe('skill combos', () => {
       12,
       [],
     )
-    // Resource version 35377333 changed the mark-hold bonus from +630% to +210%.
-    expect(secondDamage.fullMultiplier).toBe(945)
+    // 2 water/light marks add +210%; within 8s after star/ultimate this
+    // upgraded branch replaces it with +630%.
+    expect(secondDamage.fullMultiplier).toBe(1365)
+    expect(secondDamage.conditionals[0]).toContain('改为 +630%')
     expect(secondDamage.fullDamage).toBeGreaterThan(secondDamage.baseDamage)
   })
 

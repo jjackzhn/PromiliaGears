@@ -16,18 +16,29 @@ export function formatPercentNumber(value: number): string {
   return String(Number(value.toFixed(2)))
 }
 
-function hitExpressionTokens(
-  combo: Pick<ComboDamageResult, 'hitParts' | 'multiplier' | 'gradeBonus'>,
-): ComboMultiplierToken[] {
+type MultiplierShape = Pick<
+  ComboDamageResult,
+  'hitParts' | 'multiplier' | 'gradeBonus' | 'gradeBonusFlat' | 'gradeBonusFactor'
+>
+
+function additiveHitTokens(combo: MultiplierShape): ComboMultiplierToken[] {
   const tokens: ComboMultiplierToken[] = []
   combo.hitParts.forEach((part, index) => {
     if (index > 0) tokens.push({ text: ' + ' })
     tokens.push({ text: `${formatPercentNumber(part.value)}%` })
     if (part.count > 1) tokens.push({ text: `×${part.count}`, muted: true })
   })
-  const base = combo.multiplier - combo.gradeBonus
-  if (combo.gradeBonus > 0 && base > 0) {
-    const bonusPercent = (combo.gradeBonus / base) * 100
+  const factor = combo.gradeBonusFactor ?? 1
+  const flat = combo.gradeBonusFlat ?? 0
+  const additive = combo.gradeBonus ?? 0
+  const proportional = additive - flat
+  if (flat > 1e-9) {
+    return [...tokens, { text: ` + ${formatPercentNumber(flat)}%` }]
+  }
+  if (proportional > 1e-9) {
+    const base = combo.multiplier / factor - additive
+    const bonusPercent = base > 0 ? (proportional / base) * 100 : 0
+    if (base <= 0) return tokens
     return [
       { text: '(' },
       ...tokens,
@@ -37,13 +48,25 @@ function hitExpressionTokens(
   return tokens
 }
 
+function withGradeFactor(
+  tokens: ComboMultiplierToken[],
+  factor: number,
+): ComboMultiplierToken[] {
+  if (factor === 1) return tokens
+  return [
+    { text: '(' },
+    ...tokens,
+    { text: `) × (1 + ${formatPercentNumber((factor - 1) * 100)}%)` },
+  ]
+}
+
 function displayText(display: ComboMultiplierDisplay): string {
   return `${display.tokens.map((token) => token.text).join('')} → ${display.total}`
 }
 
 /** Structured tooltip display for 「技能倍率」: tokens plus the total on the right. */
 export function comboMultiplierDisplay(
-  combo: Pick<ComboDamageResult, 'hitParts' | 'multiplier' | 'gradeBonus' | 'factors'>,
+  combo: Pick<ComboDamageResult, 'hitParts' | 'multiplier' | 'gradeBonus' | 'gradeBonusFlat' | 'gradeBonusFactor' | 'factors'>,
 ): ComboMultiplierDisplay {
   const total = `${formatPercentNumber(combo.factors.ratio)}%`
   if (combo.hitParts.length === 0) {
@@ -52,7 +75,7 @@ export function comboMultiplierDisplay(
       total,
     }
   }
-  return { tokens: hitExpressionTokens(combo), total }
+  return { tokens: withGradeFactor(additiveHitTokens(combo), combo.gradeBonusFactor ?? 1), total }
 }
 
 /** Structured tooltip display for 「满印记倍率」. */
@@ -61,14 +84,18 @@ export function fullComboMultiplierDisplay(combo: ComboDamageResult): ComboMulti
   if (combo.hitParts.length === 0) {
     return { tokens: [{ text: `${formatPercentNumber(combo.fullMultiplier)}%` }], total }
   }
-  let tokens = hitExpressionTokens(combo)
-  const conditionalBonus = combo.fullMultiplier - combo.multiplier
+  const factor = combo.gradeBonusFactor ?? 1
+  let tokens = additiveHitTokens(combo)
+  const conditionalBonus = (combo.fullMultiplier - combo.multiplier) / factor
   if (conditionalBonus > 1e-9) {
-    const graded = combo.gradeBonus > 0 && combo.multiplier - combo.gradeBonus > 0
-    if (!graded) tokens = [{ text: '(' }, ...tokens, { text: ')' }]
-    tokens = [...tokens, { text: ` + ${formatPercentNumber(conditionalBonus)}%` }]
+    tokens = [
+      { text: '(' },
+      ...tokens,
+      { text: ')' },
+      { text: ` + ${formatPercentNumber(conditionalBonus)}%` },
+    ]
   }
-  return { tokens, total }
+  return { tokens: withGradeFactor(tokens, factor), total }
 }
 
 /**
@@ -77,7 +104,7 @@ export function fullComboMultiplierDisplay(combo: ComboDamageResult): ComboMulti
  * ``(42% + 42% + 42%×4) × (1 + 100%) → 504%``.
  */
 export function formatComboMultiplier(
-  combo: Pick<ComboDamageResult, 'hitParts' | 'multiplier' | 'gradeBonus' | 'factors'>,
+  combo: Pick<ComboDamageResult, 'hitParts' | 'multiplier' | 'gradeBonus' | 'gradeBonusFlat' | 'gradeBonusFactor' | 'factors'>,
 ): string {
   return displayText(comboMultiplierDisplay(combo))
 }
