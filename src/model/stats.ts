@@ -202,7 +202,7 @@ function addEffectValue(stats: Float64Array, effect: Effect, value: number): voi
     case 'elementVuln': {
       if (!effect.element) return
       const id = ELEMENT_IDS[effect.element]
-      if (id) stats[IDX[id]] -= value
+      if (id) stats[IDX[id]] += value
       break
     }
     case 'mult': {

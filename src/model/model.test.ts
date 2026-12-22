@@ -822,6 +822,22 @@ describe('multiplier zone overview', () => {
     expect(rows.some((row) => row.team > 0.0001)).toBe(false)
     expect(rows.some((row) => Math.abs(row.self) > 0.0001)).toBe(true)
   }, 60_000)
+
+  it('parses enemy 易伤 into its own zone without duplicating a self stat', () => {
+    const anise = character('101003')
+    const aniseBefore = characterStats(anise, 0, 100, 'max')
+    const aniseGrade1 = characterStats(anise, 1, 100, 'max')
+    expect(aniseGrade1[IDX['52']] - aniseBefore[IDX['52']]).toBeCloseTo(12, 4)
+
+    const franta = character('111001')
+    const frantaBefore = characterStats(franta, 3, 100, 'max')
+    const frantaGrade4 = characterStats(franta, 4, 100, 'max')
+    expect(frantaGrade4[IDX['21']] - frantaBefore[IDX['21']]).toBeCloseTo(0, 5)
+    expect(frantaGrade4[EXTRA.vuln] - frantaBefore[EXTRA.vuln]).toBeCloseTo(15, 5)
+    const frantaFinal = finalStats(frantaGrade4)
+    expect(frantaFinal.damageBonus).toBeCloseTo(0, 5)
+    expect(frantaFinal.vulnerability).toBeCloseTo(0.15, 5)
+  })
 })
 
 describe('optimizer', () => {
