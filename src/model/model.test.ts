@@ -15,10 +15,12 @@ import {
   ALL_ELEMENT_INDEX,
   comboDamage,
   ELEMENT_NAMES,
+  EXTRA,
   finalStats,
   gradeMultiplierFactor,
   IDX,
   levelSuppression,
+  multiplierZoneRows,
   newStats,
   scoreFast,
   targetDefense,
@@ -746,7 +748,115 @@ describe('skill combos', () => {
   })
 })
 
+describe('multiplier zone overview', () => {
+  it('splits additive zone totals between self and teammate sources', () => {
+    const hero = character('101003')
+    const selfRaw = newStats()
+    selfRaw[IDX['1001']] = 15
+    selfRaw[IDX['7']] = 35
+    selfRaw[IDX['8']] = 180
+    selfRaw[IDX['21']] = 20
+    selfRaw[ALL_ELEMENT_INDEX] = 10
+    for (let id = 51; id <= 60; id += 1) selfRaw[IDX[String(id)]] = 10
+    const mainId = Object.entries(ELEMENT_NAMES).find(([, name]) => name === hero.mainElement)?.[0]
+    expect(mainId).toBeDefined()
+    selfRaw[IDX[mainId!]] += 25
+
+    const totalRaw = Float64Array.from(selfRaw)
+    totalRaw[IDX['1001']] += 20
+    totalRaw[IDX['8']] += 50
+    totalRaw[IDX['21']] += 30
+    totalRaw[EXTRA.enemyDef] = 20
+    totalRaw[IDX['29']] = 15
+    totalRaw[IDX[mainId!]] += 20
+
+    const rows = multiplierZoneRows(hero, selfRaw, totalRaw)
+    const row = (label: string) => rows.find((entry) => entry.label === label)!
+    expect(row('局内攻击')).toMatchObject({ self: 15, team: 20, total: 35, format: 'percent' })
+    expect(row('爆伤')).toMatchObject({ self: 180, team: 50, total: 230 })
+    expect(row('减防')).toMatchObject({ self: 0, team: 20, total: 20 })
+    expect(row('穿透')).toMatchObject({ self: 0, team: 15, total: 15 })
+    expect(row('通用增伤')).toMatchObject({ self: 20, team: 30, total: 50 })
+    expect(row('全属性增伤')).toMatchObject({ self: 10, team: 0, total: 10 })
+    expect(row(`${hero.mainElement}属性增伤`)).toMatchObject({
+      self: 25,
+      team: 20,
+      total: 45,
+    })
+    expect(rows.every((entry) => Math.abs(entry.self + entry.team - entry.total) < 1e-9)).toBe(true)
+  })
+
+  it('keeps self-originated team buffs in the self column for solos', () => {
+    const solved = solveTeam(dataset, [
+      {
+        characterId: '108002',
+        grade: 0,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+      },
+    ])
+    const member = solved.solutions[0]?.members[0]
+    expect(member).toBeDefined()
+    expect(member?.candidate.teamBuffs).toEqual([])
+    const rows = multiplierZoneRows(
+      character('108002'),
+      member!.candidate.baseRawStats!,
+      member!.candidate.rawStats!,
+    )
+    expect(rows.some((row) => row.team > 0.0001)).toBe(false)
+    expect(rows.some((row) => Math.abs(row.self) > 0.0001)).toBe(true)
+  }, 60_000)
+})
+
 describe('optimizer', () => {
+  it('restricts candidates to loadouts activating a four-piece set when forced', () => {
+    const result = optimize(dataset, {
+      characterId: '101003',
+      grade: 0,
+      soulId: '10149',
+      level: 100,
+      mode: 'max',
+      forceFourPiece: true,
+    })
+    expect(result.candidates.length).toBeGreaterThan(0)
+    for (const candidate of [...result.candidates, ...result.top, ...result.diverse]) {
+      expect(candidate.setBonuses.some((entry) => entry.pieces >= 4)).toBe(true)
+    }
+    expect(result.diverse.length).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('applies forceFourPiece only to the flagged members of a team solve', () => {
+    const request = (characterId: string, forceFourPiece: boolean): OptimizeRequest => ({
+      characterId,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      forceFourPiece,
+    })
+    const solved = solveTeam(dataset, [
+      request('101008', false),
+      request('108002', true),
+    ])
+    expect(solved.solutions.length).toBeGreaterThan(0)
+    for (const solution of solved.solutions) {
+      const lulu = solution.members.find((member) => member.characterId === '108002')
+      expect(lulu?.candidate.setBonuses.some((entry) => entry.pieces >= 4)).toBe(true)
+    }
+    expect(
+      solved.solutions.some((solution) => {
+        const pepe = solution.members.find((member) => member.characterId === '101008')
+        return !pepe?.candidate.setBonuses.some((entry) => entry.pieces >= 4)
+      }),
+    ).toBe(true)
+    expect(
+      solved.members[1].result.candidates.every((candidate) =>
+        candidate.setBonuses.some((entry) => entry.pieces >= 4),
+      ),
+    ).toBe(true)
+  }, 60_000)
+
   it('returns five distinct set signatures for a full run', () => {
     const result = optimize(dataset, {
       characterId: '101003',
@@ -1191,6 +1301,14 @@ describe('optimizer', () => {
       for (const solution of solved.solutions) {
         expect(solution.members).toHaveLength(2)
         expect(solution.members[0].candidate.teamScore).toBeCloseTo(solution.damage, 0)
+        const pepeCandidate = solution.members[0].candidate
+        expect(pepeCandidate.baseRawStats?.length).toBe(pepeCandidate.rawStats?.length)
+        const zoneRows = multiplierZoneRows(
+          character('101008'),
+          pepeCandidate.baseRawStats!,
+          pepeCandidate.rawStats!,
+        )
+        expect(zoneRows.some((row) => row.team > 0)).toBe(true)
       }
     },
     60_000,

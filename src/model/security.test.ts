@@ -116,6 +116,7 @@ describe('worker request validation', () => {
     const message = validateSolveMessage({ members: [request, request, request], seq: 7 })
     expect('members' in message && message.members).toHaveLength(3)
     expect(message.seq).toBe(7)
+    expect(validateOptimizeRequest({ ...request, forceFourPiece: true }).forceFourPiece).toBe(true)
   })
 
   it('rejects malformed requests before they reach the solver', () => {
@@ -126,6 +127,9 @@ describe('worker request validation', () => {
     expect(() => validateOptimizeRequest({ ...request, soulId: 'x'.repeat(65) })).toThrow(
       /soulId/,
     )
+    expect(() =>
+      validateOptimizeRequest({ ...request, forceFourPiece: 'yes' }),
+    ).toThrow(/forceFourPiece/)
   })
 
   it('caps team size and rejects empty teams', () => {

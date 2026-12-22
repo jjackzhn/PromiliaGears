@@ -414,6 +414,7 @@ export function optimize(
       : compatibleSouls(dataset, character).find((item) => item.id === request.soulId) ?? null
   const mode: OptimizeMode = request.mode
   const breakBurst = Boolean(request.breakBurst)
+  const forceFourPiece = Boolean(request.forceFourPiece)
 
   const rawSlots = equipmentBySlot(dataset)
   const allowedEquipmentElements = new Set(
@@ -589,8 +590,18 @@ export function optimize(
   for (let ai = 0; ai < armor.length; ai += 1) {
     addInto(baseArmor, fixed, armor[ai].main)
     for (let bi = 0; bi < accessories.length; bi += 1) {
+      let hasFourPiece = false
       for (let s = 0; s < counts.length; s += 1) {
         counts[s] = armor[ai].counts[s] + accessories[bi].counts[s]
+        if (counts[s] >= 4) hasFourPiece = true
+      }
+      if (forceFourPiece && !hasFourPiece) {
+        done += 1
+        if (done - lastReport >= 20000) {
+          lastReport = done
+          onProgress?.(done, total)
+        }
+        continue
       }
       for (let i = 0; i < combinedLevels.length; i += 1) {
         const level = armor[ai].levels[i] + accessories[bi].levels[i]
@@ -744,6 +755,7 @@ export function optimize(
       stats: damage.stats,
       baseStats: damage.stats,
       rawStats: Array.from(stats),
+      baseRawStats: Array.from(stats),
       ...(breakBurst
         ? { comboRawStats: Array.from(comboStats), comboBuffs }
         : {}),

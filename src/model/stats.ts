@@ -13,6 +13,7 @@ import type {
   DamageResult,
   Effect,
   FinalStats,
+  MultiplierZoneRow,
   OptimizeMode,
   RotationComponent,
 } from './types'
@@ -348,6 +349,98 @@ const CATEGORY_STAT: Record<string, string> = {
   星鸣技: '129',
   星决技: '133',
   跃击: '131',
+}
+
+/**
+ * Additive bonus totals for each damage multiplier zone, split between the
+ * build itself and teammate buffs. Values stay in display units (percent
+ * points for `percent` rows, raw points for `number` rows).
+ */
+export function multiplierZoneRows(
+  character: Character,
+  selfRaw: ArrayLike<number>,
+  totalRaw: ArrayLike<number>,
+): MultiplierZoneRow[] {
+  const rows: MultiplierZoneRow[] = []
+  const at = (raw: ArrayLike<number>, index: number): number => raw[index] ?? 0
+  const add = (
+    key: string,
+    label: string,
+    index: number,
+    format: MultiplierZoneRow['format'] = 'percent',
+  ) => {
+    const self = at(selfRaw, index)
+    const total = at(totalRaw, index)
+    rows.push({ key, label, self, team: total - self, total, format })
+  }
+  const addIndex = (key: string, label: string, id: string, format: 'percent' | 'number' = 'percent') =>
+    add(key, label, IDX[id], format)
+
+  addIndex('in-combat-atk', '局内攻击', '1001')
+  const bases = new Set((character.combos ?? []).map((combo) => combo.basis))
+  if (bases.has('DEF')) addIndex('in-combat-def', '局内防御', '1003')
+  if (bases.has('HP')) addIndex('in-combat-hp', '局内生命', '1005')
+  addIndex('crit-rate', '暴击率', '7')
+  addIndex('crit-dmg', '爆伤', '8')
+  add('enemy-def', '减防', EXTRA.enemyDef)
+  addIndex('pen', '穿透', '29')
+  addIndex('flat-pen', '固定穿透', '107', 'number')
+  addIndex('general-dmg', '通用增伤', '21')
+  for (const [category, stat] of Object.entries(CATEGORY_STAT)) {
+    const index = IDX[stat]
+    if (index !== undefined && (selfRaw[index] || totalRaw[index])) {
+      add(`category-${category}`, `${category}增伤`, index)
+    }
+  }
+  add('overload-dmg', '超限增伤', EXTRA.overloadDmg)
+  add('vulnerability', '易伤', EXTRA.vuln)
+  add('all-element', '全属性增伤', ALL_ELEMENT_INDEX)
+
+  const elementOrder = Array.from(
+    new Set(
+      [character.mainElement, character.subElement].filter(
+        (name): name is string => Boolean(name),
+      ),
+    ),
+  )
+  for (const name of Object.values(ELEMENT_NAMES)) {
+    if (!elementOrder.includes(name)) elementOrder.push(name)
+  }
+  for (const name of elementOrder) {
+    const id = ELEMENT_IDS[name]
+    let self = 0
+    let total = 0
+    if (id) {
+      self = at(selfRaw, IDX[id]) - at(selfRaw, ALL_ELEMENT_INDEX)
+      total = at(totalRaw, IDX[id]) - at(totalRaw, ALL_ELEMENT_INDEX)
+    }
+    const primary = character.mainElement === name || character.subElement === name
+    if (!primary && Math.abs(self) < 0.0001 && Math.abs(total) < 0.0001) continue
+    rows.push({
+      key: `element-${id ?? name}`,
+      label: `${name}属性增伤`,
+      self,
+      team: total - self,
+      total,
+      format: 'percent',
+    })
+  }
+
+  const overload = (raw: ArrayLike<number>): number =>
+    (at(raw, IDX['229']) + at(raw, IDX['2229'])) * (1 + at(raw, IDX['1229']) / 100) +
+    at(raw, IDX['22291'])
+  const selfOverload = overload(selfRaw)
+  const totalOverload = overload(totalRaw)
+  rows.push({
+    key: 'overload',
+    label: '超限强度',
+    self: selfOverload,
+    team: totalOverload - selfOverload,
+    total: totalOverload,
+    format: 'number',
+  })
+  addIndex('overload-crit', '超限会心', '231')
+  return rows
 }
 
 function elementFactor(stats: Float64Array, elements: [string, number][]): number {

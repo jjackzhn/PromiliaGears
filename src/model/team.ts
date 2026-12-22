@@ -965,6 +965,12 @@ function materializeSolution(
     const isMain = build.character.id === main
     const targetOps = opsForTarget(opsByMember, index)
     const baseRaw = rawOf(build.candidate)
+    const ownRaw = applyOps(
+      baseRaw,
+      opsByMember[index].filter((op) => !op.selfApplied),
+      isMain,
+      breakBurst,
+    )
     const buffedRaw = applyOps(baseRaw, targetOps, isMain, breakBurst)
     const damage = damageOf(
       buffedRaw,
@@ -1009,6 +1015,7 @@ function materializeSolution(
       stats: damage.stats,
       components: damage.components,
       rawStats: Array.from(buffedRaw),
+      baseRawStats: Array.from(ownRaw),
       comboRawStats: Array.from(comboRaw),
       comboBuffs: candidateBuffs,
       teamBuffs,
@@ -1246,6 +1253,13 @@ export function solveTeam(
   })
   const builds: TeamMemberBuild[] = []
   const results: OptimizeResponse[] = []
+  const firstCandidate = (result: OptimizeResponse, character: Character): Candidate => {
+    const candidate = result.candidates[0]
+    if (!candidate) {
+      throw new Error(`角色「${character.name}」没有满足当前设置的四件套搭配方案`)
+    }
+    return candidate
+  }
 
   if (members.length === 1) {
     const member = members[0]
@@ -1255,7 +1269,7 @@ export function solveTeam(
       member.request,
       (done, total) => onProgress?.(0, done, total),
     )
-    const candidate = result.candidates[0]
+    const candidate = firstCandidate(result, member.character)
     const build: TeamMemberBuild = {
       request: member.request,
       character: member.character,
@@ -1315,7 +1329,7 @@ export function solveTeam(
     builds[i] = {
       request: member.request,
       character: member.character,
-      candidate: result.candidates[0],
+      candidate: firstCandidate(result, member.character),
     }
   }
 
@@ -1336,7 +1350,7 @@ export function solveTeam(
     builds[index] = {
       request: member.request,
       character: member.character,
-      candidate: result.candidates[0],
+      candidate: firstCandidate(result, member.character),
     }
   }
 
@@ -1390,6 +1404,12 @@ export function solveTeam(
     const teamBuffs = teamMembers[index].teamBuffs
     for (const candidate of results[index].candidates) {
       const selfRaw = rawOf(candidate)
+      const ownRaw = applyOps(
+        selfRaw,
+        opsByMember[index].filter((op) => !op.selfApplied),
+        isMain,
+        breakBurst,
+      )
       const buffedRaw = applyOps(selfRaw, targetOps, isMain, breakBurst)
       const selfComboRaw =
         breakBurst && candidate.comboRawStats?.length
@@ -1421,6 +1441,7 @@ export function solveTeam(
       candidate.baseStats ??= candidate.stats
       candidate.stats = damage.stats
       candidate.components = damage.components
+      candidate.baseRawStats = Array.from(ownRaw)
       candidate.rawStats = Array.from(buffedRaw)
       candidate.comboRawStats = Array.from(comboRaw)
       candidate.comboBuffs = comboBuffs

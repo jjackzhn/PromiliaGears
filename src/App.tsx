@@ -9,7 +9,7 @@ import {
 import type { ComboMultiplierDisplay } from './model/comboFormat'
 import { loadDataset } from './model/dataset'
 import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
-import { finalStats, targetDefense } from './model/stats'
+import { finalStats, multiplierZoneRows, targetDefense } from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
   BuffTag,
@@ -20,6 +20,7 @@ import type {
   ComboMarkDamage,
   ComboMarkPart,
   Dataset,
+  MultiplierZoneRow,
   OptimizeMode,
   OptimizeRequest,
   OptimizeResponse,
@@ -68,6 +69,7 @@ interface TeamSlotState {
   soulStar: number
   mode: OptimizeMode
   breakBurst: boolean
+  forceFourPiece: boolean
   result: OptimizeResponse | null
 }
 
@@ -80,6 +82,7 @@ function emptySlot(): TeamSlotState {
     soulStar: 0,
     mode: 'max',
     breakBurst: false,
+    forceFourPiece: false,
     result: null,
   }
 }
@@ -631,6 +634,14 @@ function ResultCard({
     const activeDelta = Number(right.pieces >= 2) - Number(left.pieces >= 2)
     return activeDelta || right.pieces - left.pieces
   })
+  const zoneSelfRaw = candidate.baseRawStats ?? candidate.rawStats ?? []
+  const zoneTotalRaw = candidate.rawStats ?? zoneSelfRaw
+  const zoneRows =
+    zoneSelfRaw.length && zoneTotalRaw.length
+      ? multiplierZoneRows(character, zoneSelfRaw, zoneTotalRaw)
+      : []
+  const formatZoneValue = (row: MultiplierZoneRow, value: number) =>
+    row.format === 'number' ? formatInt(value) : `${value.toFixed(1)}%`
 
   return (
     <article
@@ -973,6 +984,32 @@ function ResultCard({
             </p>
           </div>
           <div className="details-panel">
+            <h4>乘区一览</h4>
+            <table className="multiplier-zone-table">
+              <thead>
+                <tr>
+                  <th>乘区</th>
+                  <th>自身</th>
+                  <th>队友</th>
+                  <th>总计</th>
+                </tr>
+              </thead>
+              <tbody>
+                {zoneRows.map((row) => (
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td>{formatZoneValue(row, row.self)}</td>
+                    <td>{formatZoneValue(row, row.team)}</td>
+                    <td>{formatZoneValue(row, row.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="formula-note">
+              表中为各项加成总和的自身/队友拆分；局内攻击仅计战斗内攻击%，暴击率按加算总值显示；属性增伤仅列单属性部分（全属性增伤单列）。
+            </p>
+          </div>
+          <div className="details-panel">
             <h4>套装效果</h4>
             {setDetails.length === 0 ? (
               <p className="formula-note">当前组合没有激活 2 件套效果。</p>
@@ -1108,6 +1145,7 @@ export default function App() {
   const soulStar = active.soulStar
   const mode = active.mode
   const breakBurst = active.breakBurst
+  const forceFourPiece = active.forceFourPiece
   const activeResult = active.result
   const levelStage = LEVEL_STOPS[levelIndex]
   const level = levelStage.level
@@ -1406,6 +1444,7 @@ export default function App() {
         rankLimit: stage.rankLimit,
         mode: slot.mode,
         breakBurst: slot.breakBurst,
+        forceFourPiece: slot.forceFourPiece,
       })
     })
     if (!requests.length) return
@@ -1867,6 +1906,23 @@ export default function App() {
                       buff 按 11 秒失衡窗口折算，技能明细一律按 100% 覆盖计算。时长标签 ≥11 秒为绿色，&lt;11
                       秒为黄色。
                     </small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`break-card ${forceFourPiece ? 'active' : ''}`}
+                  onClick={() => setActive({ forceFourPiece: !forceFourPiece })}
+                  aria-pressed={forceFourPiece}
+                >
+                  <span
+                    className={`switch-track ${forceFourPiece ? 'on' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <i />
+                  </span>
+                  <span className="break-card-copy">
+                    <b>强制四件套</b>
+                    <small>仅展示激活四件套效果的搭配方案</small>
                   </span>
                 </button>
               </div>

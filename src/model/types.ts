@@ -443,6 +443,15 @@ export interface FinalStats {
   vulnerability: number
 }
 
+export interface MultiplierZoneRow {
+  key: string
+  label: string
+  self: number
+  team: number
+  total: number
+  format: 'percent' | 'number'
+}
+
 export interface CandidateEntry {
   id: string
   name: string
@@ -464,6 +473,8 @@ export interface Candidate {
   rawStats?: number[]
   /** Raw stats with break effects at full coverage, used by skill details. */
   comboRawStats?: number[]
+  /** Own raw stats (including self-originated team buffs, excluding teammates); used by the multiplier overview. */
+  baseRawStats?: number[]
   /** Active self/equipment buffs, for the result-card buff strip. */
   buffs?: ActiveBuff[]
   /** Self buffs with break effects at full coverage, for skill-detail cards. */
@@ -497,6 +508,8 @@ export interface OptimizeRequest {
   mode: OptimizeMode
   /** Count the stance-break damage bonus and break-conditioned buffs. */
   breakBurst?: boolean
+  /** Only keep loadouts that activate at least one four-piece set effect. */
+  forceFourPiece?: boolean
   seq?: number
 }
 

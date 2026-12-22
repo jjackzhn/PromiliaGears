@@ -85,6 +85,12 @@ export function validateOptimizeRequest(value: unknown): OptimizeRequest {
     if (typeof source.breakBurst !== 'boolean') fail('request.breakBurst', 'expected a boolean')
     request.breakBurst = source.breakBurst
   }
+  if (source.forceFourPiece !== undefined) {
+    if (typeof source.forceFourPiece !== 'boolean') {
+      fail('request.forceFourPiece', 'expected a boolean')
+    }
+    request.forceFourPiece = source.forceFourPiece
+  }
   const seq = optionalFinite(source.seq, 'request.seq', 0, Number.MAX_SAFE_INTEGER, true)
   if (seq !== undefined) request.seq = seq
   return request
