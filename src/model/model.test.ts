@@ -756,6 +756,9 @@ describe('multiplier zone overview', () => {
     selfRaw[IDX['7']] = 35
     selfRaw[IDX['8']] = 180
     selfRaw[IDX['21']] = 20
+    selfRaw[IDX['125']] = 12
+    selfRaw[EXTRA.overloadDmg] = 3
+    selfRaw[EXTRA.vuln] = 5
     selfRaw[ALL_ELEMENT_INDEX] = 10
     for (let id = 51; id <= 60; id += 1) selfRaw[IDX[String(id)]] = 10
     const mainId = Object.entries(ELEMENT_NAMES).find(([, name]) => name === hero.mainElement)?.[0]
@@ -766,6 +769,9 @@ describe('multiplier zone overview', () => {
     totalRaw[IDX['1001']] += 20
     totalRaw[IDX['8']] += 50
     totalRaw[IDX['21']] += 30
+    totalRaw[IDX['125']] += 8
+    totalRaw[EXTRA.overloadDmg] += 4
+    totalRaw[EXTRA.vuln] += 6
     totalRaw[EXTRA.enemyDef] = 20
     totalRaw[IDX['29']] = 15
     totalRaw[IDX[mainId!]] += 20
@@ -776,13 +782,19 @@ describe('multiplier zone overview', () => {
     expect(row('爆伤')).toMatchObject({ self: 180, team: 50, total: 230 })
     expect(row('减防')).toMatchObject({ self: 0, team: 20, total: 20 })
     expect(row('穿透')).toMatchObject({ self: 0, team: 15, total: 15 })
-    expect(row('通用增伤')).toMatchObject({ self: 20, team: 30, total: 50 })
-    expect(row('全属性增伤')).toMatchObject({ self: 10, team: 0, total: 10 })
-    expect(row(`${hero.mainElement}属性增伤`)).toMatchObject({
-      self: 25,
+    expect(row('通用增伤')).toMatchObject({ self: 40, team: 48, total: 88 })
+    expect(row('属性增伤')).toMatchObject({
+      self: 35,
       team: 20,
-      total: 45,
+      total: 55,
     })
+    expect(
+      rows.some((entry) =>
+        ['全属性增伤', `${hero.mainElement}属性增伤`, '普攻增伤', '超限增伤', '易伤'].includes(
+          entry.label,
+        ),
+      ),
+    ).toBe(false)
     expect(rows.every((entry) => Math.abs(entry.self + entry.team - entry.total) < 1e-9)).toBe(true)
     expect(rows.every((entry) => Math.abs(entry.total) > 1e-9)).toBe(true)
     expect(rows.some((entry) => entry.label === '固定穿透')).toBe(false)

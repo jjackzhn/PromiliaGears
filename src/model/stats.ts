@@ -385,46 +385,40 @@ export function multiplierZoneRows(
   add('enemy-def', '减防', EXTRA.enemyDef)
   addIndex('pen', '穿透', '29')
   addIndex('flat-pen', '固定穿透', '107', 'number')
-  addIndex('general-dmg', '通用增伤', '21')
-  for (const [category, stat] of Object.entries(CATEGORY_STAT)) {
-    const index = IDX[stat]
-    if (index !== undefined && (selfRaw[index] || totalRaw[index])) {
-      add(`category-${category}`, `${category}增伤`, index)
-    }
+  // These sources all add into the same general damage factor.
+  const generalZone = (raw: ArrayLike<number>): number => {
+    let total = at(raw, IDX['21']) + at(raw, EXTRA.overloadDmg) + at(raw, EXTRA.vuln)
+    for (const stat of Object.values(CATEGORY_STAT)) total += at(raw, IDX[stat])
+    return total
   }
-  add('overload-dmg', '超限增伤', EXTRA.overloadDmg)
-  add('vulnerability', '易伤', EXTRA.vuln)
-  add('all-element', '全属性增伤', ALL_ELEMENT_INDEX)
+  const generalSelf = generalZone(selfRaw)
+  const generalTotal = generalZone(totalRaw)
+  rows.push({
+    key: 'general-dmg',
+    label: '通用增伤',
+    self: generalSelf,
+    team: generalTotal - generalSelf,
+    total: generalTotal,
+    format: 'percent',
+  })
 
-  const elementOrder = Array.from(
-    new Set(
-      [character.mainElement, character.subElement].filter(
-        (name): name is string => Boolean(name),
-      ),
-    ),
-  )
-  for (const name of Object.values(ELEMENT_NAMES)) {
-    if (!elementOrder.includes(name)) elementOrder.push(name)
+  // Collapse 全属性增伤 and every single-element part into one overview row.
+  const elementZone = (raw: ArrayLike<number>): number => {
+    const all = at(raw, ALL_ELEMENT_INDEX)
+    let total = all
+    for (const id of Object.values(ELEMENT_IDS)) total += at(raw, IDX[id]) - all
+    return total
   }
-  for (const name of elementOrder) {
-    const id = ELEMENT_IDS[name]
-    let self = 0
-    let total = 0
-    if (id) {
-      self = at(selfRaw, IDX[id]) - at(selfRaw, ALL_ELEMENT_INDEX)
-      total = at(totalRaw, IDX[id]) - at(totalRaw, ALL_ELEMENT_INDEX)
-    }
-    const primary = character.mainElement === name || character.subElement === name
-    if (!primary && Math.abs(self) < 0.0001 && Math.abs(total) < 0.0001) continue
-    rows.push({
-      key: `element-${id ?? name}`,
-      label: `${name}属性增伤`,
-      self,
-      team: total - self,
-      total,
-      format: 'percent',
-    })
-  }
+  const elementSelf = elementZone(selfRaw)
+  const elementTotal = elementZone(totalRaw)
+  rows.push({
+    key: 'element-dmg',
+    label: '属性增伤',
+    self: elementSelf,
+    team: elementTotal - elementSelf,
+    total: elementTotal,
+    format: 'percent',
+  })
 
   const overload = (raw: ArrayLike<number>): number =>
     (at(raw, IDX['229']) + at(raw, IDX['2229'])) * (1 + at(raw, IDX['1229']) / 100) +
