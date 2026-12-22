@@ -440,7 +440,7 @@ export function multiplierZoneRows(
     format: 'number',
   })
   addIndex('overload-crit', '超限会心', '231')
-  return rows
+  return rows.filter((row) => Math.abs(row.total) > 1e-9)
 }
 
 function elementFactor(stats: Float64Array, elements: [string, number][]): number {

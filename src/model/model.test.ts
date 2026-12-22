@@ -784,6 +784,9 @@ describe('multiplier zone overview', () => {
       total: 45,
     })
     expect(rows.every((entry) => Math.abs(entry.self + entry.team - entry.total) < 1e-9)).toBe(true)
+    expect(rows.every((entry) => Math.abs(entry.total) > 1e-9)).toBe(true)
+    expect(rows.some((entry) => entry.label === '固定穿透')).toBe(false)
+    expect(multiplierZoneRows(hero, newStats(), newStats())).toEqual([])
   })
 
   it('keeps self-originated team buffs in the self column for solos', () => {
