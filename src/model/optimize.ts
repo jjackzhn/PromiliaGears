@@ -36,7 +36,7 @@ import {
 } from './stats'
 
 const TOP_KEEP = 100
-const SLOT_NAMES: Record<number, string> = { 1: '武器', 2: '上装', 3: '下装', 4: '戒指', 5: '耳环' }
+const SLOT_NAMES: Record<number, string> = { 1: '武器', 2: '上装', 3: '下装', 4: '头饰', 5: '手饰' }
 
 interface ArmorCombo {
   items: [Equipment, Equipment, Equipment]

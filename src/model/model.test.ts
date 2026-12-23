@@ -191,6 +191,24 @@ describe('dataset scope', () => {
       ['10164', '斩尽妖影', 5],
     ])
   })
+
+  it('uses the in-game accessory slot names 头饰 / 手饰', () => {
+    const byName = (name: string) => dataset.equipment.find((entry) => entry.name === name)!
+    expect(byName('彼岸之影')).toMatchObject({ slot: 4, slotName: '头饰' })
+    expect(byName('散月之华')).toMatchObject({ slot: 5, slotName: '手饰' })
+    expect(dataset.equipment.filter((entry) => entry.slot === 4).every((entry) => entry.slotName === '头饰')).toBe(true)
+    expect(dataset.equipment.filter((entry) => entry.slot === 5).every((entry) => entry.slotName === '手饰')).toBe(true)
+
+    const candidate = optimize(dataset, {
+      characterId: '101003',
+      grade: 0,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+    }).candidates[0]
+    expect(candidate.items.find((item) => item.slot === 4)?.slotName).toBe('头饰')
+    expect(candidate.items.find((item) => item.slot === 5)?.slotName).toBe('手饰')
+  })
 })
 
 describe('equipment stats', () => {
