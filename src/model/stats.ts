@@ -376,6 +376,7 @@ export function multiplierZoneRows(
   const addIndex = (key: string, label: string, id: string, format: 'percent' | 'number' = 'percent') =>
     add(key, label, IDX[id], format)
 
+  addIndex('out-of-combat-atk', '局外攻击', '11001')
   addIndex('in-combat-atk', '局内攻击', '1001')
   const bases = new Set((character.combos ?? []).map((combo) => combo.basis))
   if (bases.has('DEF')) addIndex('in-combat-def', '局内防御', '1003')

@@ -50,6 +50,8 @@ interface BuffOp {
   selfApplied?: boolean
   /** Requires the target to be in the stance-break window. */
   requiresBreak?: boolean
+  /** Healing-triggered buff: only valid when the carrier can actually heal. */
+  requiresHeal?: boolean
   /** Display overrides for soul/set effects. */
   label?: string
   source?: string
@@ -440,6 +442,7 @@ function effectOps(
   if (!/全队|主控角色|队友|受治疗角色|受到治疗/.test(text)) return []
   const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
   const requiresBreak = effect.condition === 'break'
+  const requiresHeal = effect.condition === 'onHeal'
   const coverage = requiresBreak ? breakWindowCoverage(effect) : 1
   const delta = effect.value * stacks * coverage
   const mainOnly = text.includes('主控角色') && !text.includes('全队')
@@ -449,6 +452,7 @@ function effectOps(
     // is enabled, so the source must not receive its own team copy again.
     selfApplied: selfApplied || requiresBreak,
     requiresBreak,
+    requiresHeal,
     ...(requiresBreak ? { fullDelta: effect.value * stacks } : {}),
     source,
     permanent: teamEffectIsPermanent(effect, character),
@@ -557,17 +561,35 @@ export interface SupportSources {
   sets?: { setId: string; pieces: number }[]
 }
 
+/**
+ * A character or soul can supply healing for onHeal-triggered buffs.
+ * Keep this list in sync with the local client text (healing skills, and
+ * souls whose effect restores HP).  Shields are not healing here.
+ */
+const HEALING_CHARACTER_IDS = new Set(['107002', '108001', '108002', '112002'])
+const HEALING_SOUL_IDS = new Set(['10032', '10107'])
+
+export function canProvideHealing(
+  character: Character,
+  soulId?: string | null,
+): boolean {
+  return HEALING_CHARACTER_IDS.has(character.id) || (Boolean(soulId) && HEALING_SOUL_IDS.has(String(soulId)))
+}
+
 export function supportOps(
   dataset: Dataset,
   character: Character,
   stats: FinalStats,
   sources: SupportSources = {},
 ): BuffOp[] {
-  return [
+  const ops = [
     ...(SUPPORT_PROFILES[character.id]?.(stats, sources.grade ?? 0) ?? []),
     ...soulTeamOps(dataset, character, sources.soulId, sources.soulStar),
     ...setTeamOps(dataset, character, sources.sets),
   ]
+  return canProvideHealing(character, sources.soulId)
+    ? ops
+    : ops.filter((op) => !op.requiresHeal)
 }
 
 const TEAM_SET_INDEXES = new WeakMap<Dataset, number[]>()

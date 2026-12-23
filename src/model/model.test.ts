@@ -752,6 +752,7 @@ describe('multiplier zone overview', () => {
   it('splits additive zone totals between self and teammate sources', () => {
     const hero = character('101003')
     const selfRaw = newStats()
+    selfRaw[IDX['11001']] = 30
     selfRaw[IDX['1001']] = 15
     selfRaw[IDX['7']] = 35
     selfRaw[IDX['8']] = 180
@@ -766,6 +767,7 @@ describe('multiplier zone overview', () => {
     selfRaw[IDX[mainId!]] += 25
 
     const totalRaw = Float64Array.from(selfRaw)
+    totalRaw[IDX['11001']] += 12
     totalRaw[IDX['1001']] += 20
     totalRaw[IDX['8']] += 50
     totalRaw[IDX['21']] += 30
@@ -778,6 +780,10 @@ describe('multiplier zone overview', () => {
 
     const rows = multiplierZoneRows(hero, selfRaw, totalRaw)
     const row = (label: string) => rows.find((entry) => entry.label === label)!
+    expect(row('局外攻击')).toMatchObject({ self: 30, team: 12, total: 42, format: 'percent' })
+    expect(rows.findIndex((entry) => entry.label === '局外攻击')).toBe(
+      rows.findIndex((entry) => entry.label === '局内攻击') - 1,
+    )
     expect(row('局内攻击')).toMatchObject({ self: 15, team: 20, total: 35, format: 'percent' })
     expect(row('爆伤')).toMatchObject({ self: 180, team: 50, total: 230 })
     expect(row('减防')).toMatchObject({ self: 0, team: 20, total: 20 })
@@ -1683,5 +1689,31 @@ describe('healing team set', () => {
     )
     expect(buff).toBeDefined()
     expect(buff?.tags?.some((tag) => tag.label === '可永续')).toBe(true)
+  })
+
+  it('drops healing-triggered buffs when the character and soul cannot heal', () => {
+    const nonHealer = character('101003')
+    const stats = finalStats(characterStats(nonHealer, 6, 100, 'max'))
+    const sets = [{ setId: '15', pieces: 4 }]
+    const plain = supportOps(dataset, nonHealer, stats, { grade: 6, soulId: null, sets })
+    expect(plain.some((op) => op.source?.includes('愈伤'))).toBe(false)
+
+    const healingTriggerSoul = supportOps(dataset, nonHealer, stats, {
+      grade: 6,
+      soulId: '10132',
+      soulStar: 4,
+      sets,
+    })
+    expect(healingTriggerSoul.some((op) => op.source?.includes('愈伤'))).toBe(false)
+    expect(healingTriggerSoul.some((op) => op.source?.includes('暗中观察'))).toBe(false)
+
+    const healingSoul = supportOps(dataset, nonHealer, stats, {
+      grade: 6,
+      soulId: '10107',
+      soulStar: 4,
+      sets,
+    })
+    expect(healingSoul.some((op) => op.source?.includes('愈伤'))).toBe(true)
+    expect(healingSoul.some((op) => op.source?.includes('药草大丰收'))).toBe(true)
   })
 })
