@@ -34,9 +34,11 @@ import {
 } from './team'
 import {
   characterStats,
+  comboSkillLevel,
   combinedEntryLevels,
   entryLevelStats,
   equipmentMainStats,
+  skillLevelsAtRank,
   soulElementCompatible,
   soulStats,
   sumEntryStats,
@@ -148,6 +150,82 @@ describe('character panel', () => {
     expect(darkStats.atk).toBeCloseTo(635 * 1.22, 0)
     expect(soulElementCompatible(soul('10083'), fire)).toBe(false)
     expect(soulElementCompatible(soul('10083'), dark)).toBe(true)
+  })
+})
+
+describe('skill levels', () => {
+  it('derives cumulative skill levels from talent-rank runes', () => {
+    const miyo = character('104001')
+    expect(skillLevelsAtRank(miyo, 80, 7)).toEqual({
+      普攻: 7,
+      星鸣技: 5,
+      星决技: 7,
+      星携技: 5,
+    })
+    expect(skillLevelsAtRank(miyo, 100, 12)).toEqual({
+      普攻: 11,
+      星鸣技: 11,
+      星决技: 11,
+      星携技: 11,
+    })
+    expect(skillLevelsAtRank(miyo, 100, 7)).toEqual({
+      普攻: 7,
+      星鸣技: 5,
+      星决技: 7,
+      星携技: 5,
+    })
+    expect(skillLevelsAtRank(character('108002'), 80, 7)).toEqual({
+      普攻: 5,
+      星鸣技: 5,
+      星决技: 7,
+      星携技: 7,
+    })
+    const miyoRank7 = skillLevelsAtRank(miyo, 80, 7)
+    expect(comboSkillLevel(miyoRank7, '普攻')).toBe(7)
+    expect(comboSkillLevel(miyoRank7, '重击')).toBe(7)
+    expect(comboSkillLevel(miyoRank7, '星鸣技')).toBe(5)
+    expect(comboSkillLevel(miyoRank7, '星决技')).toBe(7)
+    expect(comboSkillLevel(miyoRank7, '星携技')).toBe(5)
+  })
+
+  it('uses each active skill level for its own combos in optimize', () => {
+    const result = optimize(dataset, {
+      characterId: '104001',
+      grade: 0,
+      soulId: null,
+      level: 80,
+      rankLimit: 7,
+      mode: 'max',
+    })
+    const candidate = result.candidates[0]
+    expect(candidate.skillLevels).toEqual({
+      普攻: 7,
+      星鸣技: 5,
+      星决技: 7,
+      星携技: 5,
+    })
+    const multiplier = (id: string) =>
+      candidate.combos.find((combo) => combo.id === id)?.multiplier
+    expect(multiplier('104001-normal-1')).toBeCloseTo(32, 4)
+    expect(multiplier('104001-normal-3')).toBeCloseTo(488, 4)
+    expect(multiplier('104001-heavy')).toBeCloseTo(424, 4)
+    expect(multiplier('104001-星鸣技-10400112')).toBeCloseTo(518, 4)
+    expect(multiplier('104001-星决技-10400113')).toBeCloseTo(1920, 4)
+    expect(multiplier('104001-星携技-10400121')).toBeCloseTo(140, 4)
+  }, 60_000)
+
+  it('keeps the legacy uniform level for datasets without per-rank skill levels', () => {
+    const miyo = character('104001')
+    const legacy = {
+      ...miyo,
+      ranks: miyo.ranks.map((rank) => ({ ...rank, skillLevels: undefined })),
+    }
+    expect(skillLevelsAtRank(legacy, 100, 7)).toEqual({
+      普攻: 7,
+      星鸣技: 7,
+      星决技: 7,
+      星携技: 7,
+    })
   })
 })
 
@@ -951,11 +1029,12 @@ describe('optimizer', () => {
     })
     const soloCombos = solo.candidates[0].combos
     const soloStage3 = soloCombos.find((entry) => entry.id === '104001-normal-3')
-    expect(soloStage3?.multiplier).toBeCloseTo(1281, 4)
-    expect(soloStage3?.gradeBonus).toBeCloseTo(640.5, 4)
+    // At rank 12 / Lv100 every active skill is Lv11, not the legacy rankLimit 12.
+    expect(soloStage3?.multiplier).toBeCloseTo(1220, 4)
+    expect(soloStage3?.gradeBonus).toBeCloseTo(610, 4)
     expect(
       soloCombos.find((entry) => entry.id === '104001-normal-2')?.multiplier,
-    ).toBeCloseTo(105, 4)
+    ).toBeCloseTo(100, 4)
     const soloBuffs = solo.candidates[0].comboBuffs ?? solo.candidates[0].buffs ?? []
     const stage6Cards = soloBuffs.filter((buff) =>
       buff.comboIds?.includes('104001-normal-3'),
@@ -990,8 +1069,8 @@ describe('optimizer', () => {
     for (const solution of solved.solutions) {
       const member = solution.members.find((entry) => entry.characterId === '104001')
       const stage3 = member?.candidate.combos.find((entry) => entry.id === '104001-normal-3')
-      expect(stage3?.multiplier).toBeCloseTo(1281, 4)
-      expect(stage3?.gradeBonus).toBeCloseTo(640.5, 4)
+      expect(stage3?.multiplier).toBeCloseTo(1220, 4)
+      expect(stage3?.gradeBonus).toBeCloseTo(610, 4)
     }
   }, 60_000)
 

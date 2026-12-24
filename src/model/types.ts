@@ -34,11 +34,16 @@ export interface Rune {
   attrs: AttrMap
 }
 
+/** Per-skill level map, e.g. { 普攻: 5, 星鸣技: 4, 星决技: 4, 星携技: 4 }. */
+export type SkillLevels = Record<string, number>
+
 export interface Rank {
   rank: number
   levelLimit: number
   attrs: AttrMap
   runes: Rune[]
+  /** Cumulative active-skill levels unlocked at this rank (from talent_rune.runeSkill). */
+  skillLevels?: SkillLevels
 }
 
 export interface Grade {
@@ -490,7 +495,8 @@ export interface Candidate {
   setBonuses: { setId: string; name: string; pieces: number }[]
   components: DamageComponentResult[]
   combos: ComboDamageResult[]
-  skillLevel: number
+  /** Actual per-skill levels for this build (not a single rankLimit level). */
+  skillLevels: SkillLevels
   signature: string
 }
 

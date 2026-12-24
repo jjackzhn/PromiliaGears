@@ -309,6 +309,12 @@ function validateCharacter(
     num(rank.rank, `${p}.rank`, 0, 100, true)
     num(rank.levelLimit, `${p}.levelLimit`, 0, 200, true)
     attrMap(rank.attrs, `${p}.attrs`, allowedStats)
+    if (rank.skillLevels !== undefined) {
+      const levels = obj(rank.skillLevels, `${p}.skillLevels`)
+      for (const kind of ['普攻', '星鸣技', '星决技', '星携技']) {
+        num(levels[kind], `${p}.skillLevels.${kind}`, 1, 12, true)
+      }
+    }
     arr(rank.runes, `${p}.runes`, 0, 50).forEach((runeItem, runeIndex) => {
       const rp = `${p}.runes[${runeIndex}]`
       const rune = obj(runeItem, rp)

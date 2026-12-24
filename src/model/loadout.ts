@@ -1,5 +1,66 @@
-import type { Character, Dataset, Equipment, OptimizeMode, Soul } from './types'
+import type {
+  Character,
+  Dataset,
+  Equipment,
+  OptimizeMode,
+  SkillLevels,
+  Soul,
+} from './types'
 import { addEffects, addOutOfCombatMap, addRawMap, newStats, N_TOTAL } from './stats'
+
+export const ACTIVE_SKILL_KINDS = ['普攻', '星鸣技', '星决技', '星携技'] as const
+export type ActiveSkillKind = (typeof ACTIVE_SKILL_KINDS)[number]
+
+const COMBO_SKILL_KIND: Record<string, ActiveSkillKind> = {
+  普攻: '普攻',
+  重击: '普攻',
+  跃击: '普攻',
+  星鸣技: '星鸣技',
+  星决技: '星决技',
+  星携技: '星携技',
+}
+
+/**
+ * Active-skill levels unlocked by the selected level and rank limit.
+ *
+ * The game raises skill levels through cumulative talent-rank runes
+ * (`talent_rank` -> `talent_rune.runeSkill`: 0=普攻, 1=星鸣技, 2=星决技,
+ * 3=星携技), not by rankLimit itself. Every skill starts at Lv1 and the
+ * highest reachable level is 11.
+ */
+export function skillLevelsAtRank(
+  character: Character,
+  level: number,
+  rankLimit = 12,
+): SkillLevels {
+  const levels: SkillLevels = Object.fromEntries(
+    ACTIVE_SKILL_KINDS.map((kind) => [kind, 1]),
+  )
+  const clamped = Math.max(1, Math.min(100, Math.round(level)))
+  const hasPerRankLevels = character.ranks.some((rank) => rank.skillLevels !== undefined)
+  const ranks = [...character.ranks].sort((left, right) => left.rank - right.rank)
+  for (const rank of ranks) {
+    if (rank.levelLimit > clamped || rank.rank > rankLimit) continue
+    if (!rank.skillLevels) continue
+    for (const kind of ACTIVE_SKILL_KINDS) {
+      const value = Number(rank.skillLevels[kind])
+      if (Number.isFinite(value)) levels[kind] = Math.max(1, Math.min(12, Math.round(value)))
+    }
+  }
+  if (!hasPerRankLevels) {
+    // Compatibility for datasets produced before per-rank skill levels existed.
+    const legacy = Math.max(1, Math.min(12, Math.round(rankLimit)))
+    for (const kind of ACTIVE_SKILL_KINDS) levels[kind] = legacy
+  }
+  return levels
+}
+
+/** 重击/跃击 use the 普攻 skill level (they live in the normal-attack skill row). */
+export function comboSkillLevel(levels: SkillLevels | undefined, category: string): number {
+  const kind = COMBO_SKILL_KIND[category] ?? '普攻'
+  const value = Number(levels?.[kind] ?? 1)
+  return Number.isFinite(value) ? Math.max(1, Math.min(12, Math.round(value))) : 1
+}
 
 /** Elements the character can actually deal, used to gate element-triggered buffs. */
 export function characterElements(character: Character): Set<string> {

@@ -14,12 +14,14 @@ import type {
 import { ALWAYS_TAG, breakWindowCoverage, classifyEffectTags } from './buffTags'
 import {
   characterElements,
+  comboSkillLevel,
   combinedEntryLevels,
   compatibleSouls,
   entryLevelStats,
   equipmentBySlot,
   equipmentMainStats,
   fixedStats,
+  skillLevelsAtRank,
   sumEntryStats,
 } from './loadout'
 import {
@@ -415,6 +417,7 @@ export function optimize(
   const mode: OptimizeMode = request.mode
   const breakBurst = Boolean(request.breakBurst)
   const forceFourPiece = Boolean(request.forceFourPiece)
+  const skillLevels = skillLevelsAtRank(character, level, request.rankLimit ?? 12)
 
   const rawSlots = equipmentBySlot(dataset)
   const allowedEquipmentElements = new Set(
@@ -685,7 +688,6 @@ export function optimize(
     const stats = seed.stats
     const teamScore = scoreStats?.display?.(stats, itemCounts)
     const damage = damageOf(stats, character, level, targetLevel, breakBurst, grade)
-    const skillLevel = Math.max(1, Math.min(12, request.rankLimit ?? 12))
     const buffs = collectBuffs(
       dataset,
       character,
@@ -771,14 +773,14 @@ export function optimize(
           character,
           level,
           combo,
-          skillLevel,
+          comboSkillLevel(skillLevels, combo.category),
           comboBuffs,
           targetLevel,
           breakBurst,
           grade,
         ),
       ),
-      skillLevel,
+      skillLevels,
       signature,
     }
   }

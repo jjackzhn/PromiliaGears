@@ -1058,7 +1058,11 @@ function ResultCard({
           <div className="details-panel skill-panel">
             <div className="skill-panel-head">
               <h4>技能明细</h4>
-              <span>技能 Lv{candidate.skillLevel}</span>
+              <span title="重击、跃击等派生招式随普攻技能等级">
+                {['普攻', '星鸣技', '星决技', '星携技']
+                  .map((kind) => `${kind} Lv${candidate.skillLevels[kind] ?? 1}`)
+                  .join(' · ')}
+              </span>
             </div>
             {candidate.combos.length === 0 ? (
               <p className="formula-note">当前角色没有可拆分的主动技能数据。</p>

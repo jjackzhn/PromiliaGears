@@ -22,6 +22,7 @@ import {
   TARGET_TAG,
 } from './buffTags'
 import { optimize } from './optimize'
+import { comboSkillLevel } from './loadout'
 import {
   ALL_ELEMENT_INDEX,
   comboDamage,
@@ -1047,7 +1048,7 @@ function materializeSolution(
           build.character,
           build.request.level,
           combo,
-          build.candidate.skillLevel,
+          comboSkillLevel(build.candidate.skillLevels, combo.category),
           candidateBuffs,
           targetLevel,
           breakBurst,
@@ -1474,7 +1475,7 @@ export function solveTeam(
           build.character,
           build.request.level,
           combo,
-          candidate.skillLevel,
+          comboSkillLevel(candidate.skillLevels, combo.category),
           comboBuffs,
           targetLevel,
           breakBurst,
