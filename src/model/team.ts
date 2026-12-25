@@ -54,6 +54,8 @@ interface BuffOp {
   fullDelta?: number
   /** 主控-only buffs (shield / main-character attack) */
   mainOnly?: boolean
+  /** 自身-only buff (e.g. 佩佩定弦1 自身攻击); never propagated to teammates. */
+  selfOnly?: boolean
   /** Already present in the source's own raw stats; only propagate to teammates. */
   selfApplied?: boolean
   /** Requires the target to be in the stance-break window. */
@@ -158,12 +160,18 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       from(heavyDamage(18), '芃芃·天赋·连珠拳'),
     ]
   },
-  // 佩佩：定弦1 星鸣技命中使敌方防御降低 20%（10 秒）。该定弦效果在数据里
-  // 标为 onHit，未进入自身 raw；这里单独作为可勾选的目标减防提供给队伍。
-  // 同一效果里的自身攻击 +20% 仍遵循 onHit 默认不计入的规则，不在本 profile 内。
+  // 佩佩：定弦1 星鸣技命中使敌方防御降低 20%、自身攻击力提高 20%（10 秒）。
+  // 两条在数据里都标为 onHit，未进入自身 raw；这里都作为可勾选的条件项：
+  // 减防作用于敌方（队伍共享），自身攻击只作用于佩佩本人（selfOnly）。
   '101008': (_stats, grade) =>
     grade >= 1
-      ? [from({ index: EXTRA.enemyDef, delta: 20 }, '佩佩·定弦1·抱竹吐纳')]
+      ? [
+          from({ index: EXTRA.enemyDef, delta: 20 }, '佩佩·定弦1·抱竹吐纳'),
+          from(
+            { ...attackPercent(20), selfOnly: true },
+            '佩佩·定弦1·抱竹吐纳',
+          ),
+        ]
       : [],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 30%
   '101014': (stats, grade) => {
@@ -382,16 +390,17 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
           ),
         ]
       : []),
-    // 定弦6 起勇气之灵与流水之灵是同一个防御降低状态（客户端只有
-    // buff_info 108002239），不能再加 20% 变成 40%；低定弦才需要补流水之灵。
-    ...(grade < 6
-      ? [
-          from(
-            { index: EXTRA.enemyDef, delta: 20 },
-            '璐璐卡·流水之灵（重击蓄力）',
-          ),
-        ]
-      : []),
+    // 流水之灵与定弦6勇气之灵是两个独立的减防元素，可以共存并叠到 40%：
+    // 重击水柱的 TBuff 108002239 注入子元素 108002235；G6 的召唤物 310963
+    // 使用 310963008。两者都是 DEF/Percentage/-2000、combineType=Cover、
+    // mutuallyExclusiveId=0，但 elementConfigId 不同：IsSameElement 不成立、
+    // IsMutuallyExclusiveElement 因 mutex 为 0 直接返回 false，所以 Cover
+    // 不会移除另一个；AliveProperty.ChangeProperty 的 Percentage 分支把两次
+    // -20% 直接相加。故流水之灵在所有定弦下都保留为独立的 20% 条件项。
+    from(
+      { index: EXTRA.enemyDef, delta: 20 },
+      '璐璐卡·流水之灵（重击蓄力）',
+    ),
   ],
   // 卡塔露：定弦2 增伤；星携攻击（定弦6 20%→40%）；星鸣易伤（10%→20%）
   '108005': (stats, grade) => {
@@ -1061,7 +1070,9 @@ function dedupeSetOps(opsByMember: BuffOp[][]): BuffOp[][] {
 
 function opsForTarget(opsByMember: BuffOp[][], target: number): BuffOp[] {
   return opsByMember.flatMap((ops, source) =>
-    source === target ? ops.filter((op) => !op.selfApplied) : ops,
+    source === target
+      ? ops.filter((op) => !op.selfApplied)
+      : ops.filter((op) => !op.selfOnly),
   )
 }
 
@@ -1138,7 +1149,7 @@ function materializeSolution(
         ? []
         : formatOps(
             dataset,
-            opsByMember[otherIndex],
+            opsByMember[otherIndex].filter((op) => !op.selfOnly),
             other.character.name,
             isMain,
           ),
@@ -1154,7 +1165,7 @@ function materializeSolution(
             ? []
             : formatOps(
                 dataset,
-                opsByMember[otherIndex],
+                opsByMember[otherIndex].filter((op) => !op.selfOnly),
                 other.character.name,
                 isMain,
                 true,
@@ -1302,16 +1313,20 @@ function makeScorer(
     const candidateTeamOps = candidateOps.filter(
       (op) => !op.setId || !fixedSetIds.has(op.setId),
     )
+    // 自身-only ops (e.g. 佩佩定弦1 攻击) never contribute to other members.
+    const candidateTeamContributions = candidateTeamOps.filter(
+      (op) => !op.selfOnly,
+    )
     let total = 0
     for (let i = 0; i < fixed.length; i += 1) {
       const ownOps = fixedOpsByMember[i].filter((op) => !op.selfApplied)
       const otherOps = fixedOpsByMember.flatMap((ops, source) =>
-        source === i ? [] : ops,
+        source === i ? [] : ops.filter((op) => !op.selfOnly),
       )
       const fixedBreak = Boolean(fixed[i].request.breakBurst)
       const raw = applyOps(
         fixedRaw[i],
-        [...ownOps, ...otherOps, ...candidateTeamOps],
+        [...ownOps, ...otherOps, ...candidateTeamContributions],
         fixedCharacters[i].id === main,
         fixedBreak,
       )
@@ -1324,7 +1339,9 @@ function makeScorer(
         fixed[i].request.grade,
       )
     }
-    const fixedTeamOps = fixedOpsByMember.flat()
+    const fixedTeamOps = fixedOpsByMember
+      .flat()
+      .filter((op) => !op.selfOnly)
     const candidateSelfOps = candidateTeamOps.filter((op) => !op.selfApplied)
     const personal = scoreFast(
       applyOps(
@@ -1544,7 +1561,7 @@ export function solveTeam(
         ? []
         : formatOps(
             dataset,
-            opsByMember[otherIndex],
+            opsByMember[otherIndex].filter((op) => !op.selfOnly),
             other.character.name,
             build.character.id === main,
           ),
@@ -1595,7 +1612,7 @@ export function solveTeam(
               ? []
               : formatOps(
                   dataset,
-                  opsByMember[otherIndex],
+                  opsByMember[otherIndex].filter((op) => !op.selfOnly),
                   other.character.name,
                   isMain,
                   true,

@@ -1931,18 +1931,29 @@ describe('optimizer', () => {
     ).toBe(true)
   }, 60_000)
 
-  it('adds 佩佩 定弦1 抱竹吐纳 as a selectable 20% defense reduction', () => {
+  it('adds 佩佩 定弦1 抱竹吐纳 as selectable defense and self attack', () => {
     const pepe = character('101008')
     const raw = characterStats(pepe, 1, 100, 'max')
     // The data-set grade effect is an onHit effect and is not part of raw.
     expect(raw[EXTRA.enemyDef]).toBe(0)
     const views = providedBuffViews(dataset, pepe, finalStats(raw), { grade: 1 })
-    const view = views.find((entry) => entry.source.includes('抱竹吐纳'))
+    const view = views.find(
+      (entry) =>
+        entry.label === '敌方防御降低' && entry.source.includes('抱竹吐纳'),
+    )
     expect(view?.label).toBe('敌方防御降低')
     expect(view?.value).toBe('20%')
     expect(view?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
     expect(view?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
     expect(view?.key).toBeTruthy()
+    const attackView = views.find(
+      (entry) => entry.label === '攻击%' && entry.source.includes('抱竹吐纳'),
+    )
+    expect(attackView?.value).toBe('20%')
+    expect(attackView?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+    expect(attackView?.tags?.some((tag) => tag.kind === 'target')).toBe(false)
+    expect(attackView?.key).toBeTruthy()
+    expect(attackView?.key).not.toBe(view?.key)
     expect(
       providedBuffViews(dataset, pepe, finalStats(raw), { grade: 0 }).some(
         (entry) => entry.source.includes('抱竹吐纳'),
@@ -1977,6 +1988,49 @@ describe('optimizer', () => {
     expect(selected / baseline).toBeCloseTo(
       defenseFactor(0.8) / defenseFactor(1),
       8,
+    )
+
+    // 自身攻击只作用于佩佩：两人队里选择攻击项的团队增伤必须等于
+    // 佩佩单人的增伤，不能把 +20% 攻击传播给队友。
+    const ally = character('104001')
+    const allyRaw = characterStats(ally, 0, 100, 'max')
+    const allyCandidate = {
+      rawStats: Array.from(allyRaw),
+      soulId: null,
+      score: 0,
+    } as Candidate
+    const pairDamage = (extra: Partial<OptimizeRequest>) =>
+      teamDamage(
+        [
+          { request: request(extra), character: pepe, candidate },
+          {
+            request: {
+              characterId: ally.id,
+              grade: 0,
+              soulId: null,
+              level: 100,
+              targetLevel: 100,
+              mode: 'max',
+              ...extra,
+            },
+            character: ally,
+            candidate: allyCandidate,
+          },
+        ],
+        dataset,
+      )
+    const attackOnly = {
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [attackView!.key!],
+    }
+    const soloBaseline = damage({ includeConditionalBuffs: false })
+    const soloAttack = damage(attackOnly)
+    const pairBaseline = pairDamage({ includeConditionalBuffs: false })
+    const pairAttack = pairDamage(attackOnly)
+    expect(soloAttack).toBeGreaterThan(soloBaseline)
+    expect(pairAttack - pairBaseline).toBeCloseTo(
+      soloAttack - soloBaseline,
+      4,
     )
   })
 
@@ -2017,12 +2071,17 @@ describe('optimizer', () => {
       )
     }
 
-    // 定弦6 already carries the same 20% defense-down state from 勇气之灵 in
-    // raw; adding 流水之灵 again would incorrectly reach 40%.
+    // 定弦6 的勇气之灵使用独立召唤物 310963 的减防元素 310963008；流水之灵
+    // 的 TBuff 108002239 注入 108002235。两者 elementConfigId 不同、
+    // mutuallyExclusiveId 均为 0，客户端不会互相 Cover，Percent 减防直接累加。
     const raw6 = characterStats(lulu, 6, 100, 'max')
     expect(raw6[EXTRA.enemyDef]).toBeCloseTo(20, 6)
     const views6 = providedBuffViews(dataset, lulu, finalStats(raw6), { grade: 6 })
-    expect(views6.some((entry) => entry.source.includes('流水之灵'))).toBe(false)
+    const waterView6 = views6.find((entry) => entry.source.includes('流水之灵'))
+    expect(waterView6?.value).toBe('20%')
+    expect(waterView6?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+    expect(waterView6?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+    expect(waterView6?.key).toBeTruthy()
     const g6View = views6.find(
       (entry) =>
         entry.label === '敌方防御降低' && entry.source.includes('直到一切安宁'),
@@ -2047,6 +2106,15 @@ describe('optimizer', () => {
       fullCoverageBuffKeys: [g6View!.key!],
     })
     expect(selected6).toBeCloseTo(baseline6, 6)
+    const selectedWater6 = damage6({
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [waterView6!.key!],
+    })
+    expect(selectedWater6 / baseline6).toBeCloseTo(
+      (targetDefense(100) + targetDefense(100) * 0.8) /
+        (targetDefense(100) + targetDefense(100) * 0.6),
+      8,
+    )
   })
 
   it('shows grade-bonus buff cards at the selected skill level', () => {
