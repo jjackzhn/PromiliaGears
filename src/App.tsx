@@ -67,7 +67,6 @@ interface TeamSlotState {
   grade: number
   soulId: string | null
   soulStar: number
-  mode: OptimizeMode
   forceFourPiece: boolean
   result: OptimizeResponse | null
 }
@@ -79,7 +78,6 @@ function emptySlot(): TeamSlotState {
     grade: 0,
     soulId: null,
     soulStar: 0,
-    mode: 'max',
     forceFourPiece: false,
     result: null,
   }
@@ -1125,6 +1123,7 @@ export default function App() {
   const [progress, setProgress] = useState(0)
   const [progressSlot, setProgressSlot] = useState(0)
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([0]))
+  const [mode, setMode] = useState<OptimizeMode>('max')
   const [breakBurst, setBreakBurst] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -1146,7 +1145,6 @@ export default function App() {
   const grade = active.grade
   const soulId = active.soulId
   const soulStar = active.soulStar
-  const mode = active.mode
   const forceFourPiece = active.forceFourPiece
   const activeResult = active.result
   const levelStage = LEVEL_STOPS[levelIndex]
@@ -1400,6 +1398,14 @@ export default function App() {
     markDirty()
   }
 
+  const setScoringMode = (next: OptimizeMode) => {
+    if (next === mode) return
+    setMode(next)
+    setTeamResult(null)
+    setActiveSolution(0)
+    markDirty()
+  }
+
   const chooseCharacter = (next: Character, slotIndex = activeSlot) => {
     if (busyRef.current) cancelInFlight()
     const nextSouls = dataset ? compatibleSouls(dataset, next) : []
@@ -1451,7 +1457,7 @@ export default function App() {
         soulStar: slot.soulStar,
         level: stage.level,
         rankLimit: stage.rankLimit,
-        mode: slot.mode,
+        mode,
         breakBurst,
         forceFourPiece: slot.forceFourPiece,
       })
@@ -1878,6 +1884,25 @@ export default function App() {
             {settingsOpen ? (
               <div className="settings-body">
                 <div className="settings-group-label">全局设置</div>
+                <h3 className="settings-subheading">评分模式</h3>
+                <div className="mode-row">
+                  <button
+                    type="button"
+                    className={`mode-card ${mode === 'max' ? 'active' : ''}`}
+                    onClick={() => setScoringMode('max')}
+                  >
+                    <b>满层期望</b>
+                    <span>触发型效果按满层、持续覆盖计入</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`mode-card ${mode === 'stable' ? 'active' : ''}`}
+                    onClick={() => setScoringMode('stable')}
+                  >
+                    <b>仅常驻</b>
+                    <span>只计无触发条件的稳定面板</span>
+                  </button>
+                </div>
                 <button
                   type="button"
                   className={`break-card ${breakBurst ? 'active' : ''}`}
@@ -1903,25 +1928,6 @@ export default function App() {
                 <div className="settings-group-label">
                   <span>当前角色设置</span>
                   {character ? <b>{character.name}</b> : null}
-                </div>
-                <h3 className="settings-subheading">评分模式</h3>
-                <div className="mode-row">
-                  <button
-                    type="button"
-                    className={`mode-card ${mode === 'max' ? 'active' : ''}`}
-                    onClick={() => setActive({ mode: 'max' })}
-                  >
-                    <b>满层期望</b>
-                    <span>触发型效果按满层、持续覆盖计入</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mode-card ${mode === 'stable' ? 'active' : ''}`}
-                    onClick={() => setActive({ mode: 'stable' })}
-                  >
-                    <b>仅常驻</b>
-                    <span>只计无触发条件的稳定面板</span>
-                  </button>
                 </div>
                 <button
                   type="button"
@@ -2021,7 +2027,7 @@ export default function App() {
               <div className="result-meta">
                 <span>{result.combos.toLocaleString('zh-CN')} 组合</span>
                 <span>{(result.elapsedMs / 1000).toFixed(2)} s</span>
-                <span>{resultActive.mode === 'max' ? '满层期望' : '仅常驻'}</span>
+                <span>{mode === 'max' ? '满层期望' : '仅常驻'}</span>
               </div>
             ) : null}
           </div>
