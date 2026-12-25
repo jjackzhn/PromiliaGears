@@ -158,7 +158,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       from(heavyDamage(18), '芃芃·天赋·连珠拳'),
     ]
   },
-  // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 32%
+  // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 30%
   '101014': (stats, grade) => {
     // 初始 5%，每 240 超限强度额外 +1%，总上限 10%/层（额外上限 5%）。
     const perStack = 5 + Math.min(5, Math.floor(stats.overload / 240))
@@ -180,7 +180,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
             ),
           ]
         : []),
-      perm(from(damage(32), '兰香子·星决·深窟幽兰')),
+      perm(from(damage(30), '兰香子·星决·深窟幽兰')),
     ]
   },
   // 莉莉：风伤 20 + 定弦2 15；主控攻击 定弦4/6 10→15。
@@ -240,7 +240,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
             from(op, '星临者·定弦6·星序微明'),
           )
         : []),
-      from(attackPercent(10.5), '星临者·星携·星辉之环'),
+      from(attackPercent(10), '星临者·星携·星辉之环'),
       from(pen(penValue), penSource),
     ]
   },
@@ -264,7 +264,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
             from(op, '星临者·定弦6·星序微明'),
           )
         : []),
-      from(attackPercent(10.5), '星临者·星携·星辉之环'),
+      from(attackPercent(10), '星临者·星携·星辉之环'),
       from(pen(penValue), penSource),
     ]
   },
@@ -286,7 +286,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       ? [from(overloadPercent(12), '枫糖·定弦6·握紧！星星的连结')]
       : []),
   ],
-  // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 21
+  // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 20
   '107002': (stats, grade) => {
     // 星决初始 16%（总额外上限 32%）；拾取每层初始 4%（总额外上限 8%）。
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
@@ -331,15 +331,15 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
             ),
           ]
         : []),
-      from(vulnerability(21), '米砂·荆棘（普攻4/重击）'),
+      from(vulnerability(20), '米砂·荆棘（普攻4/重击）'),
     ]
   },
-  // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 21；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
+  // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 20；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
   '108002': (stats, grade) => [
-    // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%），星决另 +21%。
+    // 智慧之灵初始 10%，生命只提升到总上限 20%（额外上限 10%），星决另 +20%。
     perm({
-      ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 21),
-      max: 41,
+      ...critRate(10 + Math.min(10, Math.floor(stats.hp / 1600)) + 20),
+      max: 40,
       source: '璐璐卡·星鸣·智慧之灵 + 星决·万灵的誓约',
     }),
     // 星携治疗初始 15%，生命只提升到总上限 30%（额外上限 15%）；

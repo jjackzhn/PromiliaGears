@@ -16,7 +16,12 @@ import {
   soulElementCompatible,
 } from './model/loadout'
 import { characterIntrinsicBuffs } from './model/optimize'
-import { finalStats, multiplierZoneRows, targetDefense } from './model/stats'
+import {
+  componentShares,
+  finalStats,
+  multiplierZoneRows,
+  targetDefense,
+} from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
   BuffTag,
@@ -604,6 +609,8 @@ function ResultCard({
   const [detailsOpen, setDetailsOpen] = useState(true)
   const displayScore = candidate.teamScore ?? candidate.score
   const relative = bestScore > 0 ? (displayScore / bestScore) * 100 : 100
+  const compositionShares = componentShares(candidate.components)
+  const hasComposition = compositionShares.some((share) => share > 0)
   const panelStats = candidate.baseStats ?? candidate.stats
   const teamStats = candidate.stats
   const statCell = (
@@ -982,14 +989,14 @@ function ResultCard({
                 </tr>
               </thead>
               <tbody>
-                {candidate.components.map((component) => (
+                {candidate.components.map((component, index) => (
                   <tr key={component.category}>
                     <td>{component.category}</td>
                     <td>{component.ratio.toFixed(1)}%</td>
                     <td>{formatInt(component.damage)}</td>
                     <td>
-                      {displayScore > 0
-                        ? `${((component.damage / displayScore) * 100).toFixed(1)}%`
+                      {hasComposition
+                        ? `${(compositionShares[index] * 100).toFixed(1)}%`
                         : '—'}
                     </td>
                   </tr>

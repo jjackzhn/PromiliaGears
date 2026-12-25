@@ -600,6 +600,16 @@ export function damageOf(
   return { total, components, stats: final, setBonuses: [] }
 }
 
+/**
+ * Relative shares of one character's own damage components.  This is always
+ * based on the components' own total; team mode must not divide them by the
+ * whole-party damage shown on the result card.
+ */
+export function componentShares(components: DamageComponentResult[]): number[] {
+  const total = components.reduce((sum, component) => sum + component.damage, 0)
+  return components.map((component) => (total > 0 ? component.damage / total : 0))
+}
+
 const STAT_CATEGORY: Record<string, string> = Object.fromEntries(
   Object.entries(CATEGORY_STAT).map(([category, stat]) => [stat, category]),
 )
@@ -768,6 +778,24 @@ export function comboDamage(
     entry.upgradedValue ??
     entry.multiplierValues?.[index] ??
     entry.value
+  const conditionalLabel = (entry: ComboConditional): string => {
+    let label = entry.label
+    const baseValue = entry.multiplierValues?.[index]
+    if (baseValue !== undefined) {
+      label = label.replaceAll(
+        `+${entry.value}%`,
+        `+${Number(baseValue.toFixed(2))}%`,
+      )
+    }
+    const upgraded = entry.upgradedMultiplierValues?.[index]
+    if (upgraded !== undefined && entry.upgradedValue !== undefined) {
+      label = label.replaceAll(
+        `+${entry.upgradedValue}%`,
+        `+${Number(upgraded.toFixed(2))}%`,
+      )
+    }
+    return label
+  }
   const multIndex = MULT_INDEX[combo.category]
   const categoryMultiplier = multIndex === undefined ? 1 : 1 + stats[multIndex] / 100
   const basisValue =
@@ -951,7 +979,7 @@ export function comboDamage(
     fullElements: full.list,
     factors: baseFactors,
     fullFactors,
-    conditionals: conditionals.map((entry) => entry.label),
+    conditionals: conditionals.map(conditionalLabel),
     gradeBonus,
     gradeBonusFlat,
     gradeBonusFactor,

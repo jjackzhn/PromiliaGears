@@ -289,17 +289,24 @@ function collectBuffs(
     )
   }
   for (const combo of character.combos ?? []) {
+    const levelIndex = Math.max(
+      0,
+      Math.min(
+        combo.multipliers.length - 1,
+        comboSkillLevel(skillLevels, combo.category) - 1,
+      ),
+    )
     for (const bonus of combo.gradeBonuses ?? []) {
       if (bonus.grade > grade) continue
-      const base = combo.multipliers.at(-1) ?? 0
-      const valueAtMaxLevel = bonus.multiplierValues?.at(-1) ?? bonus.value
+      const base = combo.multipliers[levelIndex] ?? 0
+      const valueAtLevel = bonus.multiplierValues?.[levelIndex] ?? bonus.value
       const percent =
         bonus.factorPercent !== undefined
           ? bonus.factorPercent
           : bonus.display === 'flat'
-            ? valueAtMaxLevel
+            ? valueAtLevel
             : base > 0
-              ? (valueAtMaxLevel / base) * 100
+              ? (valueAtLevel / base) * 100
               : 0
       const gradeEntry = character.grades.find((entry) => entry.grade === bonus.grade)
       buffs.push({

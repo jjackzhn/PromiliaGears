@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
-import type { BuffTag, Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
+import type {
+  BuffTag,
+  Candidate,
+  Character,
+  DamageComponentResult,
+  Dataset,
+  Effect,
+  OptimizeRequest,
+  Soul,
+} from './types'
 import {
   breakWindowCoverage,
   classifyEffectTags,
@@ -19,6 +28,7 @@ import {
   addEffect,
   ALL_ELEMENT_INDEX,
   comboDamage,
+  componentShares,
   ELEMENT_NAMES,
   EXTRA,
   finalStats,
@@ -987,6 +997,29 @@ describe('skill combos', () => {
     expect(secondDamage.fullMultiplier).toBe(1365)
     expect(secondDamage.conditionals[0]).toContain('改为 +630%')
     expect(secondDamage.fullDamage).toBeGreaterThan(secondDamage.baseDamage)
+    const secondLevel11 = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      11,
+      [],
+    )
+    expect(secondLevel11.fullMultiplier).toBe(1300)
+    expect(secondLevel11.conditionals[0]).toContain('+200%')
+    expect(secondLevel11.conditionals[0]).toContain('改为 +600%')
+    expect(secondLevel11.conditionals[0]).not.toContain('+210%')
+    expect(secondLevel11.conditionals[0]).not.toContain('+630%')
+    const secondLevel1 = comboDamage(
+      characterStats(xiaer, 0, 100, 'max'),
+      xiaer,
+      100,
+      second,
+      1,
+      [],
+    )
+    expect(secondLevel1.conditionals[0]).toContain('+100%')
+    expect(secondLevel1.conditionals[0]).toContain('改为 +300%')
   })
 
   it('adds overload damage for a full-mark cast but not for mark generation', () => {
@@ -1525,7 +1558,7 @@ describe('optimizer', () => {
     expect(fourPiece?.permanent).toBe(true)
 
     expect(views.some((view) => view.label === '暴击率')).toBe(true)
-    expect(views.find((view) => view.label === '暴击率')?.maxValue).toBe('41%')
+    expect(views.find((view) => view.label === '暴击率')?.maxValue).toBe('40%')
     expect(views.find((view) => view.label === '暴击伤害')?.value).toBe('30%')
     expect(views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('30%')
     const grade6Views = providedBuffViews(dataset, lulu, stats, {
@@ -1604,6 +1637,73 @@ describe('optimizer', () => {
     expect(luluDef?.permanent).toBeFalsy()
   })
 
+  it('uses Lv11 skill values for hand-written support buffs', () => {
+    const views = (id: string, grade = 0) => {
+      const hero = character(id)
+      return providedBuffViews(
+        dataset,
+        hero,
+        finalStats(characterStats(hero, grade, 100, 'max')),
+        { grade },
+      )
+    }
+    for (const id of ['199001', '199002']) {
+      const attack = views(id).find((view) => view.source.includes('星辉之环'))
+      expect(attack?.value).toBe('10%')
+    }
+    expect(
+      views('101014').find((view) => view.source.includes('深窟幽兰'))?.value,
+    ).toBe('30%')
+    const lulu = character('108002')
+    const luluStats = finalStats(characterStats(lulu, 0, 100, 'max'))
+    const luluCrit = views('108002').find((view) => view.label === '暴击率')
+    const expectedCrit = 10 + Math.min(10, Math.floor(luluStats.hp / 1600)) + 20
+    expect(luluCrit?.value).toBe(`${expectedCrit}%`)
+    expect(luluCrit?.maxValue).toBe('40%')
+    expect(
+      views('107002').find((view) => view.source.includes('荆棘'))?.value,
+    ).toBe('20%')
+  })
+
+  it('shows grade-bonus buff cards at the selected skill level', () => {
+    const xiaer = character('109002')
+    const maxBuffs = characterIntrinsicBuffs(
+      dataset,
+      xiaer,
+      null,
+      1,
+      0,
+      'max',
+      false,
+      skillLevelsAtRank(xiaer, 100, 12),
+    )
+    expect(
+      maxBuffs.find((buff) => buff.label === '重击第二型追加连击')?.value,
+    ).toBe('400%')
+    const lowBuffs = characterIntrinsicBuffs(
+      dataset,
+      xiaer,
+      null,
+      1,
+      0,
+      'max',
+      false,
+      skillLevelsAtRank(xiaer, 100, 0),
+    )
+    expect(
+      lowBuffs.find((buff) => buff.label === '重击第二型追加连击')?.value,
+    ).toBe('200%')
+  })
+
+  it('normalizes damage-component shares within the character own total', () => {
+    const component = (damage: number) => ({ damage }) as DamageComponentResult
+    expect(componentShares([])).toEqual([])
+    expect(componentShares([component(0), component(0)])).toEqual([0, 0])
+    const shares = componentShares([component(60), component(40)])
+    expect(shares[0]).toBeCloseTo(0.6, 12)
+    expect(shares[1]).toBeCloseTo(0.4, 12)
+  })
+
   it(
     'recomputes each alternative result from its own raw stats',
     () => {
@@ -1636,6 +1736,20 @@ describe('optimizer', () => {
       for (const solution of solved.solutions) {
         expect(solution.members).toHaveLength(2)
         expect(solution.members[0].candidate.teamScore).toBeCloseTo(solution.damage, 0)
+        for (const member of solution.members) {
+          const total = member.candidate.components.reduce(
+            (sum, component) => sum + component.damage,
+            0,
+          )
+          expect(total).toBeCloseTo(member.buffedDamage, 3)
+          expect(
+            componentShares(member.candidate.components).reduce(
+              (sum, share) => sum + share,
+              0,
+            ),
+          ).toBeCloseTo(1, 8)
+          expect(total).toBeLessThan(member.candidate.teamScore ?? Infinity)
+        }
         const pepeCandidate = solution.members[0].candidate
         expect(pepeCandidate.baseRawStats?.length).toBe(pepeCandidate.rawStats?.length)
         const zoneRows = multiplierZoneRows(
