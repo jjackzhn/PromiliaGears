@@ -158,6 +158,13 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       from(heavyDamage(18), '芃芃·天赋·连珠拳'),
     ]
   },
+  // 佩佩：定弦1 星鸣技命中使敌方防御降低 20%（10 秒）。该定弦效果在数据里
+  // 标为 onHit，未进入自身 raw；这里单独作为可勾选的目标减防提供给队伍。
+  // 同一效果里的自身攻击 +20% 仍遵循 onHit 默认不计入的规则，不在本 profile 内。
+  '101008': (_stats, grade) =>
+    grade >= 1
+      ? [from({ index: EXTRA.enemyDef, delta: 20 }, '佩佩·定弦1·抱竹吐纳')]
+      : [],
   // 兰香子：全属性 5%×3 + 每 240 超限强度 +1%（单层上限 +10%），超限会心 15%，星决增伤 30%
   '101014': (stats, grade) => {
     // 初始 5%，每 240 超限强度额外 +1%，总上限 10%/层（额外上限 5%）。
@@ -175,7 +182,8 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
               from(op, '兰香子·定弦6·魂安身宁'),
             ),
             from(
-              { index: EXTRA.enemyDef, delta: 12 },
+              // 定弦6 数据效果已在本人 raw 中提供减防；此 op 只向队友传播。
+              { index: EXTRA.enemyDef, delta: 12, selfApplied: true },
               '兰香子·定弦6·魂安身宁',
             ),
           ]
@@ -368,8 +376,19 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
     ...(grade >= 6
       ? [
           from(
-            { index: EXTRA.enemyDef, delta: 20 },
+            // 本人 raw 已含勇气之灵的 20% 减防；此 op 只向队友传播。
+            { index: EXTRA.enemyDef, delta: 20, selfApplied: true },
             '璐璐卡·定弦6·直到一切安宁',
+          ),
+        ]
+      : []),
+    // 定弦6 起勇气之灵与流水之灵是同一个防御降低状态（客户端只有
+    // buff_info 108002239），不能再加 20% 变成 40%；低定弦才需要补流水之灵。
+    ...(grade < 6
+      ? [
+          from(
+            { index: EXTRA.enemyDef, delta: 20 },
+            '璐璐卡·流水之灵（重击蓄力）',
           ),
         ]
       : []),

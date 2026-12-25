@@ -1625,7 +1625,9 @@ describe('optimizer', () => {
     const luluStats = finalStats(characterStats(lulu, 6, 100, 'max'))
     const lulu0 = providedBuffViews(dataset, lulu, luluStats, { grade: 0 })
     expect(lulu0.some((view) => view.source.includes('祖灵啊'))).toBe(false)
-    expect(lulu0.some((view) => view.label === '敌方防御降低')).toBe(false)
+    expect(
+      lulu0.find((view) => view.label === '敌方防御降低')?.source,
+    ).toContain('流水之灵')
     const lulu1 = providedBuffViews(dataset, lulu, luluStats, { grade: 1 })
     const luluCrit = lulu1.find((view) => view.source.includes('祖灵啊'))
     expect(luluCrit?.value).toBe('20%')
@@ -1741,6 +1743,310 @@ describe('optimizer', () => {
         (targetDefense(90) + targetDefense(100) * 0.6),
       8,
     )
+  })
+
+  it('does not double-count grade-sourced defense reductions on their owner', () => {
+    const cases = [
+      { id: '101014', source: '魂安身宁', delta: 12 },
+      { id: '108002', source: '直到一切安宁', delta: 20 },
+    ]
+    const noSelection = {
+      includeConditionalBuffs: false,
+    } as const
+    const policy = { include: false, fullCoverage: new Set<string>() }
+    for (const entry of cases) {
+      const hero = character(entry.id)
+      const raw = characterStats(hero, 6, 100, 'max', 12, false, policy)
+      // The grade effect in the data set is already part of the owner's raw.
+      expect(raw[EXTRA.enemyDef]).toBeCloseTo(entry.delta, 6)
+      const views = providedBuffViews(dataset, hero, finalStats(raw), { grade: 6 })
+      const defView = views.find(
+        (view) =>
+          view.label === '敌方防御降低' && view.source.includes(entry.source),
+      )
+      expect(defView?.value).toBe(`${entry.delta}%`)
+      expect(defView?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+      expect(defView?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+      expect(defView?.key).toBeTruthy()
+
+      const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
+      const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+        characterId: hero.id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+        ...extra,
+      })
+      const own = (extra: Partial<OptimizeRequest>) =>
+        teamDamage(
+          [{ request: request(extra), character: hero, candidate }],
+          dataset,
+        )
+      const ownBaseline = own(noSelection)
+      const ownSelected = own({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: [defView!.key!],
+      })
+      // selfApplied: the owner already has the full reduction from raw and must
+      // not receive the profile copy a second time when it is selected.
+      expect(ownSelected).toBeCloseTo(ownBaseline, 6)
+
+      const ally = character('101008')
+      const allyRaw = characterStats(ally, 0, 100, 'max', 12, false, policy)
+      expect(allyRaw[EXTRA.enemyDef]).toBeCloseTo(0, 6)
+      const pair = (extra: Partial<OptimizeRequest>) =>
+        teamDamage(
+          [
+            { request: request(extra), character: hero, candidate },
+            {
+              request: {
+                characterId: ally.id,
+                grade: 0,
+                soulId: null,
+                level: 100,
+                mode: 'max',
+                ...extra,
+              },
+              character: ally,
+              candidate: {
+                rawStats: Array.from(allyRaw),
+                soulId: null,
+                score: 0,
+              } as Candidate,
+            },
+          ],
+          dataset,
+        )
+      const pairBaseline = pair(noSelection)
+      const pairSelected = pair({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: [defView!.key!],
+      })
+      expect(pairSelected).toBeGreaterThan(pairBaseline)
+    }
+  })
+
+  it('does not apply conditional defense reductions in stable mode', () => {
+    const policy = { include: false, fullCoverage: new Set<string>() }
+    for (const entry of [
+      { id: '101014', source: '魂安身宁' },
+      { id: '108002', source: '直到一切安宁' },
+    ]) {
+      const hero = character(entry.id)
+      const raw = characterStats(hero, 6, 100, 'stable', 12, false, policy)
+      expect(raw[EXTRA.enemyDef]).toBe(0)
+      const views = providedBuffViews(dataset, hero, finalStats(raw), { grade: 6 })
+      const key = views.find(
+        (view) => view.label === '敌方防御降低' && view.source.includes(entry.source),
+      )?.key
+      expect(key).toBeTruthy()
+
+      const ally = character('101008')
+      const allyRaw = characterStats(ally, 0, 100, 'stable', 12, false, policy)
+      const pair = (extra: Partial<OptimizeRequest>) =>
+        teamDamage(
+          [
+            {
+              request: {
+                characterId: hero.id,
+                grade: 6,
+                soulId: null,
+                level: 100,
+                mode: 'stable',
+                ...extra,
+              },
+              character: hero,
+              candidate: { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate,
+            },
+            {
+              request: {
+                characterId: ally.id,
+                grade: 0,
+                soulId: null,
+                level: 100,
+                mode: 'stable',
+              },
+              character: ally,
+              candidate: {
+                rawStats: Array.from(allyRaw),
+                soulId: null,
+                score: 0,
+              } as Candidate,
+            },
+          ],
+          dataset,
+        )
+      const excluded = pair({ includeConditionalBuffs: false })
+      const selected = pair({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: [key!],
+      })
+      // "仅常驻" never counts yellow-tagged conditions, including profile ops
+      // on teammates; the switch only takes effect in max mode.
+      expect(selected).toBeCloseTo(excluded, 6)
+    }
+  })
+
+  it('materializes selfApplied defense reductions once for owner and teammate', () => {
+    const hero = character('101014')
+    const raw = characterStats(hero, 6, 100, 'max')
+    const key = providedBuffViews(dataset, hero, finalStats(raw), { grade: 6 }).find(
+      (view) => view.label === '敌方防御降低' && view.source.includes('魂安身宁'),
+    )?.key
+    expect(key).toBeTruthy()
+    const solved = solveTeam(dataset, [
+      {
+        characterId: hero.id,
+        grade: 6,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: [key!],
+      },
+      {
+        characterId: '101008',
+        grade: 0,
+        soulId: null,
+        level: 100,
+        mode: 'max',
+        includeConditionalBuffs: false,
+      },
+    ])
+    const owner = solved.solutions[0].members.find(
+      (member) => member.characterId === '101014',
+    )!
+    const ally = solved.solutions[0].members.find(
+      (member) => member.characterId === '101008',
+    )!
+    expect(owner.candidate.rawStats?.[EXTRA.enemyDef]).toBeCloseTo(12, 6)
+    expect(owner.candidate.baseRawStats?.[EXTRA.enemyDef]).toBeCloseTo(12, 6)
+    expect(ally.candidate.rawStats?.[EXTRA.enemyDef]).toBeCloseTo(12, 6)
+    expect(ally.candidate.baseRawStats?.[EXTRA.enemyDef] ?? 0).toBeCloseTo(0, 6)
+    expect(
+      ally.teamBuffs.some(
+        (view) => view.source.includes('魂安身宁') && view.label === '敌方防御降低',
+      ),
+    ).toBe(true)
+  }, 60_000)
+
+  it('adds 佩佩 定弦1 抱竹吐纳 as a selectable 20% defense reduction', () => {
+    const pepe = character('101008')
+    const raw = characterStats(pepe, 1, 100, 'max')
+    // The data-set grade effect is an onHit effect and is not part of raw.
+    expect(raw[EXTRA.enemyDef]).toBe(0)
+    const views = providedBuffViews(dataset, pepe, finalStats(raw), { grade: 1 })
+    const view = views.find((entry) => entry.source.includes('抱竹吐纳'))
+    expect(view?.label).toBe('敌方防御降低')
+    expect(view?.value).toBe('20%')
+    expect(view?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+    expect(view?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+    expect(view?.key).toBeTruthy()
+    expect(
+      providedBuffViews(dataset, pepe, finalStats(raw), { grade: 0 }).some(
+        (entry) => entry.source.includes('抱竹吐纳'),
+      ),
+    ).toBe(false)
+
+    const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: pepe.id,
+      grade: 1,
+      soulId: null,
+      level: 100,
+      targetLevel: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const damage = (extra: Partial<OptimizeRequest>) =>
+      teamDamage([{ request: request(extra), character: pepe, candidate }], dataset)
+    const baseline = damage({ includeConditionalBuffs: false })
+    const selected = damage({
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [view!.key!],
+    })
+    const scale = targetDefense(100)
+    const targetDef = targetDefense(100)
+    const flatPen = Math.max(0, raw[IDX['107']])
+    const pen = Math.max(0, raw[IDX['29']] / 100)
+    const defenseFactor = (multiplier: number) => {
+      const effective = Math.max(0, targetDef * multiplier - flatPen) * (1 - pen)
+      return scale / (scale + effective)
+    }
+    expect(selected / baseline).toBeCloseTo(
+      defenseFactor(0.8) / defenseFactor(1),
+      8,
+    )
+  })
+
+  it('models 璐璐卡 流水之灵 as a selectable heavy-attack defense reduction', () => {
+    const lulu = character('108002')
+    for (const grade of [0, 5]) {
+      const raw = characterStats(lulu, grade, 100, 'max')
+      expect(raw[EXTRA.enemyDef]).toBe(0)
+      const views = providedBuffViews(dataset, lulu, finalStats(raw), { grade })
+      const view = views.find((entry) => entry.source.includes('流水之灵'))
+      expect(view?.label).toBe('敌方防御降低')
+      expect(view?.value).toBe('20%')
+      expect(view?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+      expect(view?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+      expect(view?.key).toBeTruthy()
+
+      const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
+      const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+        characterId: lulu.id,
+        grade,
+        soulId: null,
+        level: 100,
+        targetLevel: 100,
+        mode: 'max',
+        ...extra,
+      })
+      const damage = (extra: Partial<OptimizeRequest>) =>
+        teamDamage([{ request: request(extra), character: lulu, candidate }], dataset)
+      const baseline = damage({ includeConditionalBuffs: false })
+      const selected = damage({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: [view!.key!],
+      })
+      expect(selected / baseline).toBeCloseTo(
+        (targetDefense(100) + targetDefense(100)) /
+          (targetDefense(100) + targetDefense(100) * 0.8),
+        8,
+      )
+    }
+
+    // 定弦6 already carries the same 20% defense-down state from 勇气之灵 in
+    // raw; adding 流水之灵 again would incorrectly reach 40%.
+    const raw6 = characterStats(lulu, 6, 100, 'max')
+    expect(raw6[EXTRA.enemyDef]).toBeCloseTo(20, 6)
+    const views6 = providedBuffViews(dataset, lulu, finalStats(raw6), { grade: 6 })
+    expect(views6.some((entry) => entry.source.includes('流水之灵'))).toBe(false)
+    const g6View = views6.find(
+      (entry) =>
+        entry.label === '敌方防御降低' && entry.source.includes('直到一切安宁'),
+    )
+    expect(g6View?.value).toBe('20%')
+    expect(g6View?.key).toBeTruthy()
+    const candidate6 = { rawStats: Array.from(raw6), soulId: null, score: 0 } as Candidate
+    const request6 = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: lulu.id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      targetLevel: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const damage6 = (extra: Partial<OptimizeRequest>) =>
+      teamDamage([{ request: request6(extra), character: lulu, candidate: candidate6 }], dataset)
+    const baseline6 = damage6({ includeConditionalBuffs: false })
+    const selected6 = damage6({
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [g6View!.key!],
+    })
+    expect(selected6).toBeCloseTo(baseline6, 6)
   })
 
   it('shows grade-bonus buff cards at the selected skill level', () => {

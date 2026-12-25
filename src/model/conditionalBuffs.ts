@@ -35,19 +35,24 @@ export function effectBuffKey(effect: Effect): string {
 
 /**
  * `undefined` keeps the historical API behaviour (all triggered buffs count at
- * full value).  The UI always sends the per-character switch explicitly.
+ * full value).  The UI always sends the per-character switch explicitly.  In
+ * stable mode the switch never takes effect: yellow-tagged buffs are excluded
+ * regardless of `include`, matching the "仅常驻" mode contract.
  */
 const POLICY_CACHE = new WeakMap<object, ConditionalBuffPolicy | null>()
 
 export function conditionalPolicyFromRequest(
-  request: Pick<OptimizeRequest, 'includeConditionalBuffs' | 'fullCoverageBuffKeys'>,
+  request: Pick<
+    OptimizeRequest,
+    'includeConditionalBuffs' | 'fullCoverageBuffKeys' | 'mode'
+  >,
 ): ConditionalBuffPolicy | undefined {
   const cached = POLICY_CACHE.get(request)
   if (cached !== undefined) return cached ?? undefined
   let policy: ConditionalBuffPolicy | undefined
   if (request.includeConditionalBuffs !== undefined) {
     policy = {
-      include: request.includeConditionalBuffs,
+      include: request.mode !== 'stable' && request.includeConditionalBuffs,
       fullCoverage: new Set(request.fullCoverageBuffKeys ?? []),
     }
   }
