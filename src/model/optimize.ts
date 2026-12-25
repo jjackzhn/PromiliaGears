@@ -12,12 +12,7 @@ import type {
   SlotItem,
   Soul,
 } from './types'
-import {
-  ALWAYS_TAG,
-  breakWindowCoverage,
-  classifyEffectTags,
-  hasDefaultNonFullCoverageTag,
-} from './buffTags'
+import { ALWAYS_TAG, breakWindowCoverage, classifyEffectTags } from './buffTags'
 import { conditionalPolicyFromRequest, effectBuffKey } from './conditionalBuffs'
 import {
   characterElements,
@@ -421,52 +416,6 @@ export function characterIntrinsicBuffs(
     true,
     skillLevels,
   )
-}
-
-/**
- * Yellow-tagged buffs that can come from any equipment affix roll or set for
- * this character, independent of the current best candidate.  The per-buff
- * "计入条件buff" list must include these even when the gated solver stopped
- * choosing them; otherwise a weak-but-selected equipment buff could never be
- * re-enabled.  Entry/set sources mirror `collectBuffs` exactly so the keys
- * match candidate buffs.
- */
-export function equipmentConditionalBuffs(
-  dataset: Dataset,
-  character: Character,
-  breakBurst: boolean,
-): ActiveBuff[] {
-  const allowedElements = characterElements(character)
-  const buffs: ActiveBuff[] = []
-  const push = (effects: Effect[], source: string) => {
-    const views = effectBuffs(
-      dataset,
-      effects,
-      source,
-      'max',
-      allowedElements,
-      character,
-      breakBurst,
-      true,
-    )
-    for (const view of views) {
-      if (hasDefaultNonFullCoverageTag(view.tags ?? [])) buffs.push(view)
-    }
-  }
-  for (const table of dataset.entryTables) {
-    for (const level of table.levels) {
-      push(level.effects, `词条·${table.name} Lv${level.level}`)
-    }
-  }
-  for (const set of dataset.sets) {
-    for (const pieces of [2, 3, 4, 5]) {
-      const effects = set.effects
-        .filter((effect) => effect.pieces <= pieces)
-        .flatMap((effect) => effect.effects)
-      if (effects.length) push(effects, `套装·${set.name} ${pieces}件`)
-    }
-  }
-  return buffs
 }
 
 type ScoreStats = ((

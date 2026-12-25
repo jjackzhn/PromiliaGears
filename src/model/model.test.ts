@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
-import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
+import type { BuffTag, Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
 import {
   breakWindowCoverage,
   classifyEffectTags,
@@ -49,7 +49,7 @@ import {
   soulStats,
   sumEntryStats,
 } from './loadout'
-import { equipmentConditionalBuffs, optimize } from './optimize'
+import { characterIntrinsicBuffs, optimize } from './optimize'
 
 const dataset = datasetJson as unknown as Dataset
 
@@ -1992,49 +1992,52 @@ describe('conditional buff gating', () => {
     expect(selected[IDX['1001']]).toBeCloseTo(15, 6)
   })
 
-  it('lists yellow equipment buffs independently of the gated winner', () => {
-    const falanta = character('111001')
-    const soulId = falanta.signatureSoulId ?? null
-    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
-      characterId: falanta.id,
-      grade: 6,
-      soulId,
-      soulStar: 0,
-      level: 100,
-      mode: 'max',
-      ...extra,
-    })
-    const legacy = optimize(dataset, request())
-    const gated = optimize(dataset, request({ includeConditionalBuffs: false }))
-    const legacyYellow = (legacy.candidates[0].buffs ?? []).filter((buff) =>
-      hasDefaultNonFullCoverageTag(buff.tags ?? []),
-    )
-    const gatedYellow = new Set(
-      (gated.candidates[0].buffs ?? [])
-        .filter((buff) => hasDefaultNonFullCoverageTag(buff.tags ?? []))
-        .map((buff) => buff.key),
-    )
-    expect(legacyYellow.length).toBeGreaterThan(0)
-    // The gated winner's own buffs cannot be the whole option source: it
-    // avoids yellow equipment entirely, so the option list must enumerate
-    // yellow affix/set buffs independently.
-    const missing = legacyYellow.filter((buff) => !gatedYellow.has(buff.key))
-    expect(missing.length).toBeGreaterThan(0)
-    const listed = new Set(
-      equipmentConditionalBuffs(dataset, falanta, false)
-        .filter((buff) => hasDefaultNonFullCoverageTag(buff.tags ?? []))
-        .map((buff) => buff.key),
-    )
-    for (const buff of missing) expect(listed.has(buff.key)).toBe(true)
-    const restored = optimize(
+  it('builds the conditional buff list from character, soul and grade only', () => {
+    const mi = character('107002')
+    const soulId = mi.signatureSoulId ?? null
+    const soulEntry = soulId ? soul(soulId) : null
+    const level = 100
+    const skillLevels = skillLevelsAtRank(mi, level, 12)
+    const intrinsic = characterIntrinsicBuffs(
       dataset,
-      request({
-        includeConditionalBuffs: true,
-        fullCoverageBuffKeys: legacyYellow.map((buff) => buff.key!),
-      }),
+      mi,
+      soulEntry,
+      6,
+      0,
+      'max',
+      false,
+      skillLevels,
     )
-    expect(restored.candidates[0].score).toBeCloseTo(legacy.candidates[0].score, 3)
-  }, 30_000)
+    const preview = providedBuffViews(
+      dataset,
+      mi,
+      finalStats(fixedStats(mi, soulEntry, 6, level, 'max', 0, 12, false)),
+      { grade: 6, soulId, soulStar: 0, skillLevels },
+    )
+    const yellowKeys = (buffs: Array<{ key?: string; tags?: BuffTag[] }>) =>
+      buffs
+        .filter((buff) => buff.key && hasDefaultNonFullCoverageTag(buff.tags ?? []))
+        .map((buff) => buff.key!)
+    const keys = new Set([...yellowKeys(intrinsic), ...yellowKeys(preview)])
+    expect(keys.size).toBeGreaterThan(0)
+    // Grade-only team effects (米砂 G4/G6 木/风增幅, G2 易伤) come from the
+    // preview provided views, which use only character/soul/grade stats.
+    const g4 = preview.filter(
+      (view) =>
+        view.key &&
+        hasDefaultNonFullCoverageTag(view.tags ?? []) &&
+        view.source.includes('树冠于风语'),
+    )
+    expect(g4).toHaveLength(2)
+    for (const view of g4) expect(keys.has(view.key!)).toBe(true)
+    // Equipment affixes and set effects are deliberately not part of the list.
+    const entryKey = effectBuffKey(dataset.entryTables.find((table) => table.id === '1024')!.levels[2].effects[0])
+    const setKey = effectBuffKey(
+      dataset.sets.find((set) => set.id === '12')!.effects.find((bundle) => bundle.pieces === 4)!.effects[0],
+    )
+    expect(keys.has(entryKey)).toBe(false)
+    expect(keys.has(setKey)).toBe(false)
+  })
 
   it('keeps stat-scaled profile keys stable between preview and solved stats', () => {
     const katelu = character('108005')

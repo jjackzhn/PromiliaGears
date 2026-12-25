@@ -15,7 +15,7 @@ import {
   skillLevelsAtRank,
   soulElementCompatible,
 } from './model/loadout'
-import { characterIntrinsicBuffs, equipmentConditionalBuffs } from './model/optimize'
+import { characterIntrinsicBuffs } from './model/optimize'
 import { finalStats, multiplierZoneRows, targetDefense } from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
@@ -1546,6 +1546,18 @@ export default function App() {
         })
       : []
   const providedBuffs = isSupportCharacter ? providedViews : []
+  // The "计入条件buff" list is intentionally static: only buffs determined by
+  // the input panel (character / soul / grade) are listed. Equipment affixes
+  // and set effects are excluded for now; do not read the solved result here.
+  const previewProvidedViews =
+    dataset && character && previewSupportRaw
+      ? providedBuffViews(dataset, character, finalStats(previewSupportRaw), {
+          grade,
+          soulId,
+          soulStar,
+          skillLevels: activeSkillLevels ?? undefined,
+        })
+      : []
   const conditionalBuffOptions: ConditionalBuffOption[] = []
   if (dataset && character) {
     const options = new Map<string, ConditionalBuffOption>()
@@ -1578,9 +1590,7 @@ export default function App() {
     )) {
       add(buff)
     }
-    for (const buff of activeResult?.candidates[0]?.buffs ?? []) add(buff)
-    for (const buff of providedViews) add(buff)
-    for (const buff of equipmentConditionalBuffs(dataset, character, breakBurst)) add(buff)
+    for (const buff of previewProvidedViews) add(buff)
     conditionalBuffOptions.push(...options.values())
   }
   const showAffixTip = useCallback(
@@ -2055,7 +2065,7 @@ export default function App() {
                     {conditionalBuffOptions.length ? (
                       <>
                         <p className="conditional-buff-hint">
-                          勾选后该 buff 视为全覆盖；未勾选的黄色标签 buff 仍不计入。该开关仅在「满层期望」评分模式下生效。
+                          勾选后该 buff 视为全覆盖；未勾选的黄色标签 buff 仍不计入。列表仅含角色/灵子/定弦的增益，不含装备词条与套装效果。该开关仅在「满层期望」评分模式下生效。
                         </p>
                         <ul className="conditional-buff-list">
                           {conditionalBuffOptions.map((option) => {
