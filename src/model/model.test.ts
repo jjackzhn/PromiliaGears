@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Candidate, Character, Dataset, Effect, OptimizeRequest, Soul } from './types'
-import { breakWindowCoverage, classifyEffectTags } from './buffTags'
+import {
+  breakWindowCoverage,
+  classifyEffectTags,
+  hasDefaultNonFullCoverageTag,
+} from './buffTags'
+import { effectBuffKey } from './conditionalBuffs'
 import {
   comboMultiplierDisplay,
   comboMultiplierLabel,
@@ -38,12 +43,13 @@ import {
   combinedEntryLevels,
   entryLevelStats,
   equipmentMainStats,
+  fixedStats,
   skillLevelsAtRank,
   soulElementCompatible,
   soulStats,
   sumEntryStats,
 } from './loadout'
-import { optimize } from './optimize'
+import { equipmentConditionalBuffs, optimize } from './optimize'
 
 const dataset = datasetJson as unknown as Dataset
 
@@ -1689,10 +1695,54 @@ describe('buff tags', () => {
 
   it('gives stacking windows the permanent default before condition', () => {
     expect(
+      labels('每次造成伤害后，攻击力提高2.8%，持续12秒，可叠加5层', { stacks: 5 }),
+    ).toEqual(['可永续'])
+  })
+
+  it('gives heavy-attack and guard triggers a conditional tag', () => {
+    expect(labels('施放重击命中后，暴击率提高10%，持续10秒')).toEqual(['条件'])
+    expect(labels('精准防御后，攻击力提高10%，持续15秒')).toEqual(['条件'])
+    expect(labels('完美招架后，攻击力提高10%，持续15秒')).toEqual(['条件'])
+    expect(
       labels('拥有2枚雷印记时，每次重击命中敌方，雷伤提高2.8%，持续12秒，可叠加5层', {
         stacks: 5,
       }),
-    ).toEqual(['可永续'])
+    ).toEqual(['条件'])
+  })
+
+  it('gives star-skill triggered buffs a yellow duration tag', () => {
+    const hanyou = character('101003')
+    const hanyouG6 = hanyou.grades
+      .find((grade) => grade.grade === 6)
+      ?.effects?.find((item) => item.text?.includes('星决技命中'))
+    expect(hanyouG6).toBeDefined()
+    expect(
+      classifyEffectTags(hanyouG6!, hanyou).map((tag) => [tag.kind, tag.label]),
+    ).toEqual([['star-skill', '星决（24s）']])
+    const abi = character('107003')
+    const abiG6 = abi.grades
+      .find((grade) => grade.grade === 6)
+      ?.effects?.find((item) => item.text?.includes('施放重击或星决技'))
+    expect(abiG6).toBeDefined()
+    // 星决技 takes precedence over the generic heavy-attack condition.
+    expect(
+      classifyEffectTags(abiG6!, abi).map((tag) => [tag.kind, tag.label]),
+    ).toEqual([['star-skill', '星决（24s）']])
+    expect(labels('施放星决技后，全队攻击力提高10%，持续12秒')).toEqual(['星决（12s）'])
+  })
+
+  it('infers dependency buff uptime from the skill that grants or detonates it', () => {
+    const labelsAt = (characterId: string, grade: number, contains: string) => {
+      const owner = character(characterId)
+      const gradeData = owner.grades.find((item) => item.grade === grade)
+      const found = gradeData?.effects?.find((item) => item.text?.includes(contains))
+      expect(found, `${characterId} G${grade} ${contains}`).toBeDefined()
+      return classifyEffectTags(found!, owner).map((tag) => tag.label)
+    }
+    expect(labelsAt('109002', 2, '获得「勇毅」')).toEqual(['94%覆盖'])
+    expect(labelsAt('107001', 2, '获得「风息」')).toEqual(['63%覆盖'])
+    expect(labelsAt('108001', 2, '获得「炽腾」')).toEqual(['94%覆盖'])
+    expect(labelsAt('101003', 1, '被引爆「焰火」')).toEqual(['可永续', '目标减益'])
   })
 
   it('does not time a standalone leading stat clause', () => {
@@ -1797,6 +1847,355 @@ describe('buff tags', () => {
         condition: 'onHeal',
       }),
     ).toEqual(['可永续'])
+  })
+})
+
+describe('conditional buff gating', () => {
+  it('excludes yellow-tagged buffs from panel stats unless selected', () => {
+    const mi = character('107002')
+    const g2 = mi.grades.find((grade) => grade.grade === 2)?.effects?.[0]
+    const g6 = mi.grades.find((grade) => grade.grade === 6)?.effects?.[0]
+    expect(g2 && g6).toBeTruthy()
+    const key2 = effectBuffKey(g2!)
+    const key6 = effectBuffKey(g6!)
+    const legacy = characterStats(mi, 6, 100, 'max')
+    const excluded = characterStats(mi, 6, 100, 'max', 12, false, {
+      include: false,
+      fullCoverage: new Set(),
+    })
+    const onlyG2 = characterStats(mi, 6, 100, 'max', 12, false, {
+      include: true,
+      fullCoverage: new Set([key2]),
+    })
+    const both = characterStats(mi, 6, 100, 'max', 12, false, {
+      include: true,
+      fullCoverage: new Set([key2, key6]),
+    })
+    expect(legacy[IDX['53']]).toBeCloseTo(55, 6)
+    expect(excluded[IDX['53']]).toBeCloseTo(16, 6)
+    expect(onlyG2[IDX['53']]).toBeCloseTo(31, 6)
+    expect(both[IDX['53']]).toBeCloseTo(legacy[IDX['53']], 6)
+  })
+
+  it('gates optimize results, keeps the buffs listed and restores them when selected', () => {
+    const mi = character('107002')
+    const g6 = mi.grades.find((grade) => grade.grade === 6)?.effects?.[0]
+    expect(g6).toBeDefined()
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: mi.id,
+      grade: 6,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const legacy = optimize(dataset, request())
+    const excluded = optimize(dataset, request({ includeConditionalBuffs: false }))
+    expect(excluded.candidates[0].score).toBeLessThan(legacy.candidates[0].score)
+    const yellowKeys = [
+      ...new Set(
+        (legacy.candidates[0].buffs ?? [])
+          .filter((buff) => hasDefaultNonFullCoverageTag(buff.tags ?? []))
+          .map((buff) => buff.key)
+          .filter((key): key is string => Boolean(key)),
+      ),
+    ]
+    expect(yellowKeys.length).toBeGreaterThanOrEqual(2)
+    const listed = excluded.candidates[0].buffs?.find((buff) => buff.key === effectBuffKey(g6!))
+    expect(listed).toBeDefined()
+    expect(listed?.tags?.some((tag) => tag.kind === 'star-skill')).toBe(true)
+    const restored = optimize(
+      dataset,
+      request({ includeConditionalBuffs: true, fullCoverageBuffKeys: yellowKeys }),
+    )
+    expect(restored.candidates[0].score).toBeCloseTo(legacy.candidates[0].score, 3)
+  }, 30_000)
+
+  it('gates hand-written team buffs and restores selected ones', () => {
+    const hanyou = character('101003')
+    const raw = characterStats(hanyou, 1, 100, 'max')
+    const views = providedBuffViews(dataset, hanyou, finalStats(raw), { grade: 1 })
+    const vuln = views.find((view) => view.source.includes('谜图指向'))
+    expect(vuln?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+    expect(vuln?.key).toBeTruthy()
+    const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: hanyou.id,
+      grade: 1,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const damage = (extra: Partial<OptimizeRequest> = {}) =>
+      teamDamage([{ request: request(extra), character: hanyou, candidate }], dataset)
+    const legacy = damage()
+    const excluded = damage({ includeConditionalBuffs: false })
+    const noneSelected = damage({ includeConditionalBuffs: true, fullCoverageBuffKeys: [] })
+    const selected = damage({
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [vuln!.key!],
+    })
+    expect(excluded).toBeLessThan(legacy)
+    expect(noneSelected).toBeCloseTo(excluded, 6)
+    expect(selected).toBeCloseTo(legacy, 6)
+  })
+
+  it('gates whole-team solve results and restores a selected team buff', () => {
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: '101003',
+      grade: 1,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const legacy = solveTeam(dataset, [request()])
+    const excluded = solveTeam(dataset, [request({ includeConditionalBuffs: false })])
+    expect(excluded.solutions[0].damage).toBeLessThan(legacy.solutions[0].damage)
+    const yellow = legacy.members[0].providedBuffs.filter((view) =>
+      hasDefaultNonFullCoverageTag(view.tags ?? []),
+    )
+    expect(yellow.length).toBeGreaterThan(0)
+    const restored = solveTeam(dataset, [
+      request({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: yellow.map((view) => view.key!),
+      }),
+    ])
+    expect(restored.solutions[0].damage).toBeCloseTo(legacy.solutions[0].damage, 3)
+  })
+
+  it('counts a selected break-short buff at full coverage', () => {
+    const shortDataset = structuredClone(dataset)
+    const shortSoul = shortDataset.souls.find((entry) => entry.id === '10238')
+    expect(shortSoul).toBeDefined()
+    for (const grade of shortSoul!.grades) {
+      for (const effect of grade.effects) {
+        effect.text = effect.text?.replace('持续24秒', '持续5秒')
+      }
+    }
+    const hero = character('111001')
+    const effect = shortSoul!.grades[0].effects[0]
+    const key = effectBuffKey(effect)
+    const legacy = soulStats(shortSoul!, 100, 'max', hero, 0, true)
+    const excluded = soulStats(shortSoul!, 100, 'max', hero, 0, true, {
+      include: false,
+      fullCoverage: new Set(),
+    })
+    const selected = soulStats(shortSoul!, 100, 'max', hero, 0, true, {
+      include: true,
+      fullCoverage: new Set([key]),
+    })
+    expect(legacy[IDX['1001']]).toBeCloseTo(15 * (5 / 11), 6)
+    expect(excluded[IDX['1001']]).toBeCloseTo(0, 6)
+    expect(selected[IDX['1001']]).toBeCloseTo(15, 6)
+  })
+
+  it('lists yellow equipment buffs independently of the gated winner', () => {
+    const falanta = character('111001')
+    const soulId = falanta.signatureSoulId ?? null
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: falanta.id,
+      grade: 6,
+      soulId,
+      soulStar: 0,
+      level: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const legacy = optimize(dataset, request())
+    const gated = optimize(dataset, request({ includeConditionalBuffs: false }))
+    const legacyYellow = (legacy.candidates[0].buffs ?? []).filter((buff) =>
+      hasDefaultNonFullCoverageTag(buff.tags ?? []),
+    )
+    const gatedYellow = new Set(
+      (gated.candidates[0].buffs ?? [])
+        .filter((buff) => hasDefaultNonFullCoverageTag(buff.tags ?? []))
+        .map((buff) => buff.key),
+    )
+    expect(legacyYellow.length).toBeGreaterThan(0)
+    // The gated winner's own buffs cannot be the whole option source: it
+    // avoids yellow equipment entirely, so the option list must enumerate
+    // yellow affix/set buffs independently.
+    const missing = legacyYellow.filter((buff) => !gatedYellow.has(buff.key))
+    expect(missing.length).toBeGreaterThan(0)
+    const listed = new Set(
+      equipmentConditionalBuffs(dataset, falanta, false)
+        .filter((buff) => hasDefaultNonFullCoverageTag(buff.tags ?? []))
+        .map((buff) => buff.key),
+    )
+    for (const buff of missing) expect(listed.has(buff.key)).toBe(true)
+    const restored = optimize(
+      dataset,
+      request({
+        includeConditionalBuffs: true,
+        fullCoverageBuffKeys: legacyYellow.map((buff) => buff.key!),
+      }),
+    )
+    expect(restored.candidates[0].score).toBeCloseTo(legacy.candidates[0].score, 3)
+  }, 30_000)
+
+  it('keeps stat-scaled profile keys stable between preview and solved stats', () => {
+    const katelu = character('108005')
+    const soulId = katelu.signatureSoulId ?? null
+    const preview = providedBuffViews(
+      dataset,
+      katelu,
+      finalStats(characterStats(katelu, 6, 100, 'max')),
+      { grade: 6, soulId, soulStar: 0 },
+    )
+    const solved = optimize(dataset, {
+      characterId: katelu.id,
+      grade: 6,
+      soulId,
+      soulStar: 0,
+      level: 100,
+      mode: 'max',
+      includeConditionalBuffs: false,
+    })
+    const candidate = solved.candidates[0]
+    const solvedViews = providedBuffViews(dataset, katelu, candidate.stats, {
+      grade: 6,
+      soulId: candidate.soulId ?? soulId,
+      soulStar: candidate.soulStar ?? 0,
+      sets: candidate.equippedSets,
+      skillLevels: candidate.skillLevels,
+    })
+    const previewAttack = preview.find((view) => view.label === '攻击')
+    const solvedAttack = solvedViews.find((view) => view.label === '攻击')
+    expect(previewAttack && solvedAttack).toBeTruthy()
+    expect(previewAttack!.value).not.toBe(solvedAttack!.value)
+    expect(previewAttack!.key).toBe(solvedAttack!.key)
+  }, 30_000)
+
+  it('gives the two elements of a profile buff distinct selectable keys', () => {
+    const mi = character('107002')
+    const views = providedBuffViews(
+      dataset,
+      mi,
+      finalStats(characterStats(mi, 6, 100, 'max')),
+      { grade: 6 },
+    )
+    const g4 = views.filter((view) => view.source.includes('树冠于风语'))
+    expect(g4).toHaveLength(2)
+    expect(new Set(g4.map((view) => view.key)).size).toBe(2)
+  })
+
+  it('applies a selected break-short team buff at full coverage to teammates', () => {
+    const shortDataset = structuredClone(dataset)
+    const shortSoul = shortDataset.souls.find((entry) => entry.id === '10238')!
+    for (const grade of shortSoul.grades) {
+      for (const effect of grade.effects) {
+        effect.text = effect.text?.replace('持续24秒', '持续5秒')
+      }
+    }
+    const holder = shortDataset.characters.find((entry) => entry.id === '101003')!
+    const teammate = shortDataset.characters.find((entry) => entry.id === '101008')!
+    const breakKey = effectBuffKey(shortSoul.grades[0].effects[0])
+    // Keep the carrier's raw stats on the legacy (6.82%) values, so the only
+    // change under test is the team op delta applied to the teammate.
+    const rawHolder = fixedStats(holder, shortSoul, 0, 100, 'max', 0, 12, true)
+    const holderCandidate = {
+      rawStats: Array.from(rawHolder),
+      soulId: '10238',
+      soulStar: 0,
+      score: 0,
+    } as Candidate
+    const teammateCandidate = {
+      rawStats: Array.from(characterStats(teammate, 0, 100, 'max')),
+      soulId: null,
+      score: 0,
+    } as Candidate
+    const build = (extra: Partial<OptimizeRequest>) =>
+      teamDamage(
+        [
+          {
+            request: {
+              characterId: holder.id,
+              grade: 0,
+              soulId: '10238',
+              soulStar: 0,
+              level: 100,
+              mode: 'max',
+              breakBurst: true,
+              ...extra,
+            },
+            character: holder,
+            candidate: holderCandidate,
+          },
+          {
+            request: {
+              characterId: teammate.id,
+              grade: 0,
+              soulId: null,
+              level: 100,
+              mode: 'max',
+              breakBurst: true,
+              includeConditionalBuffs: false,
+            },
+            character: teammate,
+            candidate: teammateCandidate,
+          },
+        ],
+        shortDataset,
+      )
+    const legacy = build({})
+    const selected = build({
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [breakKey],
+    })
+    // With 100% coverage the teammate receives 15% attack instead of 6.82%.
+    expect(selected).toBeGreaterThan(legacy)
+  })
+
+  it('lets a selected shared-set copy count even if the first wearer excluded it', () => {
+    const set = dataset.sets.find((entry) => entry.id === '12')!
+    const bundle = set.effects.find((entry) => entry.pieces === 4)!
+    const setKey = effectBuffKey(bundle.effects[0])
+    const first = character('101003')
+    const second = character('101008')
+    const equippedSets = [{ setId: set.id, name: set.name, pieces: 4 }]
+    const candidate = (raw: Float64Array): Candidate =>
+      ({
+        rawStats: Array.from(raw),
+        soulId: null,
+        score: 0,
+        equippedSets,
+      }) as Candidate
+    const request = (
+      id: string,
+      extra: Partial<OptimizeRequest> = {},
+    ): OptimizeRequest => ({
+      characterId: id,
+      grade: 0,
+      soulId: null,
+      level: 100,
+      mode: 'max',
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [],
+      ...extra,
+    })
+    const run = (selected: boolean) =>
+      teamDamage(
+        [
+          {
+            request: request(first.id),
+            character: first,
+            candidate: candidate(characterStats(first, 0, 100, 'max')),
+          },
+          {
+            request: request(
+              second.id,
+              selected ? { fullCoverageBuffKeys: [setKey] } : {},
+            ),
+            character: second,
+            candidate: candidate(characterStats(second, 0, 100, 'max')),
+          },
+        ],
+        dataset,
+      )
+    expect(run(true)).toBeGreaterThan(run(false))
   })
 })
 

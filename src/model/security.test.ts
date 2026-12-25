@@ -119,6 +119,31 @@ describe('worker request validation', () => {
     expect(validateOptimizeRequest({ ...request, forceFourPiece: true }).forceFourPiece).toBe(true)
   })
 
+  it('validates per-character conditional buff selections', () => {
+    const valid = validateOptimizeRequest({
+      ...request,
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: ['grade:102001:2|stat|53|||self|1|example'],
+    })
+    expect(valid.includeConditionalBuffs).toBe(true)
+    expect(valid.fullCoverageBuffKeys).toEqual(['grade:102001:2|stat|53|||self|1|example'])
+    expect(() =>
+      validateOptimizeRequest({ ...request, includeConditionalBuffs: 'yes' }),
+    ).toThrow(/includeConditionalBuffs/)
+    expect(() =>
+      validateOptimizeRequest({ ...request, fullCoverageBuffKeys: 'key' }),
+    ).toThrow(/fullCoverageBuffKeys/)
+    expect(() =>
+      validateOptimizeRequest({ ...request, fullCoverageBuffKeys: [''] }),
+    ).toThrow(/fullCoverageBuffKeys\[0\]/)
+    expect(() =>
+      validateOptimizeRequest({
+        ...request,
+        fullCoverageBuffKeys: Array.from({ length: 257 }, (_, index) => `k${index}`),
+      }),
+    ).toThrow(/fullCoverageBuffKeys/)
+  })
+
   it('rejects malformed requests before they reach the solver', () => {
     expect(() => validateOptimizeRequest(null)).toThrow(RequestValidationError)
     expect(() => validateOptimizeRequest({ ...request, mode: 'fast' })).toThrow(/mode/)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { MarqueeText } from './MarqueeText'
+import { hasDefaultNonFullCoverageTag } from './model/buffTags'
 import {
   comboMultiplierDisplay,
   comboMultiplierLabel,
@@ -14,6 +15,7 @@ import {
   skillLevelsAtRank,
   soulElementCompatible,
 } from './model/loadout'
+import { characterIntrinsicBuffs, equipmentConditionalBuffs } from './model/optimize'
 import { finalStats, multiplierZoneRows, targetDefense } from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
@@ -73,7 +75,19 @@ interface TeamSlotState {
   soulId: string | null
   soulStar: number
   forceFourPiece: boolean
+  /** Per-character "计入条件buff": yellow-tagged buffs count when enabled. */
+  includeConditionalBuffs: boolean
+  /** Keys of yellow-tagged buffs explicitly treated as full coverage. */
+  fullCoverageBuffKeys: string[]
   result: OptimizeResponse | null
+}
+
+interface ConditionalBuffOption {
+  key: string
+  label: string
+  value: string
+  source: string
+  tags?: BuffTag[]
 }
 
 function emptySlot(): TeamSlotState {
@@ -84,6 +98,8 @@ function emptySlot(): TeamSlotState {
     soulId: null,
     soulStar: 0,
     forceFourPiece: false,
+    includeConditionalBuffs: false,
+    fullCoverageBuffKeys: [],
     result: null,
   }
 }
@@ -1151,6 +1167,8 @@ export default function App() {
   const soulId = active.soulId
   const soulStar = active.soulStar
   const forceFourPiece = active.forceFourPiece
+  const includeConditionalBuffs = active.includeConditionalBuffs
+  const fullCoverageBuffKeys = active.fullCoverageBuffKeys
   const activeResult = active.result
   const levelStage = LEVEL_STOPS[levelIndex]
   const level = levelStage.level
@@ -1403,6 +1421,18 @@ export default function App() {
     markDirty()
   }
 
+  const toggleConditionalBuffs = () => {
+    setActive({ includeConditionalBuffs: !includeConditionalBuffs })
+  }
+
+  const toggleConditionalBuffKey = (key: string) => {
+    setActive({
+      fullCoverageBuffKeys: fullCoverageBuffKeys.includes(key)
+        ? fullCoverageBuffKeys.filter((item) => item !== key)
+        : [...fullCoverageBuffKeys, key],
+    })
+  }
+
   const setScoringMode = (next: OptimizeMode) => {
     if (next === mode) return
     setMode(next)
@@ -1424,6 +1454,8 @@ export default function App() {
       characterId: next.id,
       soulId: preferred?.id ?? null,
       soulStar: preferred ? (preferred.rarity >= 5 ? 0 : 4) : 0,
+      includeConditionalBuffs: false,
+      fullCoverageBuffKeys: [],
       result: null,
     })
     setActiveSlot(slotIndex)
@@ -1440,7 +1472,12 @@ export default function App() {
       return
     }
     if (busyRef.current) cancelInFlight()
-    updateSlot(slotIndex, { characterId: '', result: null })
+    updateSlot(slotIndex, {
+      characterId: '',
+      includeConditionalBuffs: false,
+      fullCoverageBuffKeys: [],
+      result: null,
+    })
     setActiveSlot(slotIndex)
     setPickerSlot(null)
     setTeamResult(null)
@@ -1465,6 +1502,8 @@ export default function App() {
         mode,
         breakBurst,
         forceFourPiece: slot.forceFourPiece,
+        includeConditionalBuffs: slot.includeConditionalBuffs,
+        fullCoverageBuffKeys: slot.fullCoverageBuffKeys,
       })
     })
     if (!requests.length) return
@@ -1494,16 +1533,56 @@ export default function App() {
       : null
   const supportPanelStats =
     bestSupportCandidate?.stats ?? (previewSupportRaw ? finalStats(previewSupportRaw) : null)
-  const providedBuffs =
-    dataset && character && supportPanelStats && isSupportCharacter
+  const activeSkillLevels =
+    character && skillLevelsAtRank(character, level, levelStage.rankLimit)
+  const providedViews =
+    dataset && character && supportPanelStats
       ? providedBuffViews(dataset, character, supportPanelStats, {
           grade,
           soulId,
           soulStar,
           sets: bestSupportCandidate?.equippedSets,
-          skillLevels: skillLevelsAtRank(character, level, levelStage.rankLimit),
+          skillLevels: activeSkillLevels ?? undefined,
         })
       : []
+  const providedBuffs = isSupportCharacter ? providedViews : []
+  const conditionalBuffOptions: ConditionalBuffOption[] = []
+  if (dataset && character) {
+    const options = new Map<string, ConditionalBuffOption>()
+    const add = (buff: {
+      key?: string
+      label: string
+      value: string
+      source: string
+      tags?: BuffTag[]
+    }) => {
+      if (!buff.key || !hasDefaultNonFullCoverageTag(buff.tags ?? [])) return
+      if (options.has(buff.key)) return
+      options.set(buff.key, {
+        key: buff.key,
+        label: buff.label,
+        value: buff.value,
+        source: buff.source,
+        tags: buff.tags,
+      })
+    }
+    for (const buff of characterIntrinsicBuffs(
+      dataset,
+      character,
+      selectedSoul,
+      grade,
+      soulStar,
+      'max',
+      breakBurst,
+      activeSkillLevels ?? undefined,
+    )) {
+      add(buff)
+    }
+    for (const buff of activeResult?.candidates[0]?.buffs ?? []) add(buff)
+    for (const buff of providedViews) add(buff)
+    for (const buff of equipmentConditionalBuffs(dataset, character, breakBurst)) add(buff)
+    conditionalBuffOptions.push(...options.values())
+  }
   const showAffixTip = useCallback(
     (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
       if (!dataset) return
@@ -1952,6 +2031,64 @@ export default function App() {
                     <small>仅展示激活四件套效果的搭配方案</small>
                   </span>
                 </button>
+                <button
+                  type="button"
+                  className={`break-card ${includeConditionalBuffs ? 'active' : ''}`}
+                  onClick={toggleConditionalBuffs}
+                  aria-pressed={includeConditionalBuffs}
+                >
+                  <span
+                    className={`switch-track ${includeConditionalBuffs ? 'on' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <i />
+                  </span>
+                  <span className="break-card-copy">
+                    <b>计入条件buff</b>
+                    <small>
+                      关闭时黄色标签 buff 不计入伤害；开启后逐个勾选「视为全覆盖」的 buff 才按 100% 覆盖计入。不改变 buff 标签。
+                    </small>
+                  </span>
+                </button>
+                {includeConditionalBuffs ? (
+                  <div className="conditional-buff-panel">
+                    {conditionalBuffOptions.length ? (
+                      <>
+                        <p className="conditional-buff-hint">
+                          勾选后该 buff 视为全覆盖；未勾选的黄色标签 buff 仍不计入。该开关仅在「满层期望」评分模式下生效。
+                        </p>
+                        <ul className="conditional-buff-list">
+                          {conditionalBuffOptions.map((option) => {
+                            const checked = fullCoverageBuffKeys.includes(option.key)
+                            return (
+                              <li key={option.key}>
+                                <label
+                                  className={`conditional-buff-row ${checked ? 'is-checked' : ''}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleConditionalBuffKey(option.key)}
+                                  />
+                                  <span className="conditional-buff-body">
+                                    <span className="conditional-buff-head">
+                                      <b>{option.label}</b>
+                                      <span className="conditional-buff-value">{option.value}</span>
+                                    </span>
+                                    <span className="conditional-buff-source">{option.source}</span>
+                                    <BuffTags tags={option.tags} />
+                                  </span>
+                                </label>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="conditional-buff-hint">当前角色没有黄色标签的条件 buff。</p>
+                    )}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </section>

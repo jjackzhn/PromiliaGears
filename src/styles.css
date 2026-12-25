@@ -340,6 +340,108 @@ a:hover {
   color: var(--muted-2);
 }
 
+.conditional-buff-panel {
+  margin-top: 8px;
+}
+
+.conditional-buff-hint {
+  margin: 0 0 7px;
+  font-size: 9px;
+  line-height: 1.55;
+  color: var(--muted-2);
+}
+
+.conditional-buff-list {
+  display: grid;
+  gap: 6px;
+  max-height: 300px;
+  margin: 0;
+  padding: 0 2px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.conditional-buff-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid rgba(148, 170, 210, 0.16);
+  border-radius: 8px;
+  background: rgba(5, 9, 19, 0.45);
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.conditional-buff-row:hover {
+  border-color: rgba(231, 195, 124, 0.4);
+}
+
+.conditional-buff-row.is-checked {
+  border-color: rgba(231, 195, 124, 0.55);
+  background: rgba(231, 195, 124, 0.08);
+}
+
+.conditional-buff-row input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin: 2px 0 0;
+  accent-color: var(--gold);
+}
+
+.conditional-buff-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.conditional-buff-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conditional-buff-head b {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #dfe6f5;
+}
+
+.conditional-buff-row.is-checked .conditional-buff-head b {
+  color: var(--gold-bright);
+}
+
+.conditional-buff-value {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.conditional-buff-source {
+  font-size: 8.5px;
+  line-height: 1.4;
+  color: var(--muted-2);
+  overflow-wrap: anywhere;
+}
+
+.conditional-buff-body .buff-tags {
+  grid-area: auto;
+  justify-self: auto;
+  align-self: auto;
+  justify-content: flex-start;
+  white-space: normal;
+}
+
+.conditional-buff-body .buff-tag {
+  font-size: 7.5px;
+}
+
 .switch-track {
   flex: 0 0 auto;
   position: relative;
@@ -2627,7 +2729,8 @@ a:hover {
 }
 
 .buff-tag.is-conditional,
-.buff-tag.is-coverage {
+.buff-tag.is-coverage,
+.buff-tag.is-star-skill {
   border-color: rgba(251, 191, 36, 0.3);
   background: rgba(245, 158, 11, 0.09);
   color: #fcd34d;

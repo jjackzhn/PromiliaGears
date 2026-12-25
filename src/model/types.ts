@@ -348,6 +348,7 @@ export type BuffTagKind =
   | 'conditional'
   | 'short'
   | 'coverage'
+  | 'star-skill'
   | 'entrance'
   | 'break'
   | 'break-short'
@@ -380,6 +381,8 @@ export interface ActiveBuff {
   kind: EffectKind | 'main'
   permanent?: boolean
   tags?: BuffTag[]
+  /** Stable effect key used by the per-character "计入条件buff" selection. */
+  key?: string
 }
 
 export interface ComboHitPartValue {
@@ -520,6 +523,15 @@ export interface OptimizeRequest {
   breakBurst?: boolean
   /** Only keep loadouts that activate at least one four-piece set effect. */
   forceFourPiece?: boolean
+  /**
+   * Per-character "计入条件buff" switch.  When present, yellow-tagged buffs
+   * count only if the switch is on and the buff's key is in
+   * `fullCoverageBuffKeys`.  Omitted keeps the legacy all-full-coverage model
+   * for API compatibility; the UI always sends it.
+   */
+  includeConditionalBuffs?: boolean
+  /** Buff keys explicitly marked "视为全覆盖". */
+  fullCoverageBuffKeys?: string[]
   seq?: number
 }
 
@@ -559,6 +571,8 @@ export interface TeamBuffView {
   permanent?: boolean
   tags?: BuffTag[]
   threshold?: ThresholdView
+  /** Stable buff key; present for buffs selectable under "计入条件buff". */
+  key?: string
 }
 
 export interface TeamMemberResult {

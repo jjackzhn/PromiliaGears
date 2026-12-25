@@ -18,6 +18,8 @@ import type {
   RotationComponent,
 } from './types'
 import { breakWindowCoverage } from './buffTags'
+import type { ConditionalBuffPolicy } from './conditionalBuffs'
+import { effectCountsAtFullCoverage, effectMarkedFullCoverage } from './conditionalBuffs'
 
 /**
  * Hide 「定弦N …」 clauses from a combo note while the selected grade is
@@ -235,6 +237,8 @@ export function addEffect(
   mode: OptimizeMode,
   allowedElements?: Set<string>,
   breakBurst = false,
+  character?: Character,
+  policy?: ConditionalBuffPolicy,
 ): void {
   const isBreak = effect.condition === 'break'
   if (isBreak) {
@@ -247,8 +251,12 @@ export function addEffect(
     if (!allowedElements) return
     if (!effect.requiredElements.some((element) => allowedElements.has(element))) return
   }
+  // Yellow-tagged buffs are default non-full-coverage: only an explicit
+  // per-buff "视为全覆盖" selection counts them at full value.
+  if (character && policy && !effectCountsAtFullCoverage(effect, character, policy)) return
   const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
-  const coverage = isBreak ? breakWindowCoverage(effect) : 1
+  const fullCoverage = effectMarkedFullCoverage(effect, policy)
+  const coverage = isBreak ? (fullCoverage ? 1 : breakWindowCoverage(effect)) : 1
   const value = effect.value * stacks * coverage
   if (!Number.isFinite(value) || value === 0) return
   addEffectValue(stats, effect, value)
@@ -263,6 +271,8 @@ export function addBreakCoverageDelta(
   stats: Float64Array,
   effects: Effect[] | undefined,
   allowedElements?: Set<string>,
+  character?: Character,
+  policy?: ConditionalBuffPolicy,
 ): void {
   if (!effects) return
   for (const effect of effects) {
@@ -270,6 +280,12 @@ export function addBreakCoverageDelta(
     if (effect.requiredElements?.length) {
       if (!allowedElements) continue
       if (!effect.requiredElements.some((element) => allowedElements.has(element))) continue
+    }
+    // Excluded conditional buffs contribute nothing in skill details either;
+    // a buff selected as full coverage already counts at 100% in the base.
+    if (character && policy) {
+      if (!effectCountsAtFullCoverage(effect, character, policy)) continue
+      if (effectMarkedFullCoverage(effect, policy)) continue
     }
     const coverage = breakWindowCoverage(effect)
     if (coverage >= 1) continue
@@ -286,9 +302,13 @@ export function addEffects(
   mode: OptimizeMode,
   allowedElements?: Set<string>,
   breakBurst = false,
+  character?: Character,
+  policy?: ConditionalBuffPolicy,
 ): void {
   if (!effects) return
-  for (const effect of effects) addEffect(stats, effect, mode, allowedElements, breakBurst)
+  for (const effect of effects) {
+    addEffect(stats, effect, mode, allowedElements, breakBurst, character, policy)
+  }
 }
 
 function staged(raw: number, outPct: number, outFlat: number, inPct: number): number {

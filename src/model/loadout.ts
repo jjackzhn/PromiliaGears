@@ -8,6 +8,7 @@ import type {
   SkillLevels,
   Soul,
 } from './types'
+import type { ConditionalBuffPolicy } from './conditionalBuffs'
 import { addEffects, addOutOfCombatMap, addRawMap, newStats, N_TOTAL } from './stats'
 
 export const ACTIVE_SKILL_KINDS = ['普攻', '星鸣技', '星决技', '星携技'] as const
@@ -99,6 +100,7 @@ export function characterStats(
   mode: OptimizeMode,
   rankLimit = 12,
   breakBurst = false,
+  policy?: ConditionalBuffPolicy,
 ): Float64Array {
   const stats = newStats()
   const clamped = Math.max(1, Math.min(100, Math.round(level)))
@@ -114,17 +116,25 @@ export function characterStats(
   for (const item of character.grades) {
     if (item.grade > grade) break
     addRawMap(stats, item.attrs)
-    addEffects(stats, item.effects, mode, allowedElements, breakBurst)
+    addEffects(stats, item.effects, mode, allowedElements, breakBurst, character, policy)
   }
 
   for (const passive of character.passives) {
-    addEffects(stats, passive.effects, mode, allowedElements, breakBurst)
+    addEffects(stats, passive.effects, mode, allowedElements, breakBurst, character, policy)
   }
   const skillLevels = skillLevelsAtRank(character, clamped, rankLimit)
   for (let index = 0; index < character.skills.length; index += 1) {
     const skill = character.skills[index]
     if (skill.type !== 'active') continue
-    addEffects(stats, skillEffectsAtLevel(skill, index, skillLevels), mode, allowedElements, breakBurst)
+    addEffects(
+      stats,
+      skillEffectsAtLevel(skill, index, skillLevels),
+      mode,
+      allowedElements,
+      breakBurst,
+      character,
+      policy,
+    )
   }
   return stats
 }
@@ -136,6 +146,7 @@ export function soulStats(
   character?: Character,
   star?: number,
   breakBurst = false,
+  policy?: ConditionalBuffPolicy,
 ): Float64Array {
   const stats = newStats()
   if (!soul) return stats
@@ -156,7 +167,7 @@ export function soulStats(
   for (const grade of soul.grades) {
     if (grade.grade !== wanted) continue
     addRawMap(stats, grade.attrs)
-    addEffects(stats, grade.effects, mode, allowedElements, breakBurst)
+    addEffects(stats, grade.effects, mode, allowedElements, breakBurst, character, policy)
   }
   return stats
 }
@@ -178,13 +189,14 @@ export function entryLevelStats(
   mode: OptimizeMode,
   character?: Character,
   breakBurst = false,
+  policy?: ConditionalBuffPolicy,
 ): Float64Array[][] {
   const allowedElements = character ? characterElements(character) : undefined
   return dataset.entryTables.map((table) =>
     table.levels.map((level) => {
       const stats = newStats()
       addOutOfCombatMap(stats, level.attrs)
-      addEffects(stats, level.effects, mode, allowedElements, breakBurst)
+      addEffects(stats, level.effects, mode, allowedElements, breakBurst, character, policy)
       return stats
     }),
   )
@@ -284,9 +296,10 @@ export function fixedStats(
   soulStar?: number,
   rankLimit = 12,
   breakBurst = false,
+  policy?: ConditionalBuffPolicy,
 ): Float64Array {
-  const stats = characterStats(character, grade, level, mode, rankLimit, breakBurst)
-  const soulPart = soulStats(soul, level, mode, character, soulStar, breakBurst)
+  const stats = characterStats(character, grade, level, mode, rankLimit, breakBurst, policy)
+  const soulPart = soulStats(soul, level, mode, character, soulStar, breakBurst, policy)
   for (let index = 0; index < stats.length; index += 1) stats[index] += soulPart[index]
   return stats
 }

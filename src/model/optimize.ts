@@ -12,7 +12,13 @@ import type {
   SlotItem,
   Soul,
 } from './types'
-import { ALWAYS_TAG, breakWindowCoverage, classifyEffectTags } from './buffTags'
+import {
+  ALWAYS_TAG,
+  breakWindowCoverage,
+  classifyEffectTags,
+  hasDefaultNonFullCoverageTag,
+} from './buffTags'
+import { conditionalPolicyFromRequest, effectBuffKey } from './conditionalBuffs'
 import {
   characterElements,
   comboSkillLevel,
@@ -144,6 +150,7 @@ function effectBuffs(
         kind: 'stat',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -156,6 +163,7 @@ function effectBuffs(
         kind: 'mult',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -167,6 +175,7 @@ function effectBuffs(
         kind: 'allElement',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -178,6 +187,7 @@ function effectBuffs(
         kind: 'overloadDmg',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -189,6 +199,7 @@ function effectBuffs(
         kind: 'enemyDef',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -200,6 +211,7 @@ function effectBuffs(
         kind: 'vuln',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
       continue
     }
@@ -212,6 +224,7 @@ function effectBuffs(
         kind: 'elementVuln',
         permanent,
         tags,
+        key: effectBuffKey(effect),
       })
     }
   }
@@ -378,6 +391,84 @@ function collectBuffs(
   return buffs
 }
 
+/**
+ * Buff views that can be listed before equipment is solved: character grades,
+ * passives, active skills and the selected soul grade.  Equipment-dependent
+ * buffs (affixes / set bonuses) join the list once a result exists.
+ */
+export function characterIntrinsicBuffs(
+  dataset: Dataset,
+  character: Character,
+  soul: Soul | null,
+  grade: number,
+  soulStar: number | undefined,
+  mode: OptimizeMode,
+  breakBurst: boolean,
+  skillLevels?: SkillLevels,
+): ActiveBuff[] {
+  return collectBuffs(
+    dataset,
+    character,
+    soul,
+    grade,
+    soulStar,
+    mode,
+    characterElements(character),
+    [],
+    [],
+    [],
+    breakBurst,
+    true,
+    skillLevels,
+  )
+}
+
+/**
+ * Yellow-tagged buffs that can come from any equipment affix roll or set for
+ * this character, independent of the current best candidate.  The per-buff
+ * "计入条件buff" list must include these even when the gated solver stopped
+ * choosing them; otherwise a weak-but-selected equipment buff could never be
+ * re-enabled.  Entry/set sources mirror `collectBuffs` exactly so the keys
+ * match candidate buffs.
+ */
+export function equipmentConditionalBuffs(
+  dataset: Dataset,
+  character: Character,
+  breakBurst: boolean,
+): ActiveBuff[] {
+  const allowedElements = characterElements(character)
+  const buffs: ActiveBuff[] = []
+  const push = (effects: Effect[], source: string) => {
+    const views = effectBuffs(
+      dataset,
+      effects,
+      source,
+      'max',
+      allowedElements,
+      character,
+      breakBurst,
+      true,
+    )
+    for (const view of views) {
+      if (hasDefaultNonFullCoverageTag(view.tags ?? [])) buffs.push(view)
+    }
+  }
+  for (const table of dataset.entryTables) {
+    for (const level of table.levels) {
+      push(level.effects, `词条·${table.name} Lv${level.level}`)
+    }
+  }
+  for (const set of dataset.sets) {
+    for (const pieces of [2, 3, 4, 5]) {
+      const effects = set.effects
+        .filter((effect) => effect.pieces <= pieces)
+        .flatMap((effect) => effect.effects)
+      if (effects.length) push(effects, `套装·${set.name} ${pieces}件`)
+    }
+  }
+  return buffs
+}
+
 type ScoreStats = ((
   stats: Float64Array,
   setCounts: Uint8Array,
@@ -436,6 +527,7 @@ export function optimize(
   const mode: OptimizeMode = request.mode
   const breakBurst = Boolean(request.breakBurst)
   const forceFourPiece = Boolean(request.forceFourPiece)
+  const conditionalPolicy = conditionalPolicyFromRequest(request)
   const skillLevels = skillLevelsAtRank(character, level, request.rankLimit ?? 12)
 
   const rawSlots = equipmentBySlot(dataset)
@@ -459,7 +551,7 @@ export function optimize(
   const entryIndex = new Map(dataset.entryTables.map((table, index) => [table.id, index]))
   const maxLevels = Uint8Array.from(dataset.entryTables.map((table) => table.maxLevel))
   const allowedElements = characterElements(character)
-  const levelStats = entryLevelStats(dataset, mode, character, breakBurst)
+  const levelStats = entryLevelStats(dataset, mode, character, breakBurst, conditionalPolicy)
 
   const mainCache = new Map<string, Float64Array>()
   const itemMain = (item: Equipment): Float64Array => {
@@ -494,6 +586,7 @@ export function optimize(
     request.soulStar,
     request.rankLimit,
     breakBurst,
+    conditionalPolicy,
   )
 
   // 16 weapons × 10 tops × 10 bottoms = 1600
@@ -551,7 +644,15 @@ export function optimize(
         const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
         addOutOfCombatMap(stats, { [effect.stat]: effect.value * stacks })
       } else {
-        addEffects(stats, [effect], mode, allowedElements, breakBurst)
+        addEffects(
+          stats,
+          [effect],
+          mode,
+          allowedElements,
+          breakBurst,
+          character,
+          conditionalPolicy,
+        )
       }
     }
   }
@@ -727,7 +828,7 @@ export function optimize(
     if (breakBurst) {
       comboStats = Float64Array.from(stats)
       const addDelta = (effects: Effect[] | undefined) =>
-        addBreakCoverageDelta(comboStats, effects, allowedElements)
+        addBreakCoverageDelta(comboStats, effects, allowedElements, character, conditionalPolicy)
       for (const gradeEntry of character.grades) {
         if (gradeEntry.grade > grade) break
         addDelta(gradeEntry.effects)

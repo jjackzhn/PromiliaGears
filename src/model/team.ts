@@ -19,9 +19,15 @@ import {
   breakWindowCoverage,
   classifyEffectTags,
   CONDITIONAL_TAG,
+  hasDefaultNonFullCoverageTag,
   PERMANENT_TAG,
   TARGET_TAG,
 } from './buffTags'
+import {
+  conditionalPolicyFromRequest,
+  effectBuffKey,
+  type ConditionalBuffPolicy,
+} from './conditionalBuffs'
 import { optimize } from './optimize'
 import { comboSkillLevel, skillEffectsAtLevel, skillLevelsAtRank } from './loadout'
 import {
@@ -67,6 +73,10 @@ interface BuffOp {
   hidden?: boolean
   /** Team-set identity; one copy per set id across the whole party. */
   setId?: string
+  /** Stable buff identity for the per-character "计入条件buff" selection. */
+  conditionalKey?: string
+  /** Yellow-tagged buff not marked "视为全覆盖": listed but not counted. */
+  excluded?: boolean
 }
 
 const pctStat = (id: string, value: number): BuffOp => ({ index: IDX[id], delta: value })
@@ -77,6 +87,7 @@ const from = (op: BuffOp, source: string): BuffOp => ({ ...op, source })
 
 // 全属性增伤同时覆盖无属性与九大元素（§2.1 暗印记·神秘）。
 const ELEMENT_STAT_IDS = ['51', '52', '53', '54', '55', '56', '57', '58', '59', '60']
+const ELEMENT_INDEXES = new Set(ELEMENT_STAT_IDS.map((id) => IDX[id]))
 const element = (name: string, value: number): BuffOp => pctStat(ELEMENT_IDS[name], value)
 const allElements = (value: number): BuffOp[] => [
   ...ELEMENT_STAT_IDS.map((id) => pctStat(id, value)),
@@ -460,6 +471,7 @@ function effectOps(
     source,
     permanent: teamEffectIsPermanent(effect, character),
     tags: classifyEffectTags(effect, character),
+    conditionalKey: effectBuffKey(effect),
   }
   if (effect.kind === 'stat' && effect.stat) {
     const index = IDX[effectStatKey(effect) ?? '']
@@ -586,8 +598,12 @@ export function supportOps(
   stats: FinalStats,
   sources: SupportSources = {},
 ): BuffOp[] {
+  const profileOps = profileConditionalKeys(
+    character,
+    SUPPORT_PROFILES[character.id]?.(stats, sources.grade ?? 0) ?? [],
+  )
   const ops = [
-    ...(SUPPORT_PROFILES[character.id]?.(stats, sources.grade ?? 0) ?? []),
+    ...profileOps,
     ...character.skills.flatMap((skill, index) =>
       skill.type === 'active'
         ? skillEffectsAtLevel(skill, index, sources.skillLevels).flatMap((effect) =>
@@ -601,6 +617,51 @@ export function supportOps(
   return canProvideHealing(character, sources.soulId)
     ? ops
     : ops.filter((op) => !op.requiresHeal)
+}
+
+/**
+ * Stable keys for hand-written profile ops.  Stat-dependent `delta` values
+ * (e.g. HP/overload-scaled buffs) must not take part, otherwise a selection
+ * made in the pre-solve preview stops matching after the solve.  The stat
+ * index keeps single-element siblings (米砂 定弦4 木/风) individually
+ * selectable, while a generated `allElements(...)` group (all ten element
+ * indexes sharing one source/delta/max) shares one key so it stays one
+ * "全属性伤害增幅" entry.
+ */
+function profileConditionalKeys(character: Character, ops: BuffOp[]): BuffOp[] {
+  const signature = (op: BuffOp) =>
+    [
+      op.source ?? '',
+      op.label ?? '',
+      op.delta,
+      op.max ?? '',
+      op.permanent ? 1 : 0,
+    ].join('|')
+  const elementCounts = new Map<string, Set<number>>()
+  for (const op of ops) {
+    if (!ELEMENT_INDEXES.has(op.index)) continue
+    const sig = signature(op)
+    const indexes = elementCounts.get(sig) ?? new Set<number>()
+    indexes.add(op.index)
+    elementCounts.set(sig, indexes)
+  }
+  const allElementGroups = new Set(
+    [...elementCounts.entries()]
+      .filter(([, indexes]) => indexes.size === ELEMENT_STAT_IDS.length)
+      .map(([sig]) => sig),
+  )
+  return ops.map((op) => {
+    if (op.conditionalKey) return op
+    const source = op.source ?? ''
+    const label = op.label ?? ''
+    const flags = `${op.max ?? ''}|${op.permanent ? 1 : 0}|${op.mainOnly ? 1 : 0}`
+    const key =
+      (ELEMENT_INDEXES.has(op.index) || op.index === ALL_ELEMENT_INDEX) &&
+      allElementGroups.has(signature(op))
+        ? `profile:${character.id}|${source}|${label}|all|${flags}`
+        : `profile:${character.id}|${source}|${label}|${op.index}|${flags}`
+    return { ...op, conditionalKey: key }
+  })
 }
 
 const TEAM_SET_INDEXES = new WeakMap<Dataset, number[]>()
@@ -666,6 +727,29 @@ function fallbackOpTags(op: BuffOp): BuffTag[] {
   return tags
 }
 
+/**
+ * Mark yellow-tagged ops that are not explicitly marked "视为全覆盖" as
+ * excluded.  Excluded ops stay in the lists for display (their tags never
+ * change) but `applyOps` skips them in every damage calculation.
+ */
+function applyPolicyToOps(
+  ops: BuffOp[],
+  policy: ConditionalBuffPolicy | undefined,
+): BuffOp[] {
+  if (!policy) return ops
+  return ops.map((op) => {
+    const tags = op.tags ?? fallbackOpTags(op)
+    if (!hasDefaultNonFullCoverageTag(tags)) return op
+    if (policy.include && op.conditionalKey && policy.fullCoverage.has(op.conditionalKey)) {
+      // Marking a short break buff as full coverage also removes its
+      // break-window discount for team contributions, matching addEffect.
+      if (op.requiresBreak) return { ...op, delta: op.fullDelta ?? op.delta }
+      return op
+    }
+    return op.excluded ? op : { ...op, excluded: true }
+  })
+}
+
 function formatOps(
   dataset: Dataset,
   ops: BuffOp[],
@@ -695,6 +779,7 @@ function formatOps(
       op.dynamic ? 1 : 0,
       op.selfApplied ? 1 : 0,
       op.label ?? '',
+      op.conditionalKey ?? '',
     ].join('|')
     elementKeyByOp.set(op, key)
     const group = elementGroups.get(key)
@@ -732,7 +817,7 @@ function formatOps(
       if (emittedAllElement.has(elementKey)) continue
       emittedAllElement.add(elementKey)
       const label = op.label ?? '全属性伤害增幅'
-      const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}`
+      const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}|${op.conditionalKey ?? ''}`
       if (seen.has(key)) continue
       seen.add(key)
       views.push({
@@ -746,6 +831,7 @@ function formatOps(
         source: displaySource,
         permanent: op.permanent,
         tags,
+        key: op.conditionalKey,
       })
       continue
     }
@@ -759,7 +845,7 @@ function formatOps(
           : op.index === EXTRA.enemyDef
             ? '敌方防御降低'
             : (dataset.stats[stat] ?? stat ?? '队友增益'))
-    const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}`
+    const key = `${label}|${value}|${displaySource}|${tags.map((tag) => tag.label).join(',')}|${op.conditionalKey ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     views.push({
@@ -773,6 +859,7 @@ function formatOps(
       source: displaySource,
       permanent: op.permanent,
       tags,
+      key: op.conditionalKey,
     })
   }
   return views
@@ -893,6 +980,7 @@ function applyOps(
 ): Float64Array {
   const next = Float64Array.from(raw)
   for (const op of ops) {
+    if (op.excluded) continue
     if (op.mainOnly && !isMain) continue
     if (op.requiresBreak && !breakBurst) continue
     next[op.index] += fullBreak && op.requiresBreak ? (op.fullDelta ?? op.delta) : op.delta
@@ -915,13 +1003,14 @@ function rawOf(candidate: Candidate): Float64Array {
 
 function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
   const candidate = member.candidate
-  return supportOps(dataset, member.character, finalStats(rawOf(candidate)), {
+  const ops = supportOps(dataset, member.character, finalStats(rawOf(candidate)), {
     grade: member.request.grade,
     soulId: candidate.soulId ?? member.request.soulId,
     soulStar: candidate.soulStar ?? member.request.soulStar,
     sets: candidate.equippedSets,
     skillLevels: candidate.skillLevels,
   })
+  return applyPolicyToOps(ops, conditionalPolicyFromRequest(member.request))
 }
 
 /**
@@ -930,11 +1019,19 @@ function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
  */
 function dedupeSetOps(opsByMember: BuffOp[][]): BuffOp[][] {
   const owner = new Map<string, number>()
+  const fallbackOwner = new Map<string, number>()
   opsByMember.forEach((ops, member) => {
     for (const op of ops) {
-      if (op.setId && !owner.has(op.setId)) owner.set(op.setId, member)
+      if (!op.setId) continue
+      if (!fallbackOwner.has(op.setId)) fallbackOwner.set(op.setId, member)
+      // Excluded (yellow, not marked full-coverage) set copies must not block
+      // a selected copy from another member wearing the same set.
+      if (!op.excluded && !owner.has(op.setId)) owner.set(op.setId, member)
     }
   })
+  for (const [setId, member] of fallbackOwner) {
+    if (!owner.has(setId)) owner.set(setId, member)
+  }
   return opsByMember.map((ops, member) =>
     ops.filter((op) => !op.setId || owner.get(op.setId) === member),
   )
@@ -1147,6 +1244,7 @@ function makeScorer(
   const fixedSetIds = new Set(
     fixedOpsByMember
       .flat()
+      .filter((op) => !op.excluded)
       .map((op) => op.setId)
       .filter((id): id is string => Boolean(id)),
   )
@@ -1159,6 +1257,7 @@ function makeScorer(
     request.level,
     request.rankLimit ?? 12,
   )
+  const candidatePolicy = conditionalPolicyFromRequest(request)
   const level = request.level
   const targetLevel = Math.max(
     request.targetLevel ?? level,
@@ -1167,13 +1266,16 @@ function makeScorer(
   const allCharacters = [...fixed.map((member) => member.character), character]
   const main = (allCharacters.find((entry) => !isSupport(entry)) ?? allCharacters[0]).id
   const evaluate = (stats: Float64Array, setCounts: ArrayLike<number>) => {
-    const candidateOps = supportOps(dataset, character, finalStats(stats), {
-      grade: request.grade,
-      soulId: request.soulId,
-      soulStar: request.soulStar,
-      sets: setEntries(dataset, setCounts),
-      skillLevels: candidateSkillLevels,
-    })
+    const candidateOps = applyPolicyToOps(
+      supportOps(dataset, character, finalStats(stats), {
+        grade: request.grade,
+        soulId: request.soulId,
+        soulStar: request.soulStar,
+        sets: setEntries(dataset, setCounts),
+        skillLevels: candidateSkillLevels,
+      }),
+      candidatePolicy,
+    )
     // Candidate set team effects never stack on top of an existing party set.
     const candidateTeamOps = candidateOps.filter(
       (op) => !op.setId || !fixedSetIds.has(op.setId),

@@ -1,4 +1,4 @@
-import type { BuffTag, Character, Effect, EffectKind } from './types'
+import type { BuffTag, BuffTagKind, Character, Effect, EffectKind } from './types'
 
 const SKILL_CATEGORIES = ['星鸣技', '星决技', '星携技', '普攻', '重击'] as const
 const ELEMENTS = ['火', '风', '地', '木', '冰', '水', '雷', '光', '暗'] as const
@@ -16,6 +16,27 @@ export const ALWAYS_TAG: BuffTag = { kind: 'always', label: '常驻' }
 export const CONDITIONAL_TAG: BuffTag = { kind: 'conditional', label: '条件' }
 export const BREAK_TAG: BuffTag = { kind: 'break', label: '失衡' }
 export const TARGET_TAG: BuffTag = { kind: 'target', label: '目标减益' }
+
+/**
+ * Tags rendered in yellow: the buff is by default NOT counted as a
+ * full-coverage (100%) buff.  The per-character "计入条件buff" setting can
+ * explicitly opt individual buffs in as full coverage; the tags themselves
+ * never change.
+ */
+export const DEFAULT_NON_FULL_COVERAGE_KINDS: ReadonlySet<BuffTagKind> = new Set([
+  'conditional',
+  'coverage',
+  'star-skill',
+  'break-short',
+])
+
+export function isDefaultNonFullCoverageTag(tag: BuffTag): boolean {
+  return DEFAULT_NON_FULL_COVERAGE_KINDS.has(tag.kind)
+}
+
+export function hasDefaultNonFullCoverageTag(tags: BuffTag[]): boolean {
+  return tags.some(isDefaultNonFullCoverageTag)
+}
 
 export function isTargetEffect(kind: EffectKind): boolean {
   return TARGET_KINDS.has(kind)
@@ -96,6 +117,45 @@ function summonCooldown(text: string, character: Character): number {
   return 0
 }
 
+/**
+ * "星决技触发" patterns.  The star skill is the trigger (cast / hit / consume
+ * a mark / heal), not merely the skill whose damage is being increased (e.g.
+ * "星决技伤害提高13.5%") or a passive stack counter.
+ */
+const STAR_SKILL_TRIGGER =
+  /(?:施放|释放)[^，。；]{0,60}星决技|星决技[^，。；]{0,24}(?:命中|时|后|消耗|产生|造成伤害)/
+
+/** 精准防御 / 完美招架 / heavy-attack triggers get the conditional tag. */
+const PRECISE_GUARD_TRIGGER = /精准防御|完美招架/
+const HEAVY_ATTACK_TRIGGER =
+  /施放[^，。；]{0,40}重击|重击[^，。；]{0,20}(?:命中|时|后|造成伤害)|重击(?:命中|时|后)/
+
+/**
+ * Dependency-triggered buffs ("获得「勇毅」时" / "引爆「焰火」后" /
+ * "被引爆「焰火」的敌方") name a status rather than the skill that applies
+ * it.  Look through the character's own active-skill text for that status and
+ * use the shortest known cooldown of the skills that produce it.
+ */
+export function dependencyCooldown(text: string, character: Character): number {
+  const names = [
+    ...text.matchAll(/(?:获得|引爆|被引爆)[^，。；]{0,16}「([^」]+)」/g),
+  ].map((match) => match[1])
+  if (!names.length) return 0
+  let shortest = 0
+  for (const skill of character.skills ?? []) {
+    if (skill.type !== 'active' || !skill.text) continue
+    if (!names.some((name) => skill.text?.includes(`「${name}」`))) continue
+    const kind = skill.text.match(/【(普攻|星鸣技|星决技|星携技)】/)?.[1]
+    const cd = kind ? (character.cooldowns?.[kind] ?? 0) : 0
+    if (cd > 0 && (shortest === 0 || cd < shortest)) shortest = cd
+  }
+  return shortest
+}
+
+function starSkillTag(duration: number): BuffTag {
+  return { kind: 'star-skill', label: `星决（${secondsLabel(duration)}s）` }
+}
+
 function hasElement(character: Character, element: string): boolean {
   if (character.mainElement === element || character.subElement === element) return true
   return (character.combos ?? []).some((combo) =>
@@ -148,11 +208,28 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
   const conditional = CONDITION.test(text)
   const breakTrigger = BREAK_TRIGGER.test(text)
   const summonCd = summonCooldown(text, character)
+  // Star-skill triggers are a duration tag of their own and must never fall
+  // through to 可永续 / 常驻.  A duration is required for the （xxs） label.
+  const starSkillTrigger =
+    effect.triggered && duration !== undefined && STAR_SKILL_TRIGGER.test(text)
+  const guardOrHeavyTrigger =
+    effect.triggered &&
+    (PRECISE_GUARD_TRIGGER.test(text) || HEAVY_ATTACK_TRIGGER.test(text))
+  // Only fall back to a dependency's producing skill when the buff text does
+  // not already name the skill category itself (e.g. "施放星携技后").
+  const dependencyCd =
+    effect.triggered && duration !== undefined && skillCooldown(text, character) === 0
+      ? dependencyCooldown(text, character)
+      : 0
 
   if (BATTLE_END.test(text)) {
     tags.push(PERMANENT_TAG)
   } else if (ENTRANCE.test(text)) {
     tags.push(entranceTag(duration))
+  } else if (starSkillTrigger) {
+    // Star-skill-triggered buffs are yellow regardless of the star skill's
+    // cooldown; users opt in per buff through "计入条件buff".
+    tags.push(starSkillTag(duration as number))
   } else if (leadingUnconditional(effect, text)) {
     // A leading standalone stat clause followed by a different triggered
     // clause (e.g. Lulu G6 HP + target DEF down) is not a timed stat buff.
@@ -167,8 +244,15 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     }
   } else if (!effect.triggered) {
     tags.push(conditional ? CONDITIONAL_TAG : ALWAYS_TAG)
+  } else if (guardOrHeavyTrigger) {
+    // 精准防御 / 完美招架 / 重击 triggers are conditional by default, even
+    // when the old sustainability heuristics (element marks, stacks) applied.
+    tags.push(CONDITIONAL_TAG)
   } else if (summonCd > 0 && duration !== undefined) {
     const tag = timedTag(duration, summonCd)
+    if (tag) tags.push(tag)
+  } else if (dependencyCd > 0) {
+    const tag = timedTag(duration as number, dependencyCd)
     if (tag) tags.push(tag)
   } else if (canTrigger(text, character)) {
     // Elemental / overload / mark triggers can be refreshed by the wearer;

@@ -91,6 +91,23 @@ export function validateOptimizeRequest(value: unknown): OptimizeRequest {
     }
     request.forceFourPiece = source.forceFourPiece
   }
+  if (source.includeConditionalBuffs !== undefined) {
+    if (typeof source.includeConditionalBuffs !== 'boolean') {
+      fail('request.includeConditionalBuffs', 'expected a boolean')
+    }
+    request.includeConditionalBuffs = source.includeConditionalBuffs
+  }
+  if (source.fullCoverageBuffKeys !== undefined) {
+    if (!Array.isArray(source.fullCoverageBuffKeys)) {
+      fail('request.fullCoverageBuffKeys', 'expected an array')
+    }
+    if (source.fullCoverageBuffKeys.length > 256) {
+      fail('request.fullCoverageBuffKeys', 'expected at most 256 keys')
+    }
+    request.fullCoverageBuffKeys = source.fullCoverageBuffKeys.map((key, index) =>
+      text(key, `request.fullCoverageBuffKeys[${index}]`, 1, 512),
+    )
+  }
   const seq = optionalFinite(source.seq, 'request.seq', 0, Number.MAX_SAFE_INTEGER, true)
   if (seq !== undefined) request.seq = seq
   return request
