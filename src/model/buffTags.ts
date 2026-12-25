@@ -125,6 +125,23 @@ function summonCooldown(text: string, character: Character): number {
 const STAR_SKILL_TRIGGER =
   /(?:施放|释放)[^，。；]{0,60}星决技|星决技[^，。；]{0,24}(?:命中|时|后|消耗|产生|造成伤害)/
 
+/** Other named trigger modes that take priority over the star skill. */
+const OTHER_TRIGGER_SKILL = /普攻|重击|星鸣技|星携技|精准防御|完美招架/
+
+/**
+ * 星决技 is a fallback trigger: only a buff whose sole trigger is the star
+ * skill gets the 星决（Ns） tag.  A buff that can also be triggered by another
+ * skill (e.g. "重击或星决技", "星决技与星携技") falls back to the normal
+ * classification.  Inspect the matched trigger phrase rather than the whole
+ * text so an effect clause mentioning another category does not cancel the
+ * star tag.
+ */
+function starSkillIsSoleTrigger(text: string): boolean {
+  const match = STAR_SKILL_TRIGGER.exec(text)
+  if (!match) return false
+  return !OTHER_TRIGGER_SKILL.test(match[0].replace(/星决技/g, ''))
+}
+
 /** 精准防御 / 完美招架 / heavy-attack triggers get the conditional tag. */
 const PRECISE_GUARD_TRIGGER = /精准防御|完美招架/
 const HEAVY_ATTACK_TRIGGER =
@@ -211,7 +228,7 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
   // Star-skill triggers are a duration tag of their own and must never fall
   // through to 可永续 / 常驻.  A duration is required for the （xxs） label.
   const starSkillTrigger =
-    effect.triggered && duration !== undefined && STAR_SKILL_TRIGGER.test(text)
+    effect.triggered && duration !== undefined && starSkillIsSoleTrigger(text)
   const guardOrHeavyTrigger =
     effect.triggered &&
     (PRECISE_GUARD_TRIGGER.test(text) || HEAVY_ATTACK_TRIGGER.test(text))
@@ -226,10 +243,6 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     tags.push(PERMANENT_TAG)
   } else if (ENTRANCE.test(text)) {
     tags.push(entranceTag(duration))
-  } else if (starSkillTrigger) {
-    // Star-skill-triggered buffs are yellow regardless of the star skill's
-    // cooldown; users opt in per buff through "计入条件buff".
-    tags.push(starSkillTag(duration as number))
   } else if (leadingUnconditional(effect, text)) {
     // A leading standalone stat clause followed by a different triggered
     // clause (e.g. Lulu G6 HP + target DEF down) is not a timed stat buff.
@@ -248,6 +261,10 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     // 精准防御 / 完美招架 / 重击 triggers are conditional by default, even
     // when the old sustainability heuristics (element marks, stacks) applied.
     tags.push(CONDITIONAL_TAG)
+  } else if (starSkillTrigger) {
+    // Star-skill is the lowest-priority trigger: only buffs whose sole
+    // trigger is 星决技 get this yellow duration tag.
+    tags.push(starSkillTag(duration as number))
   } else if (summonCd > 0 && duration !== undefined) {
     const tag = timedTag(duration, summonCd)
     if (tag) tags.push(tag)

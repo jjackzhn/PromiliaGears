@@ -1710,7 +1710,7 @@ describe('buff tags', () => {
     ).toEqual(['条件'])
   })
 
-  it('gives star-skill triggered buffs a yellow duration tag', () => {
+  it('uses star-skill only when it is the sole trigger', () => {
     const hanyou = character('101003')
     const hanyouG6 = hanyou.grades
       .find((grade) => grade.grade === 6)
@@ -1719,16 +1719,42 @@ describe('buff tags', () => {
     expect(
       classifyEffectTags(hanyouG6!, hanyou).map((tag) => [tag.kind, tag.label]),
     ).toEqual([['star-skill', '星决（24s）']])
+    expect(labels('施放星决技后，全队攻击力提高10%，持续12秒')).toEqual(['星决（12s）'])
+
     const abi = character('107003')
     const abiG6 = abi.grades
       .find((grade) => grade.grade === 6)
       ?.effects?.find((item) => item.text?.includes('施放重击或星决技'))
     expect(abiG6).toBeDefined()
-    // 星决技 takes precedence over the generic heavy-attack condition.
-    expect(
-      classifyEffectTags(abiG6!, abi).map((tag) => [tag.kind, tag.label]),
-    ).toEqual([['star-skill', '星决（24s）']])
-    expect(labels('施放星决技后，全队攻击力提高10%，持续12秒')).toEqual(['星决（12s）'])
+    // Multi-trigger buffs do not get the star tag: other trigger rules win.
+    expect(classifyEffectTags(abiG6!, abi).map((tag) => tag.label)).toEqual(['条件'])
+
+    const misha = character('107002')
+    const mishaG6 = misha.grades.find((grade) => grade.grade === 6)?.effects?.[0]
+    expect(mishaG6).toBeDefined()
+    expect(classifyEffectTags(mishaG6!, misha).map((tag) => tag.label)).toEqual(['可永续'])
+
+    const tang = character('199008')
+    const tangPassive = tang.passives
+      .find((passive) => passive.title.includes('喵呜斗志'))
+      ?.effects?.[0]
+    expect(tangPassive).toBeDefined()
+    expect(classifyEffectTags(tangPassive!, tang).map((tag) => tag.label)).toEqual(['可永续'])
+
+    const yushu = character('101010')
+    const yushuPassive = yushu.passives
+      .find((passive) => passive.title.includes('玉未央'))
+      ?.effects?.[0]
+    expect(yushuPassive).toBeDefined()
+    expect(classifyEffectTags(yushuPassive!, yushu).map((tag) => tag.label)).toEqual(['条件'])
+
+    for (const soulName of ['折纸寄情', '斩尽妖影']) {
+      const soulEntry = dataset.souls.find((item) => item.name === soulName)
+      expect(soulEntry, soulName).toBeDefined()
+      expect(
+        classifyEffectTags(soulEntry!.grades[0].effects[0], hanyou).map((tag) => tag.label),
+      ).toEqual(['条件'])
+    }
   })
 
   it('infers dependency buff uptime from the skill that grants or detonates it', () => {
@@ -1852,29 +1878,35 @@ describe('buff tags', () => {
 
 describe('conditional buff gating', () => {
   it('excludes yellow-tagged buffs from panel stats unless selected', () => {
-    const mi = character('107002')
-    const g2 = mi.grades.find((grade) => grade.grade === 2)?.effects?.[0]
-    const g6 = mi.grades.find((grade) => grade.grade === 6)?.effects?.[0]
-    expect(g2 && g6).toBeTruthy()
-    const key2 = effectBuffKey(g2!)
-    const key6 = effectBuffKey(g6!)
-    const legacy = characterStats(mi, 6, 100, 'max')
-    const excluded = characterStats(mi, 6, 100, 'max', 12, false, {
+    // 姬瑟贝露 G6 has two sole-star-skill yellow buffs: crit rate +8% and
+    // crit damage +16%. Her G2 is also yellow (conditional), but affects
+    // lightning damage, not the crit stats checked here.
+    const ji = character('112001')
+    const g6 = ji.grades.find((grade) => grade.grade === 6)?.effects ?? []
+    const rate = g6.find((effect) => effect.stat === '7')
+    const damage = g6.find((effect) => effect.stat === '8')
+    expect(rate && damage).toBeTruthy()
+    const rateKey = effectBuffKey(rate!)
+    const damageKey = effectBuffKey(damage!)
+    const legacy = characterStats(ji, 6, 100, 'max')
+    const excluded = characterStats(ji, 6, 100, 'max', 12, false, {
       include: false,
       fullCoverage: new Set(),
     })
-    const onlyG2 = characterStats(mi, 6, 100, 'max', 12, false, {
+    const onlyRate = characterStats(ji, 6, 100, 'max', 12, false, {
       include: true,
-      fullCoverage: new Set([key2]),
+      fullCoverage: new Set([rateKey]),
     })
-    const both = characterStats(mi, 6, 100, 'max', 12, false, {
+    const both = characterStats(ji, 6, 100, 'max', 12, false, {
       include: true,
-      fullCoverage: new Set([key2, key6]),
+      fullCoverage: new Set([rateKey, damageKey]),
     })
-    expect(legacy[IDX['53']]).toBeCloseTo(55, 6)
-    expect(excluded[IDX['53']]).toBeCloseTo(16, 6)
-    expect(onlyG2[IDX['53']]).toBeCloseTo(31, 6)
-    expect(both[IDX['53']]).toBeCloseTo(legacy[IDX['53']], 6)
+    expect(legacy[IDX['7']] - excluded[IDX['7']]).toBeCloseTo(8, 6)
+    expect(legacy[IDX['8']] - excluded[IDX['8']]).toBeCloseTo(16, 6)
+    expect(onlyRate[IDX['7']]).toBeCloseTo(legacy[IDX['7']], 6)
+    expect(onlyRate[IDX['8']]).toBeCloseTo(excluded[IDX['8']], 6)
+    expect(both[IDX['7']]).toBeCloseTo(legacy[IDX['7']], 6)
+    expect(both[IDX['8']]).toBeCloseTo(legacy[IDX['8']], 6)
   })
 
   it('gates optimize results, keeps the buffs listed and restores them when selected', () => {
@@ -1903,7 +1935,7 @@ describe('conditional buff gating', () => {
     expect(yellowKeys.length).toBeGreaterThanOrEqual(2)
     const listed = excluded.candidates[0].buffs?.find((buff) => buff.key === effectBuffKey(g6!))
     expect(listed).toBeDefined()
-    expect(listed?.tags?.some((tag) => tag.kind === 'star-skill')).toBe(true)
+    expect(listed?.tags?.some((tag) => tag.kind === 'permanent')).toBe(true)
     const restored = optimize(
       dataset,
       request({ includeConditionalBuffs: true, fullCoverageBuffKeys: yellowKeys }),

@@ -1593,6 +1593,8 @@ export default function App() {
     for (const buff of previewProvidedViews) add(buff)
     conditionalBuffOptions.push(...options.values())
   }
+  const hasConditionalBuffOptions = conditionalBuffOptions.length > 0
+  const conditionalBuffsActive = hasConditionalBuffOptions && includeConditionalBuffs
   const showAffixTip = useCallback(
     (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => {
       if (!dataset) return
@@ -2043,24 +2045,32 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className={`break-card ${includeConditionalBuffs ? 'active' : ''}`}
+                  className={`break-card ${conditionalBuffsActive ? 'active' : ''}`}
                   onClick={toggleConditionalBuffs}
-                  aria-pressed={includeConditionalBuffs}
+                  aria-pressed={conditionalBuffsActive}
+                  disabled={!hasConditionalBuffOptions}
                 >
                   <span
-                    className={`switch-track ${includeConditionalBuffs ? 'on' : ''}`}
+                    className={`switch-track ${conditionalBuffsActive ? 'on' : ''}`}
                     aria-hidden="true"
                   >
                     <i />
                   </span>
                   <span className="break-card-copy">
-                    <b>计入条件buff</b>
+                    <span className="conditional-buff-title">
+                      <b>计入条件buff</b>
+                      {!hasConditionalBuffOptions ? (
+                        <span className="conditional-buff-empty-note">
+                          该角色暂无黄色标签条件 buff
+                        </span>
+                      ) : null}
+                    </span>
                     <small>
                       关闭时黄色标签 buff 不计入伤害；开启后逐个勾选「视为全覆盖」的 buff 才按 100% 覆盖计入。不改变 buff 标签。
                     </small>
                   </span>
                 </button>
-                {includeConditionalBuffs ? (
+                {conditionalBuffsActive ? (
                   <div className="conditional-buff-panel">
                     {conditionalBuffOptions.length ? (
                       <>
