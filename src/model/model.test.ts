@@ -1665,6 +1665,84 @@ describe('optimizer', () => {
     ).toBe('20%')
   })
 
+  it('applies 米砂 荆棘 as real defense reduction against target defense', () => {
+    const mi = character('107002')
+    const build = (grade: number, level = 100) => {
+      const raw = characterStats(mi, grade, level, 'max')
+      const final = finalStats(raw)
+      return {
+        raw,
+        ops: supportOps(dataset, mi, final, { grade }),
+        views: providedBuffViews(dataset, mi, final, { grade }),
+      }
+    }
+    const g0 = build(0)
+    const thorns0 = g0.ops.find((op) => op.source?.includes('荆棘'))
+    expect(thorns0?.index).toBe(EXTRA.enemyDef)
+    expect(thorns0?.delta).toBe(20)
+    const g1 = build(1)
+    const thorns1 = g1.ops.find((op) => op.source?.includes('荆棘'))
+    expect(thorns1?.index).toBe(EXTRA.enemyDef)
+    expect(thorns1?.delta).toBe(40)
+    expect(g1.ops.some((op) => op.index === EXTRA.vuln)).toBe(false)
+    const view = g1.views.find((entry) => entry.source.includes('荆棘'))
+    expect(view?.label).toBe('敌方防御降低')
+    expect(view?.value).toBe('40%')
+    expect(view?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
+    expect(view?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+    expect(view?.key).toBeTruthy()
+
+    const raw = g1.raw
+    const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
+    const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
+      characterId: mi.id,
+      grade: 1,
+      soulId: null,
+      level: 100,
+      targetLevel: 100,
+      mode: 'max',
+      ...extra,
+    })
+    const damage = (candidateRaw: Candidate, extra: Partial<OptimizeRequest> = {}) =>
+      teamDamage([{ request: request(extra), character: mi, candidate: candidateRaw }], dataset)
+    const selected = {
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [view!.key!],
+    }
+    const baseline = damage(candidate, { includeConditionalBuffs: false })
+    const reduced = damage(candidate, selected)
+    // S = 1000, target DEF = 1000, 40% down -> max(0, 1000*0.6) = 600.
+    expect(reduced / baseline).toBeCloseTo((1000 + 1000) / (1000 + 600), 8)
+
+    const candidate0 = { rawStats: Array.from(g0.raw), soulId: null, score: 0 } as Candidate
+    const baseline0 = damage(candidate0, { grade: 0, includeConditionalBuffs: false })
+    const reduced0 = damage(candidate0, {
+      grade: 0,
+      includeConditionalBuffs: true,
+      fullCoverageBuffKeys: [g0.views.find((entry) => entry.source.includes('荆棘'))!.key!],
+    })
+    expect(reduced0 / baseline0).toBeCloseTo((1000 + 1000) / (1000 + 800), 8)
+
+    const low = build(1, 90)
+    const candidate90 = { rawStats: Array.from(low.raw), soulId: null, score: 0 } as Candidate
+    const baseline90 = damage(candidate90, {
+      level: 90,
+      targetLevel: 100,
+      includeConditionalBuffs: false,
+    })
+    const reduced90 = damage(candidate90, {
+      level: 90,
+      targetLevel: 100,
+      ...selected,
+    })
+    // S = targetDefense(90) = 950, target DEF = targetDefense(100) = 1000.
+    expect(reduced90 / baseline90).toBeCloseTo(
+      (targetDefense(90) + targetDefense(100)) /
+        (targetDefense(90) + targetDefense(100) * 0.6),
+      8,
+    )
+  })
+
   it('shows grade-bonus buff cards at the selected skill level', () => {
     const xiaer = character('109002')
     const maxBuffs = characterIntrinsicBuffs(

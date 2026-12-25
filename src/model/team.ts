@@ -286,7 +286,7 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
       ? [from(overloadPercent(12), '枫糖·定弦6·握紧！星星的连结')]
       : []),
   ],
-  // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；木易伤 20
+  // 米砂：星决 16 + 每 1000 生命 +1%（上限 32）；拾取每层 4 + 每 4000 生命 +1%（上限 8）×4；荆棘减防 20%（定弦1起可叠2层 → 40%）
   '107002': (stats, grade) => {
     // 星决初始 16%（总额外上限 32%）；拾取每层初始 4%（总额外上限 8%）。
     const star = 16 + Math.min(16, Math.floor(stats.hp / 1000))
@@ -331,7 +331,10 @@ const SUPPORT_PROFILES: Record<string, SupportProfile> = {
             ),
           ]
         : []),
-      from(vulnerability(20), '米砂·荆棘（普攻4/重击）'),
+      from(
+        { index: EXTRA.enemyDef, delta: grade >= 1 ? 40 : 20 },
+        '米砂·荆棘（普攻4/重击）',
+      ),
     ]
   },
   // 璐璐卡：暴击率 10 + 每 1600 生命 +1%（上限 20）+ 星决 20；暴伤 15 + 每 1000 生命 +1%（上限 30）+ 定弦 20
