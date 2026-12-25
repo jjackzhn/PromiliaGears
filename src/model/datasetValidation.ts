@@ -123,6 +123,11 @@ function validateEffect(value: unknown, path: string, allowedStats: Set<string>)
     fail(`${path}.condition`, 'unknown condition')
   }
   num(effect.value, `${path}.value`)
+  if ('valueByLevel' in effect) {
+    arr(effect.valueByLevel, `${path}.valueByLevel`, 12, 12).forEach((value, valueIndex) =>
+      num(value, `${path}.valueByLevel[${valueIndex}]`, 0, 1_000_000),
+    )
+  }
   num(effect.stacks, `${path}.stacks`, 1, 100, true)
   bool(effect.triggered, `${path}.triggered`)
   if (effect.kind === 'stat' && (typeof effect.stat !== 'string' || !allowedStats.has(effect.stat))) {
@@ -339,6 +344,9 @@ function validateCharacter(
     str(skill.title, `${p}.title`, 0, 200)
     str(skill.text, `${p}.text`)
     if (typeof skill.type !== 'string' || !SKILL_TYPES.has(skill.type)) fail(`${p}.type`, 'unknown skill type')
+    if ('effects' in skill && skill.effects !== undefined) {
+      validateEffects(skill.effects, `${p}.effects`, allowedStats)
+    }
   })
   arr(character.passives, `${path}.passives`, 0, 30).forEach((item, passiveIndex) => {
     const p = `${path}.passives[${passiveIndex}]`

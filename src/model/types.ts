@@ -15,6 +15,8 @@ export interface Effect {
   skill?: string
   element?: string
   value: number
+  /** Optional per-skill-level values (Lv1..Lv12), for effects attached to active skills. */
+  valueByLevel?: number[]
   condition: Condition
   stacks: number
   triggered: boolean
@@ -58,6 +60,8 @@ export interface Skill {
   title: string
   text: string
   type: 'active' | 'passive'
+  /** Effects explicitly extracted from this skill's text (not passives[]). */
+  effects?: Effect[]
 }
 
 export interface Passive {

@@ -1,8 +1,10 @@
 import type {
   Character,
   Dataset,
+  Effect,
   Equipment,
   OptimizeMode,
+  Skill,
   SkillLevels,
   Soul,
 } from './types'
@@ -62,6 +64,23 @@ export function comboSkillLevel(levels: SkillLevels | undefined, category: strin
   return Number.isFinite(value) ? Math.max(1, Math.min(12, Math.round(value))) : 1
 }
 
+/** Resolve skill-attached effect values (e.g. 姬瑟贝露's break attack buff) to the active skill level. */
+export function skillEffectsAtLevel(
+  skill: Skill,
+  skillIndex: number,
+  skillLevels?: SkillLevels,
+): Effect[] {
+  if (!skill.effects?.length) return []
+  const kind = ACTIVE_SKILL_KINDS[skillIndex]
+  const level = kind ? comboSkillLevel(skillLevels, kind) : 1
+  return skill.effects.map((effect) => {
+    const values = effect.valueByLevel
+    if (!values?.length) return effect
+    const value = values[Math.max(0, Math.min(values.length - 1, level - 1))]
+    return Number.isFinite(value) ? { ...effect, value } : effect
+  })
+}
+
 /** Elements the character can actually deal, used to gate element-triggered buffs. */
 export function characterElements(character: Character): Set<string> {
   const elements = new Set<string>()
@@ -100,6 +119,12 @@ export function characterStats(
 
   for (const passive of character.passives) {
     addEffects(stats, passive.effects, mode, allowedElements, breakBurst)
+  }
+  const skillLevels = skillLevelsAtRank(character, clamped, rankLimit)
+  for (let index = 0; index < character.skills.length; index += 1) {
+    const skill = character.skills[index]
+    if (skill.type !== 'active') continue
+    addEffects(stats, skillEffectsAtLevel(skill, index, skillLevels), mode, allowedElements, breakBurst)
   }
   return stats
 }

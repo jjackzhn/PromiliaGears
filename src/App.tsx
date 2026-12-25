@@ -8,7 +8,12 @@ import {
 } from './model/comboFormat'
 import type { ComboMultiplierDisplay } from './model/comboFormat'
 import { loadDataset } from './model/dataset'
-import { compatibleSouls, fixedStats, soulElementCompatible } from './model/loadout'
+import {
+  compatibleSouls,
+  fixedStats,
+  skillLevelsAtRank,
+  soulElementCompatible,
+} from './model/loadout'
 import { finalStats, multiplierZoneRows, targetDefense } from './model/stats'
 import { providedBuffViews } from './model/team'
 import type {
@@ -1496,6 +1501,7 @@ export default function App() {
           soulId,
           soulStar,
           sets: bestSupportCandidate?.equippedSets,
+          skillLevels: skillLevelsAtRank(character, level, levelStage.rankLimit),
         })
       : []
   const showAffixTip = useCallback(

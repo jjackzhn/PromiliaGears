@@ -7,6 +7,7 @@ import type {
   FinalStats,
   OptimizeRequest,
   OptimizeResponse,
+  SkillLevels,
   TeamBuffView,
   TeamMemberResult,
   TeamSolution,
@@ -22,7 +23,7 @@ import {
   TARGET_TAG,
 } from './buffTags'
 import { optimize } from './optimize'
-import { comboSkillLevel } from './loadout'
+import { comboSkillLevel, skillEffectsAtLevel, skillLevelsAtRank } from './loadout'
 import {
   ALL_ELEMENT_INDEX,
   comboDamage,
@@ -440,7 +441,8 @@ function effectOps(
   character: Character,
 ): BuffOp[] {
   const text = effect.text ?? ''
-  if (!/全队|主控角色|队友|受治疗角色|受到治疗/.test(text)) return []
+  // Target debuffs written as "使敌方受到的伤害提高" are party-wide too.
+  if (!/全队|主控角色|队友|受治疗角色|受到治疗|敌方受到|敌人受到/.test(text)) return []
   const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
   const requiresBreak = effect.condition === 'break'
   const requiresHeal = effect.condition === 'onHeal'
@@ -560,6 +562,7 @@ export interface SupportSources {
   soulId?: string | null
   soulStar?: number
   sets?: { setId: string; pieces: number }[]
+  skillLevels?: SkillLevels
 }
 
 /**
@@ -585,6 +588,13 @@ export function supportOps(
 ): BuffOp[] {
   const ops = [
     ...(SUPPORT_PROFILES[character.id]?.(stats, sources.grade ?? 0) ?? []),
+    ...character.skills.flatMap((skill, index) =>
+      skill.type === 'active'
+        ? skillEffectsAtLevel(skill, index, sources.skillLevels).flatMap((effect) =>
+            effectOps(dataset, effect, `技能·${skill.title}`, true, character),
+          )
+        : [],
+    ),
     ...soulTeamOps(dataset, character, sources.soulId, sources.soulStar),
     ...setTeamOps(dataset, character, sources.sets),
   ]
@@ -910,6 +920,7 @@ function opsFor(member: TeamMemberBuild, dataset: Dataset): BuffOp[] {
     soulId: candidate.soulId ?? member.request.soulId,
     soulStar: candidate.soulStar ?? member.request.soulStar,
     sets: candidate.equippedSets,
+    skillLevels: candidate.skillLevels,
   })
 }
 
@@ -1143,6 +1154,11 @@ function makeScorer(
   const fixedCharacters = fixed.map((member) => member.character)
   const characterId = character.id
   const candidateBreak = Boolean(request.breakBurst)
+  const candidateSkillLevels = skillLevelsAtRank(
+    character,
+    request.level,
+    request.rankLimit ?? 12,
+  )
   const level = request.level
   const targetLevel = Math.max(
     request.targetLevel ?? level,
@@ -1156,6 +1172,7 @@ function makeScorer(
       soulId: request.soulId,
       soulStar: request.soulStar,
       sets: setEntries(dataset, setCounts),
+      skillLevels: candidateSkillLevels,
     })
     // Candidate set team effects never stack on top of an existing party set.
     const candidateTeamOps = candidateOps.filter(
@@ -1323,6 +1340,7 @@ export function solveTeam(
               soulId: candidate.soulId ?? member.request.soulId,
               soulStar: candidate.soulStar ?? member.request.soulStar,
               sets: candidate.equippedSets,
+              skillLevels: candidate.skillLevels,
             },
           ),
         },

@@ -229,6 +229,201 @@ describe('skill levels', () => {
   })
 })
 
+describe('skill-derived break effects', () => {
+  it('adds 法兰塔 烙印 as a break-tagged target vulnerability', () => {
+    const franta = character('111001')
+    const levels = skillLevelsAtRank(franta, 100, 12)
+    const withoutBreak = characterStats(franta, 0, 100, 'max', 12, false)
+    const withBreak = characterStats(franta, 0, 100, 'max', 12, true)
+    expect(withBreak[EXTRA.vuln] - withoutBreak[EXTRA.vuln]).toBeCloseTo(15, 4)
+    expect(franta.skills[1].effects?.[0]).toMatchObject({
+      kind: 'vuln',
+      value: 15,
+      condition: 'break',
+    })
+    const views = providedBuffViews(dataset, franta, finalStats(withBreak), {
+      grade: 0,
+      soulId: null,
+      skillLevels: levels,
+    })
+    const brand = views.find((entry) => entry.label === '易伤' && entry.value === '15%')
+    expect(brand).toBeTruthy()
+    expect(brand?.tags?.some((tag) => tag.kind === 'break')).toBe(true)
+    expect(brand?.tags?.some((tag) => tag.kind === 'break-long' && tag.label === '15秒')).toBe(
+      true,
+    )
+    expect(brand?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+    expect(brand?.source).toContain('技能·斩彻裂空')
+
+    const solved = optimize(dataset, {
+      characterId: '111001',
+      grade: 0,
+      soulId: null,
+      level: 100,
+      rankLimit: 12,
+      mode: 'max',
+      breakBurst: true,
+    })
+    expect(
+      solved.candidates[0].buffs?.some(
+        (buff) => buff.label === '易伤' && buff.value === '15%',
+      ),
+    ).toBe(true)
+  })
+
+  it('scales 姬瑟贝露 attack buff with the 星决技 level', () => {
+    const gee = character('112001')
+    const rank12Levels = skillLevelsAtRank(gee, 100, 12)
+    const rank7Levels = skillLevelsAtRank(gee, 80, 7)
+    expect(rank12Levels['星决技']).toBe(11)
+    expect(rank7Levels['星决技']).toBe(7)
+    const delta = (rankLimit: number, level: number) =>
+      characterStats(gee, 0, level, 'max', rankLimit, true)[IDX['1001']] -
+      characterStats(gee, 0, level, 'max', rankLimit, false)[IDX['1001']]
+    expect(delta(12, 100)).toBeCloseTo(30, 4)
+    expect(delta(7, 80)).toBeCloseTo(24, 4)
+
+    const stats = finalStats(characterStats(gee, 0, 100, 'max', 12, true))
+    const views = providedBuffViews(dataset, gee, stats, {
+      grade: 0,
+      soulId: null,
+      skillLevels: rank12Levels,
+    })
+    const attack = views.find((entry) => entry.label === '攻击%' && entry.value === '30%')
+    expect(attack).toBeTruthy()
+    expect(attack?.tags?.some((tag) => tag.kind === 'break')).toBe(true)
+    expect(attack?.tags?.some((tag) => tag.kind === 'break-long' && tag.label === '15秒')).toBe(
+      true,
+    )
+    expect(attack?.source).toContain('技能·女仆的逐客令')
+
+    const rank7Stats = finalStats(characterStats(gee, 0, 80, 'max', 7, true))
+    const rank7Views = providedBuffViews(dataset, gee, rank7Stats, {
+      grade: 0,
+      soulId: null,
+      skillLevels: rank7Levels,
+    })
+    expect(
+      rank7Views.find(
+        (entry) => entry.label === '攻击%' && entry.source.includes('技能·女仆的逐客令'),
+      )?.value,
+    ).toBe('24%')
+
+    const solved = optimize(dataset, {
+      characterId: '112001',
+      grade: 0,
+      soulId: null,
+      level: 100,
+      rankLimit: 12,
+      mode: 'max',
+      breakBurst: true,
+    })
+    expect(
+      solved.candidates[0].buffs?.some(
+        (buff) => buff.label === '攻击%' && buff.value === '30%',
+      ),
+    ).toBe(true)
+
+    const solvedRank7 = optimize(dataset, {
+      characterId: '112001',
+      grade: 0,
+      soulId: null,
+      level: 80,
+      rankLimit: 7,
+      mode: 'max',
+      breakBurst: true,
+    })
+    expect(
+      solvedRank7.candidates[0].buffs?.some(
+        (buff) => buff.source.includes('技能·女仆的逐客令') && buff.value === '24%',
+      ),
+    ).toBe(true)
+  })
+
+  it('propagates both break buffs to teammates once and gates them with the switch', () => {
+    const request = (
+      characterId: string,
+      breakBurst: boolean,
+      level = 100,
+      rankLimit = 12,
+    ): OptimizeRequest => ({
+      characterId,
+      grade: 0,
+      soulId: null,
+      level,
+      rankLimit,
+      mode: 'max',
+      breakBurst,
+    })
+    const solve = (breakBurst: boolean, level = 100, rankLimit = 12) =>
+      solveTeam(dataset, [
+        request('111001', breakBurst, level, rankLimit),
+        request('112001', breakBurst, level, rankLimit),
+        request('101003', breakBurst, level, rankLimit),
+      ]).solutions[0]
+    const active = solve(true)
+    const franta = active.members.find((member) => member.characterId === '111001')!
+    const gee = active.members.find((member) => member.characterId === '112001')!
+    const dps = active.members.find((member) => member.characterId === '101003')!
+
+    // 烙印 +15% target vulnerability applies to all three damage profiles, once each.
+    for (const member of [franta, gee, dps]) {
+      expect(member.candidate.rawStats?.[EXTRA.vuln]).toBeCloseTo(15, 5)
+    }
+    expect(franta.candidate.baseRawStats?.[EXTRA.vuln]).toBeCloseTo(15, 5)
+    expect(gee.candidate.baseRawStats?.[EXTRA.vuln]).toBeCloseTo(0, 5)
+
+    // 女仆的逐客令 +30% attack is counted once on 姬瑟贝露 and once on each teammate.
+    expect(gee.candidate.rawStats?.[IDX['1001']]).toBeCloseTo(30, 5)
+    expect(gee.candidate.baseRawStats?.[IDX['1001']]).toBeCloseTo(30, 5)
+    for (const member of [franta, dps]) {
+      expect(member.candidate.rawStats?.[IDX['1001']]).toBeCloseTo(30, 5)
+      expect(member.candidate.baseRawStats?.[IDX['1001']]).toBeCloseTo(0, 5)
+    }
+    const teamAttack = dps.teamBuffs.find((view) => view.source.includes('女仆的逐客令'))
+    const teamVuln = dps.teamBuffs.find((view) => view.source.includes('斩彻裂空'))
+    expect(teamAttack?.value).toBe('30%')
+    expect(teamAttack?.tags?.some((tag) => tag.kind === 'break')).toBe(true)
+    expect(teamVuln?.value).toBe('15%')
+    expect(teamVuln?.tags?.some((tag) => tag.kind === 'break')).toBe(true)
+    expect(teamVuln?.tags?.some((tag) => tag.kind === 'target')).toBe(true)
+    expect(gee.teamBuffs.some((view) => view.source.includes('逐客令'))).toBe(false)
+    expect(dps.teamBuffs.filter((view) => view.source.includes('逐客令'))).toHaveLength(1)
+    expect(dps.teamBuffs.filter((view) => view.source.includes('斩彻裂空'))).toHaveLength(1)
+    expect(gee.teamBuffs.filter((view) => view.source.includes('斩彻裂空'))).toHaveLength(1)
+    expect(
+      gee.providedBuffs.find((view) => view.source.includes('女仆的逐客令'))?.value,
+    ).toBe('30%')
+    expect(franta.providedBuffs.find((view) => view.source.includes('斩彻裂空'))?.value).toBe(
+      '15%',
+    )
+    expect(franta.candidate.buffs?.find((buff) => buff.source.includes('斩彻裂空'))?.value).toBe(
+      '15%',
+    )
+    expect(gee.candidate.buffs?.find((buff) => buff.source.includes('逐客令'))?.value).toBe('30%')
+
+    // Switch off: the cards still list both effects, but no damage profile receives them.
+    const gated = solve(false)
+    for (const member of gated.members) {
+      expect(member.candidate.rawStats?.[EXTRA.vuln]).toBeCloseTo(0, 5)
+      expect(member.candidate.rawStats?.[IDX['1001']]).toBeCloseTo(0, 5)
+    }
+    const gatedDps = gated.members.find((member) => member.characterId === '101003')!
+    expect(gatedDps.teamBuffs.find((view) => view.source.includes('逐客令'))?.value).toBe('30%')
+    expect(gatedDps.teamBuffs.find((view) => view.source.includes('斩彻裂空'))?.value).toBe('15%')
+
+    // Rank 7 (星决技 Lv7) propagates 24% instead of the Lv1 15% or the Lv12 data row.
+    const rank7 = solve(true, 80, 7)
+    const rank7Gee = rank7.members.find((member) => member.characterId === '112001')!
+    const rank7Dps = rank7.members.find((member) => member.characterId === '101003')!
+    expect(rank7Dps.candidate.rawStats?.[IDX['1001']]).toBeCloseTo(24, 5)
+    expect(rank7Dps.teamBuffs.find((view) => view.source.includes('逐客令'))?.value).toBe('24%')
+    expect(
+      rank7Gee.providedBuffs.find((view) => view.source.includes('逐客令'))?.value,
+    ).toBe('24%')
+  }, 120_000)
+})
+
 describe('target defense', () => {
   it('scales with the input level', () => {
     expect(targetDefense(60)).toBe(800)

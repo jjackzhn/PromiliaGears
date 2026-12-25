@@ -8,6 +8,7 @@ import type {
   OptimizeMode,
   OptimizeRequest,
   OptimizeResponse,
+  SkillLevels,
   SlotItem,
   Soul,
 } from './types'
@@ -21,6 +22,7 @@ import {
   equipmentBySlot,
   equipmentMainStats,
   fixedStats,
+  skillEffectsAtLevel,
   skillLevelsAtRank,
   sumEntryStats,
 } from './loadout'
@@ -229,6 +231,7 @@ function collectBuffs(
   setBonuses: Candidate['setBonuses'],
   breakBurst: boolean,
   breakCoverage = true,
+  skillLevels?: SkillLevels,
 ): ActiveBuff[] {
   const buffs: ActiveBuff[] = []
   for (const { item } of items) {
@@ -308,6 +311,22 @@ function collectBuffs(
         dataset,
         passive.effects,
         `天赋·${passive.title}`,
+        mode,
+        allowedElements,
+        character,
+        breakBurst,
+        breakCoverage,
+      ),
+    )
+  }
+  for (let index = 0; index < character.skills.length; index += 1) {
+    const skill = character.skills[index]
+    if (skill.type !== 'active') continue
+    buffs.push(
+      ...effectBuffs(
+        dataset,
+        skillEffectsAtLevel(skill, index, skillLevels),
+        `技能·${skill.title}`,
         mode,
         allowedElements,
         character,
@@ -700,6 +719,8 @@ export function optimize(
       entries,
       setBonuses,
       breakBurst,
+      true,
+      skillLevels,
     )
     let comboStats = stats
     let comboBuffs = buffs
@@ -710,6 +731,12 @@ export function optimize(
       for (const gradeEntry of character.grades) {
         if (gradeEntry.grade > grade) break
         addDelta(gradeEntry.effects)
+      }
+      for (let index = 0; index < character.skills.length; index += 1) {
+        const skill = character.skills[index]
+        if (skill.type === 'active') {
+          addDelta(skillEffectsAtLevel(skill, index, skillLevels))
+        }
       }
       for (const passive of character.passives) addDelta(passive.effects)
       if (soul) {
@@ -747,6 +774,7 @@ export function optimize(
         setBonuses,
         breakBurst,
         false,
+        skillLevels,
       )
     }
     return {
