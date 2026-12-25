@@ -68,7 +68,6 @@ interface TeamSlotState {
   soulId: string | null
   soulStar: number
   mode: OptimizeMode
-  breakBurst: boolean
   forceFourPiece: boolean
   result: OptimizeResponse | null
 }
@@ -81,7 +80,6 @@ function emptySlot(): TeamSlotState {
     soulId: null,
     soulStar: 0,
     mode: 'max',
-    breakBurst: false,
     forceFourPiece: false,
     result: null,
   }
@@ -1127,6 +1125,7 @@ export default function App() {
   const [progress, setProgress] = useState(0)
   const [progressSlot, setProgressSlot] = useState(0)
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([0]))
+  const [breakBurst, setBreakBurst] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
@@ -1148,7 +1147,6 @@ export default function App() {
   const soulId = active.soulId
   const soulStar = active.soulStar
   const mode = active.mode
-  const breakBurst = active.breakBurst
   const forceFourPiece = active.forceFourPiece
   const activeResult = active.result
   const levelStage = LEVEL_STOPS[levelIndex]
@@ -1395,6 +1393,13 @@ export default function App() {
     markDirty()
   }
 
+  const toggleBreakBurst = () => {
+    setBreakBurst((value) => !value)
+    setTeamResult(null)
+    setActiveSolution(0)
+    markDirty()
+  }
+
   const chooseCharacter = (next: Character, slotIndex = activeSlot) => {
     if (busyRef.current) cancelInFlight()
     const nextSouls = dataset ? compatibleSouls(dataset, next) : []
@@ -1447,7 +1452,7 @@ export default function App() {
         level: stage.level,
         rankLimit: stage.rankLimit,
         mode: slot.mode,
-        breakBurst: slot.breakBurst,
+        breakBurst,
         forceFourPiece: slot.forceFourPiece,
       })
     })
@@ -1872,6 +1877,33 @@ export default function App() {
             </button>
             {settingsOpen ? (
               <div className="settings-body">
+                <div className="settings-group-label">全局设置</div>
+                <button
+                  type="button"
+                  className={`break-card ${breakBurst ? 'active' : ''}`}
+                  onClick={toggleBreakBurst}
+                  aria-pressed={breakBurst}
+                >
+                  <span
+                    className={`switch-track ${breakBurst ? 'on' : ''}`}
+                    aria-hidden="true"
+                  >
+                    <i />
+                  </span>
+                  <span className="break-card-copy">
+                    <b>计算架势破坏期间爆发</b>
+                    <small>
+                      开启时计入默认基础破韧易伤 ×1.5（超限同样享受，未计非超限破韧易伤）；装备计算中失衡类
+                      buff 按 11 秒失衡窗口折算，技能明细一律按 100% 覆盖计算。时长标签 ≥11 秒为绿色，&lt;11
+                      秒为黄色。
+                    </small>
+                  </span>
+                </button>
+                <hr className="settings-divider" aria-hidden="true" />
+                <div className="settings-group-label">
+                  <span>当前角色设置</span>
+                  {character ? <b>{character.name}</b> : null}
+                </div>
                 <h3 className="settings-subheading">评分模式</h3>
                 <div className="mode-row">
                   <button
@@ -1891,27 +1923,6 @@ export default function App() {
                     <span>只计无触发条件的稳定面板</span>
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className={`break-card ${breakBurst ? 'active' : ''}`}
-                  onClick={() => setActive({ breakBurst: !breakBurst })}
-                  aria-pressed={breakBurst}
-                >
-                  <span
-                    className={`switch-track ${breakBurst ? 'on' : ''}`}
-                    aria-hidden="true"
-                  >
-                    <i />
-                  </span>
-                  <span className="break-card-copy">
-                    <b>计算架势破坏期间爆发</b>
-                    <small>
-                      开启时计入默认基础破韧易伤 ×1.5（超限同样享受，未计非超限破韧易伤）；装备计算中失衡类
-                      buff 按 11 秒失衡窗口折算，技能明细一律按 100% 覆盖计算。时长标签 ≥11 秒为绿色，&lt;11
-                      秒为黄色。
-                    </small>
-                  </span>
-                </button>
                 <button
                   type="button"
                   className={`break-card ${forceFourPiece ? 'active' : ''}`}
@@ -2084,7 +2095,7 @@ export default function App() {
                     scoreCaption="队伍总伤害"
                     teamBuffs={member?.teamBuffs ?? []}
                     providedBuffs={member?.providedBuffs ?? []}
-                    breakBurst={member?.request.breakBurst ?? false}
+                    breakBurst={breakBurst}
                     expanded={expanded.has(index)}
                     onToggle={() => {
                       setActiveSolution(index)
@@ -2114,7 +2125,7 @@ export default function App() {
                   character={character ?? dataset!.characters[0]}
                   dataset={dataset!}
                   scoreCaption="伤害指数"
-                  breakBurst={active.breakBurst}
+                  breakBurst={breakBurst}
                   expanded={expanded.has(index)}
                   onToggle={() =>
                     setExpanded((previous) => {
