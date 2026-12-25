@@ -1742,6 +1742,15 @@ export default function App() {
                     key={index}
                     className={`team-slot ${index === activeSlot ? 'active' : ''} ${member ? '' : 'is-empty'}`}
                     onClick={() => {
+                      const occupied = Boolean(slot.characterId)
+                      if (occupied && index !== activeSlot) {
+                        // First click on another occupied slot only selects it
+                        // for editing; a second click on the now-active slot
+                        // opens (or closes) the picker.
+                        setActiveSlot(index)
+                        setPickerSlot(null)
+                        return
+                      }
                       setActiveSlot(index)
                       setPickerSlot((current) => (current === index ? null : index))
                     }}
