@@ -2906,3 +2906,278 @@ a:hover {
     display: none;
   }
 }
+
+.rotation-panel {
+  margin-top: 34px;
+  padding: 26px 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.rotation-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rotation-head h2 {
+  margin: 0;
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #f2e6cb;
+}
+
+.rotation-party {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.rotation-party span {
+  padding: 3px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+}
+
+.rotation-intro {
+  margin: 10px 0 12px;
+  max-width: 900px;
+  font-size: 10.5px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.rotation-intro code,
+.rotation-normalized code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.rotation-intro code {
+  margin: 0 2px;
+  color: var(--gold);
+}
+
+.rotation-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rotation-input {
+  flex: 1 1 280px;
+  min-height: 48px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(7, 12, 24, 0.84);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.rotation-input:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.rotation-calc {
+  flex: 0 0 auto;
+  padding: 0 18px;
+  border: 1px solid rgba(231, 195, 124, 0.4);
+  border-radius: 10px;
+  background: rgba(231, 195, 124, 0.12);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rotation-calc:hover {
+  background: rgba(231, 195, 124, 0.22);
+}
+
+.rotation-error {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--danger);
+}
+
+.rotation-result {
+  margin-top: 14px;
+}
+
+.rotation-normalized {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(7, 12, 24, 0.55);
+}
+
+.rotation-normalized span {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--muted-2);
+}
+
+.rotation-normalized code {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--gold-bright);
+  word-break: break-word;
+}
+
+.rotation-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rotation-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(13, 21, 42, 0.55);
+}
+
+.rotation-total span {
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.rotation-total b {
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 20px;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.rotation-total small {
+  font-size: 9px;
+  color: var(--muted-2);
+}
+
+.rotation-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.rotation-table-wrap {
+  margin-top: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.rotation-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.rotation-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.rotation-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 170, 210, 0.06);
+  vertical-align: top;
+}
+
+.rotation-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.rotation-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.rotation-action b {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--gold-bright);
+}
+
+.rotation-tag {
+  padding: 1px 5px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  border-radius: 999px;
+  color: var(--cyan);
+  font-size: 8.5px;
+  font-style: normal;
+  line-height: 1.4;
+}
+
+.rotation-time span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rotation-time small {
+  display: block;
+  margin-top: 1px;
+  font-size: 9px;
+  color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.rotation-time.is-cancelled span {
+  color: var(--gold-bright);
+}
+
+.rotation-time em {
+  display: block;
+  margin-top: 2px;
+  font-size: 8.5px;
+  font-style: normal;
+  color: var(--gold-dim);
+}
+
+.rotation-time em::before {
+  content: "✂ ";
+}
+
+.rotation-footnote {
+  margin: 10px 0 0;
+  font-size: 9.5px;
+  line-height: 1.75;
+  color: var(--muted-2);
+}
+
+@media (max-width: 700px) {
+  .rotation-totals {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { MarqueeText } from './MarqueeText'
+import RotationTimelinePanel from './RotationTimelinePanel'
 import { hasDefaultNonFullCoverageTag } from './model/buffTags'
 import {
   comboMultiplierDisplay,
@@ -2328,6 +2329,15 @@ export default function App() {
               ))}
             </div>
           )}
+
+          <RotationTimelinePanel
+            slots={team.map((slot) => {
+              const member = slot.characterId
+                ? dataset?.characters.find((entry) => entry.id === slot.characterId)
+                : undefined
+              return member ? { id: member.id, name: member.name } : null
+            })}
+          />
 
           <section className="method-panel">
             <div className="method-head">
