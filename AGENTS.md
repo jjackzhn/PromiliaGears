@@ -23,8 +23,6 @@ src/
     types.ts       数据集与求解结果类型
     stats.ts       属性数组、面板结算、伤害公式
     buffTags.ts    buff 标签分类（可永续/常驻/条件/短时/覆盖率/入场/失衡/目标减益）
-    rotationTimeline.ts 循环排轴：表达式解析、规范化与三口径逐帧时间轴（源千代/诺诺/璐璐卡）
-    rotationTimeline.test.ts 循环排轴解析、规范化、三种口径与错误分支测试
     loadout.ts     角色/灵子/装备主属性/词条等级聚合
     optimize.ts    元素预筛后的组合枚举、词条等级缓存、Top-K、四件套候选、套装签名去重
     dataset.ts     运行时加载 dataset.json
@@ -32,7 +30,6 @@ src/
   worker/
     optimizer.worker.ts  Web Worker 入口
   App.tsx          界面
-  RotationTimelinePanel.tsx 结果区底部的「循环排轴」面板
   styles.css       深蓝/金色主题
 public/
   data/dataset.json
@@ -95,18 +92,6 @@ public/
 - 佩佩定弦 1「抱竹吐纳」（星鸣技命中，10 秒）：数据中自身攻击 +20% 与敌方防御降低 20% 都是 `condition: 'onHit'`，`addEffect` / `characterIntrinsicBuffs` 不收录。`SUPPORT_PROFILES['101008']`（`grade >= 1`）现在同时给出两条黄色条件项：`from({ index: EXTRA.enemyDef, delta: 20 }, '佩佩·定弦1·抱竹吐纳')`，以及 `from({ ...attackPercent(20), selfOnly: true }, '佩佩·定弦1·抱竹吐纳')`。`BuffOp.selfOnly` 表示仅来源角色本人可用的自身 buff：`opsForTarget` 对非来源成员过滤 `selfOnly`；`makeScorer` 里固定成员互相评分、候选给固定成员的 `candidateTeamContributions`、候选个人的 `fixedTeamOps` 以及 `formatOps` 的 teamBuffs 都排除 `selfOnly`，自己的 raw 仍包含。`profileConditionalKeys` 保持原 key 格式（flags 暂不含 selfOnly；同角色两条 op 因 index 不同而 key 不同）。
 - 璐璐卡「流水之灵」：客户端 `buff_info` 108002239（涟漪之舞，防御力降低）由重击蓄力水柱（skill 10800210，bullet 108002257）子弹命中触发，持续 24 秒；它是 `ConfigTBuffElementParams`，`injectElementDataList` 注入子元素 `108002235`（`ConfigTChangePropertyElementParams`：DEF、Percentage、funcParams[0] -2000、combineType Cover、mutuallyExclusiveId 0、elementConfigId 108002235、time -1 继承 24000）。定弦 6 的 `gradeSkill 108002288`（轨道组选择定弦6）对应 `ConfigSummonBehaviorData.summonUnitId=310963`（普通为 310283）；310963 的减防元素为 `310963008`（同类 ChangeProperty：DEF、Percentage、-2000、combineType Cover、mutuallyExclusiveId 0、time 6000）。两者 elementConfigId 不同（108002235 vs 310963008）：`AliveElementSystem.IsSameElement` 对 `ConfigObject` 比较 config 指针，`IsMutuallyExclusiveElement` 在 `self.mutuallyExclusiveId == 0` 时直接返回 false，故 Cover 分支找不到可覆盖的元素，两个元素共存；`AliveProperty.ChangeProperty` 的 Percentage 分支对 `dynamicChangePercentValue` 做 `value + changeValue`，所以 20% + 20% 线性叠加。`SUPPORT_PROFILES['108002']` 在所有定弦都加入 `from({ index: EXTRA.enemyDef, delta: 20 }, '璐璐卡·流水之灵（重击蓄力）')`（黄色条件+目标）；G6 数据本身另已入 raw 20，`SUPPORT_PROFILES` 的 G6 `{ index: EXTRA.enemyDef, delta: 20, selfApplied: true }` 只向队友传播，同选两项合计 40%。
 - 窄屏（≤1000px）结算完成后滚动到结果面板顶部；宽屏回到页面顶部。
-
-## 循环排轴（rotationTimeline.ts）
-
-- `src/model/rotationTimeline.ts` 是独立于伤害模型的纯函数模块：`normalizeRotation(party, notation)` 做解析 + 规范化，`computeRotationTimelines(party, notation)` 返回 `modes.full / modes.interrupt / modes.dodge` 三套 `actions`（含 `startFrame/endFrame/lastHitFrame/cancelled/savedFrames`）和 `totalFrames/totalSeconds`。`RotationTimelinePanel.tsx` 用当前编队 1–3 号位（要求 3 格全选）调用；这三人须同时编入，顺序任意，默认示例按 `['104001','199003','108002']`（源千代/诺诺/璐璐卡）书写。读取 API 返回的 `normalized`、`notes`、`modes`。
-- 符号：`a{1..max}` 单段普攻（unnumbered 自动取下一段；超过段数或跳段报错）、`z{1..max}` 最大蓄力重击（指定段号可打低档）、`e/r/x/s`、`|数字` 切换（必须一位数字、在编队内且不能原地切换）、`q` 三人均无此技应报错。大小写与空白不敏感。
-- 规范化自动插入 x：`entryX`（源千代 10400121 317f/末击159、诺诺 19900321 243f/104）在切换后、`exitX`（璐璐卡 10800222 79f）在切换前；`xCooldownSeconds=24`，按**完整动画时间轴**判断就绪并插入（CD 从本次 x 开始计；只对自动插入做 CD 判断）。输入已显式写了紧邻的 x 时不重复插入。规范化字符串按动作的 `slotIndex` 变化补 `|N`。
-- 诺诺（199003）在 `e`/`r` 后紧接一个 `a`（或 `a3`）时按机制改写为派生重击 `z`（`derived: true`，控制 19900343，231f/96）；中间插入 `s` 或其他动作、或切换后都不再触发；`ea1`/`ea2` 报错，只能转 `z`/`z3`。规范化显示仍用 `z`，说明写入 `notes`。
-- 普攻连段：`a` 推进 `chain`；`s` 对源千代保留连段（guide 17902「闪避不打断普攻连段，从闪避前一段起接续」），对诺诺/璐璐卡重置；e/r/x/z/切换重置。未编号 `a` 在打满后从头（a1）开始。
-- 快速重击：源千代在 `e`/`r` 或 `a5` 之后（`s` 不打断该状态）用 `fastZ`（P3 104001103 376f/154 而非 P0 10400110 376f/216）；璐璐卡在 `e` 或 `a3` 之后用 `fastZ`（P4 10800210#4 271f 而非 P0 340f）。最大档位：源千代 z1=104001101 197/24、z2=P0 10400110 376/216（fastZ z2=P3 376/154）；诺诺 z1=19900341 216/42、z2=19900342 162/74、z3=19900343 231/96；璐璐卡 z1=P1 151、z2=P2 162、z3=P3 271、fastZ z3=P4 271（全部无 keyframe，末击兜底=时长）。**本次选择把 z 当作该档位/满蓄力的控制动作本身，不再把「松键蓄力过渡」的等待帧累加；Lulu 没有从 P0/P1/P2 到 P3 的 CHARGE 跳转，P3/P4 只由 a3/e 的 allowSkill1 直接进入，三段归属是沿用文本与命中数推断的近似。** 这一点写进了 README 已知限制。
-- 三口径：`full` 每个动作完整播放（后一动作起点=上一动作终点，切换 0 时长）；`interrupt` 忽略 s，仅对**同一角色**（`previous.slotIndex === action.slotIndex`）且 `next.kind !== 'a'`、`prev.cancels[next.kind]` 存在的边，取 `prev.startFrame + min(prev.duration, max(prev.lastHit, allowed))`，并要求小于顺序起点（提前量=节省帧）；`dodge` 在 `interrupt` 基础上还允许 `next.kind === 's'` 的 allowDodge 边。取消表只写已核过的 EventBridge 允许窗（不是全量所有动作）：源千代 a3→e/z/r/s @36、e→z/r/s @86、x→z/e/r @159、s→z/e/r @30；诺诺 x→e @118、x→r @104、x→z @118、e→z @125、e→r @123、r→z @217、z→e/r/s @96；璐璐卡 e→z @232、a3→z @87。没有列出的窗一律按不能取消（保守）。切换后的第一个动作不允许被上一角色取消。
-- 验证值（`rotationTimeline.test.ts` 锁定）：示例规范化 `e |3 e z x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3`（20 个动作，3 个自动 x，2 个 a→z）；总帧数 `full=5325`（88.75s）、`interrupt=4268`（71.1333s）、`dodge=4159`（69.3167s）。示例中 `interrupt` 依次验证 x→e 895、e→z 1020、z→r 1116、r→z 1333、Yuan x→r 1564、r 1723、a3→e 2759；`dodge` 的 s 在 2845（`e` 末击）而不是 interrupt 的 2954。
-- 数据源与限制：`_research/*_timeline_events.json`（104001 旧格式 32 控制/199003 31/108002 26）与 `_research/sample_actions.py`/`sample-actions.out` 为研究快照；数据硬编码在 `rotationTimeline.ts` 的 YUAN/NONO/LULU 表里。所有未列 keyframe 命中帧的 bullet/召唤物动作（璐璐卡大部分、源千代/诺诺少数）末击=动作时长兜底。不模拟走位/漏伤/资源/奇波/硬直/延迟。若改数字必须同步测试与 README；若需要扩展其他角色，补数据、取消表与测试后再改 `ROTATION_SUPPORTED_IDS`/`ROTATION_DATA`。
 
 ## 构建与部署
 
