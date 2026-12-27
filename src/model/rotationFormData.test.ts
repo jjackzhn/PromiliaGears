@@ -9,21 +9,21 @@ import {
 const dataset = datasetJson as unknown as Dataset
 
 describe('rotation form audit data', () => {
-  it('records all 24 characters and 294 forms with their modeled status', () => {
+  it('records all 24 characters and 296 forms with their modeled status', () => {
     expect(Object.keys(ROTATION_FORM_AUDIT).sort()).toEqual(
       dataset.characters.map((character) => character.id).sort(),
     )
-    expect(ROTATION_FORM_AUDIT_SUMMARY.forms).toBe(294)
+    expect(ROTATION_FORM_AUDIT_SUMMARY.forms).toBe(296)
     expect(ROTATION_FORM_AUDIT_SUMMARY.counts).toMatchObject({
       modeled: 98,
-      modeled_approx: 44,
-      not_modeled: 25,
+      modeled_approx: 47,
+      not_modeled: 24,
       manual_only: 127,
     })
     expect(ROTATION_FORM_AUDIT_SUMMARY.unusedCombos).toEqual(['101003-heavy', '103002-normal-enhanced'])
     const forms = Object.values(ROTATION_FORM_AUDIT).flat()
-    expect(forms).toHaveLength(294)
-    expect(forms.filter((form) => form.derivedFrom !== null)).toHaveLength(57)
+    expect(forms).toHaveLength(296)
+    expect(forms.filter((form) => form.derivedFrom !== null)).toHaveLength(59)
     for (const form of forms) {
       expect(form.id.length).toBeGreaterThan(0)
       expect(form.triggerInput.length).toBeGreaterThan(0)

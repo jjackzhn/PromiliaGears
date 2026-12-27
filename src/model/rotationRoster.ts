@@ -2306,6 +2306,60 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
     xCooldownSeconds: 24,
     heavyFastAfterKinds: [],
     heavyFastAfterAStages: [],
+    forms: [
+      {
+        id: "111001-chase-1",
+        name: "追击·第一段（e/x 后）",
+        kind: "a",
+        comboId: "111001-chase-1",
+        stages: [
+          {
+            control: "11100105#P0",
+            duration: 171,
+            lastHit: 36,
+            ready: 69,
+          },
+        ],
+        when: { after: ["e", "x"] },
+        evidence:
+          "11100105 P0 (171f / 12 hits / max hit 36 / first all-5 at or after lastHit = 69); 221% text scaled from 111001-heavy 210% (approx); normal/heavy timing and perfect-guard sources not modelled",
+      },
+      {
+        id: "111001-chase-2",
+        name: "追击·第二段（连续追击）",
+        kind: "a",
+        comboId: "111001-chase-2",
+        stages: [
+          {
+            control: "11100105#P1",
+            duration: 200,
+            lastHit: 96,
+            ready: 144,
+          },
+        ],
+        when: { after: ["a:111001-chase-1"] },
+        evidence:
+          "11100105 P1 (200f / 22 hits / max hit 96 / first all-5 after = 144); P0 allowAttack -> skillIndex 1 links chase-2; 315% scaled from 111001-heavy (approx)",
+      },
+      {
+        id: "111001-chase-3",
+        name: "追击·第三段（连续追击）",
+        kind: "a",
+        comboId: "111001-chase-3",
+        stages: [
+          {
+            control: "11100105#P2",
+            duration: 137,
+            lastHit: 46,
+            ready: 63,
+            switchSafe: true,
+          },
+        ],
+        when: { after: ["a:111001-chase-2"] },
+        evidence:
+          "11100105 P2 (137f / 14 hits / max hit 46 / all-5 at 63); P1 allowAttack -> skillIndex 2 links chase-3; 378% scaled from 111001-heavy (approx); skill text marks only chase-3 as switch-safe",
+      },
+    ],
     cancels: {
       a1: {
         z: 13,

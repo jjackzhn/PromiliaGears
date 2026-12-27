@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 82, partial: 9, unmodelled: 3, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 83, partial: 9, unmodelled: 2, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -783,6 +783,14 @@ describe('simple gain rules and remaining characters', () => {
     expect(r[1].overloads).toEqual([{ element: '风', count: 1, marks: 2 }])
     expect(r.every((resource) => resource.overloadCount <= 1)).toBe(true)
     expect(resourcesFor('111001', 'r', 6)[0].overloadCount).toBe(0)
+  })
+
+  it('111001 chase stages 2 and 3 each optionally spend one 风/雷 mark', () => {
+    const r = resourcesFor('111001', 'e a a a', 6)
+    expect(r[1].overloadCount).toBe(0)
+    expect(r[2].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
+    expect(r[3].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
+    expect(mark(r[3], '风')).toMatchObject({ before: 1, after: 0 })
   })
 
   it('112002 r consumes one 光 or 地 without overload damage', () => {

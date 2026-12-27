@@ -537,6 +537,19 @@ describe('rotation combat', () => {
       .modes.full.actions[0]
     expect(abiSpecial.damage).toBeGreaterThan(abiSpecialBase.damage * 2)
 
+    // 111001 法兰塔: a chase chain e→a→a→a maps to chase-1/2/3.
+    const frantaChase = computeRotationCombat(dataset, membersOf('111001'), 'e a a a')
+      .modes.full.actions
+    expect(frantaChase[1]).toMatchObject({ form: '111001-chase-1', control: '11100105#P0' })
+    expect(frantaChase[2]).toMatchObject({ form: '111001-chase-2', control: '11100105#P1' })
+    expect(frantaChase[3]).toMatchObject({ form: '111001-chase-3', control: '11100105#P2' })
+    expect(comboOf('111001', frantaChase[1])).toBe('111001-chase-1')
+    expect(comboOf('111001', frantaChase[2])).toBe('111001-chase-2')
+    expect(comboOf('111001', frantaChase[3])).toBe('111001-chase-3')
+    expect(frantaChase[1].damage).toBeGreaterThan(0)
+    expect(frantaChase[2].damage).toBeGreaterThan(frantaChase[1].damage)
+    expect(frantaChase[3].damage).toBeGreaterThan(frantaChase[2].damage)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

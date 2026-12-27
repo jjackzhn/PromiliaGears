@@ -32,12 +32,12 @@ export interface RotationFormAuditSummary {
 
 export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "characters": 24,
-  "forms": 294,
+  "forms": 296,
   "counts": {
-    "total": 294,
+    "total": 296,
     "modeled": 98,
-    "modeled_approx": 44,
-    "not_modeled": 25,
+    "modeled_approx": 47,
+    "not_modeled": 24,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3806,22 +3806,55 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表"
     },
     {
-      "id": "111001-chase",
-      "name": "追击（三段 221/315/378%）",
+      "id": "111001-chase-1",
+      "name": "追击·第一段（e/x 后）",
       "category": "derived_chase",
-      "status": "not_modeled",
-      "comboId": null,
+      "status": "modeled_approx",
+      "comboId": "111001-chase-1",
       "multipliersLv12": 221.0,
-      "hitCount": null,
-      "triggerInput": "普攻/重击后目押时机按攻击键；e 后 2 秒内连按；x 后；完美招架后",
-      "precondition": "各自派生窗口内（目押）",
-      "derivedFrom": "111001-normal / 111001-星鸣技 / 111001-星携技 / 111001-完美招架",
+      "hitCount": 12,
+      "triggerInput": "e 后 2 秒内 / x 后按攻击键",
+      "precondition": "追击窗口",
+      "derivedFrom": "111001-星鸣技 / 111001-星携技",
       "controlCandidates": [
-        "11100105",
-        "11100144"
+        "11100105"
       ],
       "controlConfidence": "high",
-      "gap": "追击 3 段（221/315/378）与目押窗口未建模；追击切主控不打断 等未建模"
+      "gap": "e/x 后 a 使用 11100105#P0（171/36/69，12 命中）；221% 对基础重击逐级等比缩放（近似）；普攻/重击目押与完美招架来源未建模。"
+    },
+    {
+      "id": "111001-chase-2",
+      "name": "追击·第二段（连续追击）",
+      "category": "derived_chase",
+      "status": "modeled_approx",
+      "comboId": "111001-chase-2",
+      "multipliersLv12": 315.0,
+      "hitCount": 22,
+      "triggerInput": "第一段追击后继续按攻击键",
+      "precondition": "连续追击",
+      "derivedFrom": "111001-chase-1",
+      "controlCandidates": [
+        "11100105"
+      ],
+      "controlConfidence": "high",
+      "gap": "使用 11100105#P1（200/96/144，22 命中）；315% 对基础重击逐级等比缩放（近似）。"
+    },
+    {
+      "id": "111001-chase-3",
+      "name": "追击·第三段（连续追击）",
+      "category": "derived_chase",
+      "status": "modeled_approx",
+      "comboId": "111001-chase-3",
+      "multipliersLv12": 378.0,
+      "hitCount": 14,
+      "triggerInput": "第二段追击后继续按攻击键",
+      "precondition": "连续追击",
+      "derivedFrom": "111001-chase-2",
+      "controlCandidates": [
+        "11100105"
+      ],
+      "controlConfidence": "high",
+      "gap": "使用 11100105#P2（137/46/63，14 命中）；378% 对基础重击逐级等比缩放（近似）；仅第三段 switchSafe。"
     }
   ],
   "112001": [

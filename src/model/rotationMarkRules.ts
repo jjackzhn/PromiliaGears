@@ -776,6 +776,22 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
         if (spent) overloadPerElement(ctx, [spent])
       },
     },
+    {
+      action: 'a',
+      form: '111001-chase-2',
+      apply: (ctx) => {
+        const spent = spendFirst(ctx, ['风', '雷'], 1)
+        if (spent) overloadPerMark(ctx, [spent])
+      },
+    },
+    {
+      action: 'a',
+      form: '111001-chase-3',
+      apply: (ctx) => {
+        const spent = spendFirst(ctx, ['风', '雷'], 1)
+        if (spent) overloadPerMark(ctx, [spent])
+      },
+    },
   ],
   '112001': [
     {
@@ -1043,7 +1059,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   ],
   111001: [
     { id: '111001-M1', op: 'gain', action: 'e', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '111001-M2', op: 'spend', action: '追击2/3', elements: ['风', '雷'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'unmodelled', reason: "时间轴无追击动作（追击第 2/3 段各可耗 1）" },
+    { id: '111001-M2', op: 'spend', action: '追击2/3', elements: ['风', '雷'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "追击第 2/3 段各可耗 1 枚（风优先）；追击第 1 段不耗印记" },
     { id: '111001-M3', op: 'spend', action: 'r', elements: ['风', '雷'], elementMode: 'or', amountMin: 2, amountMax: 2, optional: true, status: 'modelled' },
   ],
   112001: [

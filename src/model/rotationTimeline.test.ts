@@ -652,6 +652,31 @@ describe('rotation timeline', () => {
       lastHit: 141,
       ready: 141,
     })
+    // 111001 法兰塔: e/x opens a three-stage chase chain on consecutive `a`s.
+    const frantaChase = normalizeRotation(['111001'], 'e a a a').actions
+    expect(frantaChase[1]).toMatchObject({
+      form: '111001-chase-1',
+      control: '11100105#P0',
+      duration: 171,
+      lastHit: 36,
+      ready: 69,
+    })
+    expect(frantaChase[2]).toMatchObject({
+      form: '111001-chase-2',
+      control: '11100105#P1',
+      duration: 200,
+      lastHit: 96,
+      ready: 144,
+    })
+    expect(frantaChase[3]).toMatchObject({
+      form: '111001-chase-3',
+      control: '11100105#P2',
+      duration: 137,
+      lastHit: 46,
+      ready: 63,
+      switchSafe: true,
+    })
+    expect(normalizeRotation(['111001'], 'x a').actions[1].form).toBe('111001-chase-1')
     // a2 remains 第二型: last trigger wins.
     expect(normalizeRotation(['107003'], 'a1 a2 a3 e z').actions[4]).toMatchObject({
       form: '107003-heavy-第二型',

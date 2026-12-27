@@ -1314,6 +1314,24 @@ function prepareDamageCombos(
       hitCount: 6,
       name: '重击·第二型（近似缩放）',
     },
+    '111001-chase-1': {
+      baseId: '111001-heavy',
+      lv12: 221,
+      hitCount: 12,
+      name: '追击·第一段（近似缩放）',
+    },
+    '111001-chase-2': {
+      baseId: '111001-heavy',
+      lv12: 315,
+      hitCount: 22,
+      name: '追击·第二段（近似缩放）',
+    },
+    '111001-chase-3': {
+      baseId: '111001-heavy',
+      lv12: 378,
+      hitCount: 14,
+      name: '追击·第三段（近似缩放）',
+    },
   }
   for (const [formId, spec] of Object.entries(scaledForms)) {
     if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
