@@ -893,7 +893,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '101008-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '101008-M2', op: 'gain', action: 'r', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '101008-M3', op: 'gain', action: 'x', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101008-M4', op: 'condition', action: 'z+', elements: ['地', '光'], threshold: 2, status: 'partial', reason: "多元素 OR 由 marksMeetCondition 按元素判断；强化重击未进入时间轴" },
+    { id: '101008-M4', op: 'condition', action: 'z+', elements: ['地', '光'], threshold: 2, status: 'modelled', reason: "强化重击 101008-heavy-enhanced 已进入时间轴；多元素 OR 由 marksMeetCondition 按元素判断" },
     { id: '101008-M5', op: 'condition', action: 'r', elements: ['地', '光'], threshold: 2, status: 'modelled' },
   ],
   101010: [
