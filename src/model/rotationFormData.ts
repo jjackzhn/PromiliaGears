@@ -35,12 +35,13 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "forms": 294,
   "counts": {
     "total": 294,
-    "modeled": 96,
-    "modeled_approx": 32,
+    "modeled": 98,
+    "modeled_approx": 30,
     "not_modeled": 39,
     "manual_only": 127
   },
   "unusedCombos": [
+    "101003-heavy",
     "103002-normal-enhanced"
   ]
 }
@@ -83,7 +84,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10100310"
       ],
       "controlConfidence": "high",
-      "gap": "z 只有 1 段（roster z.length=1）：dataset 101003-heavy 把文本两段（4×32 + 6×32 = 320）合成 10 hit / 315%；无法只打第一段或二段；「e 后首次二段重击 +1 火印记」未建模"
+      "gap": "dataset 的 315% 合成 combo 不再作为 z 使用；z 由 stage1/stage2 两档实际倍率替代。"
     },
     {
       "id": "101003-e",
@@ -219,7 +220,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101003-heavy-stage1",
       "name": "重击·第一段（4×32%）",
       "category": "heavy_stage",
-      "status": "modeled_approx",
+      "status": "modeled",
       "comboId": null,
       "multipliersLv12": 128.0,
       "hitCount": 4,
@@ -230,13 +231,13 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10100310"
       ],
       "controlConfidence": "low",
-      "gap": "z length=1，两段蓄力不可分；文本 128+192=320 vs dataset 315 有 5 差异；「e 后首次二段重击 +1 火印记」未建模"
+      "gap": "z1 使用 126% / 4 hit 实际倍率；与 z2 共享 10100310 时序（248/65/65）。"
     },
     {
       "id": "101003-heavy-stage2",
       "name": "重击·第二段（6×32%）",
       "category": "heavy_stage",
-      "status": "modeled_approx",
+      "status": "modeled",
       "comboId": null,
       "multipliersLv12": 192.0,
       "hitCount": 6,
@@ -247,7 +248,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10100310"
       ],
       "controlConfidence": "low",
-      "gap": "同上；二段命中给火印记未建模"
+      "gap": "z2/默认 z 使用 189% / 6 hit 实际倍率；与 z1 共享 10100310 时序（248/65/65）。"
     },
     {
       "id": "101003-firework-detonation",
