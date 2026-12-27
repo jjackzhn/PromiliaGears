@@ -819,21 +819,21 @@ describe('simple gain rules and remaining characters', () => {
     expect(mark(peipei[2], '地')).toMatchObject({ before: 2, after: 3 })
     expect(peipei.every((resource) => resource.overloadCount === 0)).toBe(true)
 
-    const lili = resourcesFor('102001', 'e r', 6)
-    expect(mark(lili[0], '风').after).toBe(1)
-    expect(mark(lili[1], '风')).toMatchObject({ before: 1, after: 4 })
-    expect(lili.every((resource) => resource.overloadCount === 0)).toBe(true)
+    const lily = resourcesFor('102001', 'e r', 6)
+    expect(mark(lily[0], '风').after).toBe(1)
+    expect(mark(lily[1], '风')).toMatchObject({ before: 1, after: 4 })
+    expect(lily.every((resource) => resource.overloadCount === 0)).toBe(true)
   })
 })
 
 describe('rotation mark caps — five held per element', () => {
   it('caps generic gains at five and reports the overflow only on the overflowing action', () => {
-    const hanyouyou = resourcesFor('101003', 'e e e e e e', 6)
-    expect(hanyouyou.slice(0, 5).map((resource) => mark(resource, '火').after)).toEqual([
+    const hanYouyou = resourcesFor('101003', 'e e e e e e', 6)
+    expect(hanYouyou.slice(0, 5).map((resource) => mark(resource, '火').after)).toEqual([
       1, 2, 3, 4, 5,
     ])
-    expect(mark(hanyouyou[4], '火').overflow).toBeUndefined()
-    expect(mark(hanyouyou[5], '火')).toMatchObject({
+    expect(mark(hanYouyou[4], '火').overflow).toBeUndefined()
+    expect(mark(hanYouyou[5], '火')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
@@ -842,14 +842,14 @@ describe('rotation mark caps — five held per element', () => {
   })
 
   it('caps each element independently for a two-mark character', () => {
-    const jisebeilu = resourcesFor('112001', 'e e e e e e', 6)
-    expect(mark(jisebeilu[5], '雷')).toMatchObject({
+    const cathbelle = resourcesFor('112001', 'e e e e e e', 6)
+    expect(mark(cathbelle[5], '雷')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
       overflow: 1,
     })
-    expect(mark(jisebeilu[5], '暗')).toMatchObject({
+    expect(mark(cathbelle[5], '暗')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
@@ -858,9 +858,9 @@ describe('rotation mark caps — five held per element', () => {
   })
 
   it('applies the same five-mark cap to the original three bespoke simulators', () => {
-    const yuan = resourcesFor('104001', 'e e e e e e', 6)
-    expect(mark(yuan[4], '暗').after).toBe(5)
-    expect(mark(yuan[5], '暗')).toMatchObject({
+    const minamotoChiyo = resourcesFor('104001', 'e e e e e e', 6)
+    expect(mark(minamotoChiyo[4], '暗').after).toBe(5)
+    expect(mark(minamotoChiyo[5], '暗')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
@@ -889,8 +889,8 @@ describe('rotation combat and scoring read the richer overload data', () => {
   })
 
   it('splits scoring overload weight by element and by overload instance', () => {
-    const [xiaoyu] = buildCustomRotationCharacters(dataset, [request('101010', 6)], 'z z r')
-    const overload = xiaoyu.rotation.components.find((component) => component.category === '超限')
+    const [tushanXiaoyuXiaoyu] = buildCustomRotationCharacters(dataset, [request('101010', 6)], 'z z r')
+    const overload = tushanXiaoyuXiaoyu.rotation.components.find((component) => component.category === '超限')
     expect(overload).toBeDefined()
     expect(overload!.overloadMarks).toBe(3)
     expect(overload!.elements).toHaveLength(2)
@@ -898,10 +898,10 @@ describe('rotation combat and scoring read the richer overload data', () => {
     expect(overload!.elements[0][1]).toBeCloseTo(2 / 3, 10)
     expect(overload!.elements[1][0]).toBe('光')
     expect(overload!.elements[1][1]).toBeCloseTo(1 / 3, 10)
-    expect(xiaoyu.rotation.marks).toBe(3)
+    expect(tushanXiaoyuXiaoyu.rotation.marks).toBe(3)
 
-    const [jisebeilu] = buildCustomRotationCharacters(dataset, [request('112001', 6)], 'e r r')
-    const twin = jisebeilu.rotation.components.find((component) => component.category === '超限')
+    const [cathbelle] = buildCustomRotationCharacters(dataset, [request('112001', 6)], 'e r r')
+    const twin = cathbelle.rotation.components.find((component) => component.category === '超限')
     expect(twin).toBeDefined()
     expect(twin!.overloadMarks).toBe(2)
     expect(twin!.elements).toEqual([
@@ -911,8 +911,8 @@ describe('rotation combat and scoring read the richer overload data', () => {
   })
 
   it('counts per-element r overloads as one instant each in scoring', () => {
-    const [xifuliya] = buildCustomRotationCharacters(dataset, [request('107001', 4)], 'x x r')
-    const overload = xifuliya.rotation.components.find((component) => component.category === '超限')
+    const [symphoria] = buildCustomRotationCharacters(dataset, [request('107001', 4)], 'x x r')
+    const overload = symphoria.rotation.components.find((component) => component.category === '超限')
     expect(overload).toBeDefined()
     // One 木 overload instance but two marks consumed: scoring counts instances.
     expect(overload!.overloadMarks).toBe(1)

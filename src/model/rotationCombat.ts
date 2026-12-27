@@ -740,12 +740,12 @@ function buildContext(
     }
   }
 
-  const hanyouyouIndex = characters.findIndex((character) => character.id === '101003')
-  if (hanyouyouIndex >= 0) {
+  const hanYouyouIndex = characters.findIndex((character) => character.id === '101003')
+  if (hanYouyouIndex >= 0) {
     for (let target = 0; target < members.length; target += 1) {
       buffsByTarget[target].push(
         {
-          ownerIndex: hanyouyouIndex,
+          ownerIndex: hanYouyouIndex,
           source: '寒悠悠·灼灼（回放）',
           label: '灼灼',
           deltas: [{ index: IDX['1229'], delta: 8 }],
@@ -757,7 +757,7 @@ function buildContext(
           },
         },
         {
-          ownerIndex: hanyouyouIndex,
+          ownerIndex: hanYouyouIndex,
           source: '寒悠悠·星决·沐星雨（回放）',
           label: '星决·沐星雨',
           deltas: [{ index: IDX['1229'], delta: 24 }],

@@ -709,72 +709,72 @@ describe('skill combos', () => {
     expect(pepeEnhanced6.multiplier).toBeCloseTo(4096.575, 4)
     expect(pepeEnhanced6.gradeBonusLabels).toEqual(['强化重击伤害倍率'])
 
-    const xiaer = character('109002')
-    const xiaerStats = characterStats(xiaer, 2, 100, 'max')
-    const xiaerHeavy = (xiaer.combos ?? []).find((entry) => entry.id === '109002-heavy')!
-    const xiaerSecond = (xiaer.combos ?? []).find(
+    const shalle = character('109002')
+    const shalleStats = characterStats(shalle, 2, 100, 'max')
+    const shalleHeavy = (shalle.combos ?? []).find((entry) => entry.id === '109002-heavy')!
+    const shalleSecond = (shalle.combos ?? []).find(
       (entry) => entry.id === '109002-heavy-second',
     )!
-    expect(comboDamage(xiaerStats, xiaer, 100, xiaerHeavy, 12, [], 100, false, 2).multiplier).toBe(
+    expect(comboDamage(shalleStats, shalle, 100, shalleHeavy, 12, [], 100, false, 2).multiplier).toBe(
       210,
     )
-    const xiaerSecond2 = comboDamage(
-      xiaerStats,
-      xiaer,
+    const shalleSecond2 = comboDamage(
+      shalleStats,
+      shalle,
       100,
-      xiaerSecond,
+      shalleSecond,
       12,
       [],
       100,
       false,
       2,
     )
-    expect(xiaerSecond2.multiplier).toBeCloseTo(1328.25, 4)
-    expect(xiaerSecond2.fullMultiplier).toBeCloseTo(2052.75, 4)
-    expect(xiaerSecond2.gradeBonusFlat).toBeCloseTo(420, 4)
-    expect(xiaerSecond2.gradeBonusFactor).toBeCloseTo(1.15, 6)
-    expect(xiaerSecond2.gradeBonusLabels).toEqual(['重击第二型追加连击', '重击第二型伤害倍率'])
-    const xiaerSecond1 = comboDamage(
-      characterStats(xiaer, 1, 100, 'max'),
-      xiaer,
+    expect(shalleSecond2.multiplier).toBeCloseTo(1328.25, 4)
+    expect(shalleSecond2.fullMultiplier).toBeCloseTo(2052.75, 4)
+    expect(shalleSecond2.gradeBonusFlat).toBeCloseTo(420, 4)
+    expect(shalleSecond2.gradeBonusFactor).toBeCloseTo(1.15, 6)
+    expect(shalleSecond2.gradeBonusLabels).toEqual(['重击第二型追加连击', '重击第二型伤害倍率'])
+    const shalleSecond1 = comboDamage(
+      characterStats(shalle, 1, 100, 'max'),
+      shalle,
       100,
-      xiaerSecond,
+      shalleSecond,
       12,
       [],
       100,
       false,
       1,
     )
-    expect(xiaerSecond1.multiplier).toBeCloseTo(1155, 4)
-    expect(xiaerSecond1.fullMultiplier).toBeCloseTo(1785, 4)
-    expect(xiaerSecond1.gradeBonusFlat).toBeCloseTo(420, 4)
-    expect(xiaerSecond1.gradeBonusFactor).toBe(1)
-    expect(xiaerSecond.conditionals?.[0].value).toBe(210)
-    expect(xiaerSecond.conditionals?.[0].upgradedValue).toBe(630)
-    expect(xiaerSecond.conditionals?.[0].multiplierValues?.[0]).toBe(100)
-    expect(xiaerSecond.conditionals?.[0].multiplierValues?.at(-1)).toBe(210)
-    expect(xiaerSecond.conditionals?.[0].upgradedMultiplierValues?.[0]).toBe(300)
-    expect(xiaerSecond.conditionals?.[0].upgradedMultiplierValues?.at(-1)).toBe(630)
-    expect(xiaerSecond.gradeBonuses?.[0].multiplierValues?.[0]).toBe(200)
-    expect(xiaerSecond.gradeBonuses?.[0].display).toBe('flat')
-    const xiaerSecondLevel1 = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+    expect(shalleSecond1.multiplier).toBeCloseTo(1155, 4)
+    expect(shalleSecond1.fullMultiplier).toBeCloseTo(1785, 4)
+    expect(shalleSecond1.gradeBonusFlat).toBeCloseTo(420, 4)
+    expect(shalleSecond1.gradeBonusFactor).toBe(1)
+    expect(shalleSecond.conditionals?.[0].value).toBe(210)
+    expect(shalleSecond.conditionals?.[0].upgradedValue).toBe(630)
+    expect(shalleSecond.conditionals?.[0].multiplierValues?.[0]).toBe(100)
+    expect(shalleSecond.conditionals?.[0].multiplierValues?.at(-1)).toBe(210)
+    expect(shalleSecond.conditionals?.[0].upgradedMultiplierValues?.[0]).toBe(300)
+    expect(shalleSecond.conditionals?.[0].upgradedMultiplierValues?.at(-1)).toBe(630)
+    expect(shalleSecond.gradeBonuses?.[0].multiplierValues?.[0]).toBe(200)
+    expect(shalleSecond.gradeBonuses?.[0].display).toBe('flat')
+    const shalleSecondLevel1 = comboDamage(
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
-      xiaerSecond,
+      shalleSecond,
       1,
     )
-    expect(xiaerSecondLevel1.multiplier).toBe(350)
-    expect(xiaerSecondLevel1.fullMultiplier).toBe(650)
-    const xiaerSecondLevel7 = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+    expect(shalleSecondLevel1.multiplier).toBe(350)
+    expect(shalleSecondLevel1.fullMultiplier).toBe(650)
+    const shalleSecondLevel7 = comboDamage(
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
-      xiaerSecond,
+      shalleSecond,
       7,
     )
-    expect(xiaerSecondLevel7.multiplier).toBe(560)
-    expect(xiaerSecondLevel7.fullMultiplier).toBe(1040)
+    expect(shalleSecondLevel7.multiplier).toBe(560)
+    expect(shalleSecondLevel7.fullMultiplier).toBe(1040)
 
     expect(gradeMultiplierFactor(character('104001'), 6, '普攻')).toBeCloseTo(
       1 + 1094.1 / (1241.1 + 756 + 189 + 189),
@@ -782,7 +782,7 @@ describe('skill combos', () => {
     )
     expect(gradeMultiplierFactor(character('104001'), 5, '普攻')).toBe(1)
     expect(gradeMultiplierFactor(ruby, 6, '普攻')).toBeCloseTo(1 + 289.8 / 2121, 6)
-    expect(gradeMultiplierFactor(xiaer, 2, '重击')).toBeCloseTo(
+    expect(gradeMultiplierFactor(shalle, 2, '重击')).toBeCloseTo(
       (210 + (735 + 420) * 1.15) / 945,
       6,
     )
@@ -844,11 +844,11 @@ describe('skill combos', () => {
         .map((token) => token.text),
     ).toEqual(['×2'])
 
-    const xiaer = character('109002')
-    const second = (xiaer.combos ?? []).find((entry) => entry.id === '109002-heavy-second')!
+    const shalle = character('109002')
+    const second = (shalle.combos ?? []).find((entry) => entry.id === '109002-heavy-second')!
     const secondResult = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
       second,
       12,
@@ -857,8 +857,8 @@ describe('skill combos', () => {
       `(147% + 42%×4 + 420%) + 630% → ${formatPercentNumber(secondResult.fullFactors.ratio)}%`,
     )
     const secondAtGrade2 = comboDamage(
-      characterStats(xiaer, 2, 100, 'max'),
-      xiaer,
+      characterStats(shalle, 2, 100, 'max'),
+      shalle,
       100,
       second,
       12,
@@ -982,11 +982,11 @@ describe('skill combos', () => {
     const heavyDamage = comboDamage(pepeStats, pepe, 100, heavy, 12, [])
     expect(heavyDamage.fullDamage).toBeGreaterThan(heavyDamage.baseDamage)
 
-    const xiaer = character('109002')
+    const shalle = character('109002')
     const second = combo('109002', '第二型')
     const secondDamage = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
       second,
       12,
@@ -998,8 +998,8 @@ describe('skill combos', () => {
     expect(secondDamage.conditionals[0]).toContain('改为 +630%')
     expect(secondDamage.fullDamage).toBeGreaterThan(secondDamage.baseDamage)
     const secondLevel11 = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
       second,
       11,
@@ -1011,8 +1011,8 @@ describe('skill combos', () => {
     expect(secondLevel11.conditionals[0]).not.toContain('+210%')
     expect(secondLevel11.conditionals[0]).not.toContain('+630%')
     const secondLevel1 = comboDamage(
-      characterStats(xiaer, 0, 100, 'max'),
-      xiaer,
+      characterStats(shalle, 0, 100, 'max'),
+      shalle,
       100,
       second,
       1,
@@ -1038,10 +1038,10 @@ describe('skill combos', () => {
   })
 
   it('settles each consumed mark with its own element', () => {
-    const tushan = character('101010')
-    const tushanStats = characterStats(tushan, 0, 100, 'max')
+    const tushanXiaoyuXiaoyu = character('101010')
+    const tushanXiaoyuStats = characterStats(tushanXiaoyuXiaoyu, 0, 100, 'max')
     const ultimate = combo('101010', '世间缘')
-    const result = comboDamage(tushanStats, tushan, 100, ultimate, 12)
+    const result = comboDamage(tushanXiaoyuStats, tushanXiaoyuXiaoyu, 100, ultimate, 12)
     expect(result.markPlans).toHaveLength(1)
     expect(result.markPlan.map((part) => `${part.count}${part.element}`)).toEqual([
       '3风',
@@ -1208,8 +1208,8 @@ describe('optimizer', () => {
     ])
     expect(solved.solutions.length).toBeGreaterThan(0)
     for (const solution of solved.solutions) {
-      const lulu = solution.members.find((member) => member.characterId === '108002')
-      expect(lulu?.candidate.setBonuses.some((entry) => entry.pieces >= 4)).toBe(true)
+      const luruka = solution.members.find((member) => member.characterId === '108002')
+      expect(luruka?.candidate.setBonuses.some((entry) => entry.pieces >= 4)).toBe(true)
     }
     expect(
       solved.solutions.some((solution) => {
@@ -1398,9 +1398,9 @@ describe('optimizer', () => {
 
   it('applies support buffs to both damage dealers and the support', () => {
     const pepe = character('101008')
-    const hanyou = character('101003')
+    const hanYouyou = character('101003')
     const pepeRaw = characterStats(pepe, 6, 100, 'max')
-    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const hanYouyouRaw = characterStats(hanYouyou, 6, 100, 'max')
     const fake = (raw: Float64Array): Candidate =>
       ({ rawStats: Array.from(raw), score: 0 } as Candidate)
     const request = (id: string): OptimizeRequest => ({
@@ -1411,11 +1411,11 @@ describe('optimizer', () => {
       mode: 'max',
     })
     const solo =
-      scoreFast(pepeRaw, pepe, 100) + scoreFast(hanyouRaw, hanyou, 100)
+      scoreFast(pepeRaw, pepe, 100) + scoreFast(hanYouyouRaw, hanYouyou, 100)
     const team = teamDamage(
       [
         { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw) },
-        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw) },
+        { request: request(hanYouyou.id), character: hanYouyou, candidate: fake(hanYouyouRaw) },
       ],
       dataset,
     )
@@ -1425,9 +1425,9 @@ describe('optimizer', () => {
 
   it('uses the highest member level as the shared target', () => {
     const pepe = character('101008')
-    const hanyou = character('101003')
+    const hanYouyou = character('101003')
     const pepeRaw = characterStats(pepe, 6, 100, 'max')
-    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const hanYouyouRaw = characterStats(hanYouyou, 6, 100, 'max')
     const fake = (raw: Float64Array): Candidate =>
       ({ rawStats: Array.from(raw), score: 0 } as Candidate)
     const request = (
@@ -1445,7 +1445,7 @@ describe('optimizer', () => {
     const mixed = teamDamage(
       [
         { request: request(pepe.id, 60), character: pepe, candidate: fake(pepeRaw) },
-        { request: request(hanyou.id, 100), character: hanyou, candidate: fake(hanyouRaw) },
+        { request: request(hanYouyou.id, 100), character: hanYouyou, candidate: fake(hanYouyouRaw) },
       ],
       dataset,
     )
@@ -1453,9 +1453,9 @@ describe('optimizer', () => {
       [
         { request: request(pepe.id, 60, 100), character: pepe, candidate: fake(pepeRaw) },
         {
-          request: request(hanyou.id, 100, 100),
-          character: hanyou,
-          candidate: fake(hanyouRaw),
+          request: request(hanYouyou.id, 100, 100),
+          character: hanYouyou,
+          candidate: fake(hanYouyouRaw),
         },
       ],
       dataset,
@@ -1463,7 +1463,7 @@ describe('optimizer', () => {
     const allHigh = teamDamage(
       [
         { request: request(pepe.id, 100), character: pepe, candidate: fake(pepeRaw) },
-        { request: request(hanyou.id, 100), character: hanyou, candidate: fake(hanyouRaw) },
+        { request: request(hanYouyou.id, 100), character: hanYouyou, candidate: fake(hanYouyouRaw) },
       ],
       dataset,
     )
@@ -1473,9 +1473,9 @@ describe('optimizer', () => {
 
   it('does not stack the same party set from multiple members', () => {
     const pepe = character('101008')
-    const hanyou = character('101003')
+    const hanYouyou = character('101003')
     const pepeRaw = characterStats(pepe, 6, 100, 'max')
-    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const hanYouyouRaw = characterStats(hanYouyou, 6, 100, 'max')
     const request = (id: string): OptimizeRequest => ({
       characterId: id,
       grade: 6,
@@ -1489,14 +1489,14 @@ describe('optimizer', () => {
     const noSet = teamDamage(
       [
         { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, []) },
-        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+        { request: request(hanYouyou.id), character: hanYouyou, candidate: fake(hanYouyouRaw, []) },
       ],
       dataset,
     )
     const oneSet = teamDamage(
       [
         { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
-        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, []) },
+        { request: request(hanYouyou.id), character: hanYouyou, candidate: fake(hanYouyouRaw, []) },
       ],
       dataset,
     )
@@ -1504,7 +1504,7 @@ describe('optimizer', () => {
     const twoSets = teamDamage(
       [
         { request: request(pepe.id), character: pepe, candidate: fake(pepeRaw, setFour) },
-        { request: request(hanyou.id), character: hanyou, candidate: fake(hanyouRaw, setFour) },
+        { request: request(hanYouyou.id), character: hanYouyou, candidate: fake(hanYouyouRaw, setFour) },
       ],
       dataset,
     )
@@ -1543,9 +1543,9 @@ describe('optimizer', () => {
   })
 
   it('lists soul/set team effects and evaluates explicit thresholds', () => {
-    const lulu = character('108002')
-    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
-    const views = providedBuffViews(dataset, lulu, stats, {
+    const luruka = character('108002')
+    const stats = finalStats(characterStats(luruka, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, luruka, stats, {
       soulId: '10011',
       soulStar: 0,
       sets: [{ setId: '11', pieces: 4 }],
@@ -1561,7 +1561,7 @@ describe('optimizer', () => {
     expect(views.find((view) => view.label === '暴击率')?.maxValue).toBe('40%')
     expect(views.find((view) => view.label === '暴击伤害')?.value).toBe('30%')
     expect(views.find((view) => view.label === '暴击伤害')?.maxValue).toBe('30%')
-    const grade6Views = providedBuffViews(dataset, lulu, stats, {
+    const grade6Views = providedBuffViews(dataset, luruka, stats, {
       grade: 6,
       soulId: '10011',
       soulStar: 0,
@@ -1621,22 +1621,22 @@ describe('optimizer', () => {
       star4.find((view) => view.label === '防御穿透')?.value,
     ).toBe('15%')
 
-    const lulu = character('108002')
-    const luluStats = finalStats(characterStats(lulu, 6, 100, 'max'))
-    const lulu0 = providedBuffViews(dataset, lulu, luluStats, { grade: 0 })
-    expect(lulu0.some((view) => view.source.includes('祖灵啊'))).toBe(false)
+    const luruka = character('108002')
+    const lurukaStats = finalStats(characterStats(luruka, 6, 100, 'max'))
+    const luruka0 = providedBuffViews(dataset, luruka, lurukaStats, { grade: 0 })
+    expect(luruka0.some((view) => view.source.includes('祖灵啊'))).toBe(false)
     expect(
-      lulu0.find((view) => view.label === '敌方防御降低')?.source,
+      luruka0.find((view) => view.label === '敌方防御降低')?.source,
     ).toContain('流水之灵')
-    const lulu1 = providedBuffViews(dataset, lulu, luluStats, { grade: 1 })
-    const luluCrit = lulu1.find((view) => view.source.includes('祖灵啊'))
-    expect(luluCrit?.value).toBe('20%')
-    expect(luluCrit?.permanent).toBeFalsy()
-    const lulu6 = providedBuffViews(dataset, lulu, luluStats, { grade: 6 })
-    const luluDef = lulu6.find((view) => view.label === '敌方防御降低')
-    expect(luluDef?.value).toBe('20%')
-    expect(luluDef?.source).toContain('直到一切安宁')
-    expect(luluDef?.permanent).toBeFalsy()
+    const luruka1 = providedBuffViews(dataset, luruka, lurukaStats, { grade: 1 })
+    const lurukaCrit = luruka1.find((view) => view.source.includes('祖灵啊'))
+    expect(lurukaCrit?.value).toBe('20%')
+    expect(lurukaCrit?.permanent).toBeFalsy()
+    const luruka6 = providedBuffViews(dataset, luruka, lurukaStats, { grade: 6 })
+    const lurukaDef = luruka6.find((view) => view.label === '敌方防御降低')
+    expect(lurukaDef?.value).toBe('20%')
+    expect(lurukaDef?.source).toContain('直到一切安宁')
+    expect(lurukaDef?.permanent).toBeFalsy()
   })
 
   it('uses Lv11 skill values for hand-written support buffs', () => {
@@ -1656,12 +1656,12 @@ describe('optimizer', () => {
     expect(
       views('101014').find((view) => view.source.includes('深窟幽兰'))?.value,
     ).toBe('30%')
-    const lulu = character('108002')
-    const luluStats = finalStats(characterStats(lulu, 0, 100, 'max'))
-    const luluCrit = views('108002').find((view) => view.label === '暴击率')
-    const expectedCrit = 10 + Math.min(10, Math.floor(luluStats.hp / 1600)) + 20
-    expect(luluCrit?.value).toBe(`${expectedCrit}%`)
-    expect(luluCrit?.maxValue).toBe('40%')
+    const luruka = character('108002')
+    const lurukaStats = finalStats(characterStats(luruka, 0, 100, 'max'))
+    const lurukaCrit = views('108002').find((view) => view.label === '暴击率')
+    const expectedCrit = 10 + Math.min(10, Math.floor(lurukaStats.hp / 1600)) + 20
+    expect(lurukaCrit?.value).toBe(`${expectedCrit}%`)
+    expect(lurukaCrit?.maxValue).toBe('40%')
     expect(
       views('107002').find((view) => view.source.includes('荆棘'))?.value,
     ).toBe('20%')
@@ -2035,11 +2035,11 @@ describe('optimizer', () => {
   })
 
   it('models 璐璐卡 流水之灵 as a selectable heavy-attack defense reduction', () => {
-    const lulu = character('108002')
+    const luruka = character('108002')
     for (const grade of [0, 5]) {
-      const raw = characterStats(lulu, grade, 100, 'max')
+      const raw = characterStats(luruka, grade, 100, 'max')
       expect(raw[EXTRA.enemyDef]).toBe(0)
-      const views = providedBuffViews(dataset, lulu, finalStats(raw), { grade })
+      const views = providedBuffViews(dataset, luruka, finalStats(raw), { grade })
       const view = views.find((entry) => entry.source.includes('流水之灵'))
       expect(view?.label).toBe('敌方防御降低')
       expect(view?.value).toBe('20%')
@@ -2049,7 +2049,7 @@ describe('optimizer', () => {
 
       const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
       const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
-        characterId: lulu.id,
+        characterId: luruka.id,
         grade,
         soulId: null,
         level: 100,
@@ -2058,7 +2058,7 @@ describe('optimizer', () => {
         ...extra,
       })
       const damage = (extra: Partial<OptimizeRequest>) =>
-        teamDamage([{ request: request(extra), character: lulu, candidate }], dataset)
+        teamDamage([{ request: request(extra), character: luruka, candidate }], dataset)
       const baseline = damage({ includeConditionalBuffs: false })
       const selected = damage({
         includeConditionalBuffs: true,
@@ -2074,9 +2074,9 @@ describe('optimizer', () => {
     // 定弦6 的勇气之灵使用独立召唤物 310963 的减防元素 310963008；流水之灵
     // 的 TBuff 108002239 注入 108002235。两者 elementConfigId 不同、
     // mutuallyExclusiveId 均为 0，客户端不会互相 Cover，Percent 减防直接累加。
-    const raw6 = characterStats(lulu, 6, 100, 'max')
+    const raw6 = characterStats(luruka, 6, 100, 'max')
     expect(raw6[EXTRA.enemyDef]).toBeCloseTo(20, 6)
-    const views6 = providedBuffViews(dataset, lulu, finalStats(raw6), { grade: 6 })
+    const views6 = providedBuffViews(dataset, luruka, finalStats(raw6), { grade: 6 })
     const waterView6 = views6.find((entry) => entry.source.includes('流水之灵'))
     expect(waterView6?.value).toBe('20%')
     expect(waterView6?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
@@ -2090,7 +2090,7 @@ describe('optimizer', () => {
     expect(g6View?.key).toBeTruthy()
     const candidate6 = { rawStats: Array.from(raw6), soulId: null, score: 0 } as Candidate
     const request6 = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
-      characterId: lulu.id,
+      characterId: luruka.id,
       grade: 6,
       soulId: null,
       level: 100,
@@ -2099,7 +2099,7 @@ describe('optimizer', () => {
       ...extra,
     })
     const damage6 = (extra: Partial<OptimizeRequest>) =>
-      teamDamage([{ request: request6(extra), character: lulu, candidate: candidate6 }], dataset)
+      teamDamage([{ request: request6(extra), character: luruka, candidate: candidate6 }], dataset)
     const baseline6 = damage6({ includeConditionalBuffs: false })
     const selected6 = damage6({
       includeConditionalBuffs: true,
@@ -2118,29 +2118,29 @@ describe('optimizer', () => {
   })
 
   it('shows grade-bonus buff cards at the selected skill level', () => {
-    const xiaer = character('109002')
+    const shalle = character('109002')
     const maxBuffs = characterIntrinsicBuffs(
       dataset,
-      xiaer,
+      shalle,
       null,
       1,
       0,
       'max',
       false,
-      skillLevelsAtRank(xiaer, 100, 12),
+      skillLevelsAtRank(shalle, 100, 12),
     )
     expect(
       maxBuffs.find((buff) => buff.label === '重击第二型追加连击')?.value,
     ).toBe('400%')
     const lowBuffs = characterIntrinsicBuffs(
       dataset,
-      xiaer,
+      shalle,
       null,
       1,
       0,
       'max',
       false,
-      skillLevelsAtRank(xiaer, 100, 0),
+      skillLevelsAtRank(shalle, 100, 0),
     )
     expect(
       lowBuffs.find((buff) => buff.label === '重击第二型追加连击')?.value,
@@ -2167,8 +2167,8 @@ describe('optimizer', () => {
         mode: 'max',
       })
       const solved = solveTeam(dataset, [request('101008'), request('108002')])
-      const lulu = solved.members[1]
-      const split = lulu.result.candidates.find((candidate) => {
+      const luruka = solved.members[1]
+      const split = luruka.result.candidates.find((candidate) => {
         const mains = candidate.items.flatMap(({ item }) => item.main)
         const water = mains.filter(
           (main) => main.stat === '57' && main.value === 3600,
@@ -2277,13 +2277,13 @@ describe('buff tags', () => {
   })
 
   it('uses star-skill only when it is the sole trigger', () => {
-    const hanyou = character('101003')
-    const hanyouG6 = hanyou.grades
+    const hanYouyou = character('101003')
+    const hanYouyouG6 = hanYouyou.grades
       .find((grade) => grade.grade === 6)
       ?.effects?.find((item) => item.text?.includes('星决技命中'))
-    expect(hanyouG6).toBeDefined()
+    expect(hanYouyouG6).toBeDefined()
     expect(
-      classifyEffectTags(hanyouG6!, hanyou).map((tag) => [tag.kind, tag.label]),
+      classifyEffectTags(hanYouyouG6!, hanYouyou).map((tag) => [tag.kind, tag.label]),
     ).toEqual([['star-skill', '星决（24s）']])
     expect(labels('施放星决技后，全队攻击力提高10%，持续12秒')).toEqual(['星决（12s）'])
 
@@ -2295,10 +2295,10 @@ describe('buff tags', () => {
     // Multi-trigger buffs do not get the star tag: other trigger rules win.
     expect(classifyEffectTags(abiG6!, abi).map((tag) => tag.label)).toEqual(['条件'])
 
-    const misha = character('107002')
-    const mishaG6 = misha.grades.find((grade) => grade.grade === 6)?.effects?.[0]
-    expect(mishaG6).toBeDefined()
-    expect(classifyEffectTags(mishaG6!, misha).map((tag) => tag.label)).toEqual(['可永续'])
+    const metsa = character('107002')
+    const metsaG6 = metsa.grades.find((grade) => grade.grade === 6)?.effects?.[0]
+    expect(metsaG6).toBeDefined()
+    expect(classifyEffectTags(metsaG6!, metsa).map((tag) => tag.label)).toEqual(['可永续'])
 
     const tang = character('199008')
     const tangPassive = tang.passives
@@ -2318,7 +2318,7 @@ describe('buff tags', () => {
       const soulEntry = dataset.souls.find((item) => item.name === soulName)
       expect(soulEntry, soulName).toBeDefined()
       expect(
-        classifyEffectTags(soulEntry!.grades[0].effects[0], hanyou).map((tag) => tag.label),
+        classifyEffectTags(soulEntry!.grades[0].effects[0], hanYouyou).map((tag) => tag.label),
       ).toEqual(['条件'])
     }
   })
@@ -2510,15 +2510,15 @@ describe('conditional buff gating', () => {
   }, 30_000)
 
   it('gates hand-written team buffs and restores selected ones', () => {
-    const hanyou = character('101003')
-    const raw = characterStats(hanyou, 1, 100, 'max')
-    const views = providedBuffViews(dataset, hanyou, finalStats(raw), { grade: 1 })
+    const hanYouyou = character('101003')
+    const raw = characterStats(hanYouyou, 1, 100, 'max')
+    const views = providedBuffViews(dataset, hanYouyou, finalStats(raw), { grade: 1 })
     const vuln = views.find((view) => view.source.includes('谜图指向'))
     expect(vuln?.tags?.some((tag) => tag.kind === 'conditional')).toBe(true)
     expect(vuln?.key).toBeTruthy()
     const candidate = { rawStats: Array.from(raw), soulId: null, score: 0 } as Candidate
     const request = (extra: Partial<OptimizeRequest> = {}): OptimizeRequest => ({
-      characterId: hanyou.id,
+      characterId: hanYouyou.id,
       grade: 1,
       soulId: null,
       level: 100,
@@ -2526,7 +2526,7 @@ describe('conditional buff gating', () => {
       ...extra,
     })
     const damage = (extra: Partial<OptimizeRequest> = {}) =>
-      teamDamage([{ request: request(extra), character: hanyou, candidate }], dataset)
+      teamDamage([{ request: request(extra), character: hanYouyou, candidate }], dataset)
     const legacy = damage()
     const excluded = damage({ includeConditionalBuffs: false })
     const noneSelected = damage({ includeConditionalBuffs: true, fullCoverageBuffKeys: [] })
@@ -2906,9 +2906,9 @@ describe('stance break burst', () => {
 
   it('keeps break buffs listed while gating their team contribution', () => {
     const pepe = character('101008')
-    const hanyou = character('101003')
+    const hanYouyou = character('101003')
     const pepeRaw = characterStats(pepe, 6, 100, 'max')
-    const hanyouRaw = characterStats(hanyou, 6, 100, 'max')
+    const hanYouyouRaw = characterStats(hanYouyou, 6, 100, 'max')
     const fake = (raw: Float64Array, soulId: string | null = null): Candidate =>
       ({ rawStats: Array.from(raw), soulId, score: 0 } as Candidate)
     const request = (id: string, breakBurst = false): OptimizeRequest => ({
@@ -2928,9 +2928,9 @@ describe('stance break burst', () => {
             candidate: fake(pepeRaw),
           },
           {
-            request: request(hanyou.id, false),
-            character: hanyou,
-            candidate: fake(hanyouRaw, breakSoul ? '10238' : null),
+            request: request(hanYouyou.id, false),
+            character: hanYouyou,
+            candidate: fake(hanYouyouRaw, breakSoul ? '10238' : null),
           },
         ],
         dataset,
@@ -2938,7 +2938,7 @@ describe('stance break burst', () => {
     expect(damage(false, true)).toBeCloseTo(damage(false, false), 8)
     expect(damage(true, true)).toBeGreaterThan(damage(true, false))
 
-    const views = providedBuffViews(dataset, hanyou, finalStats(hanyouRaw), {
+    const views = providedBuffViews(dataset, hanYouyou, finalStats(hanYouyouRaw), {
       soulId: '10238',
       soulStar: 0,
     })
@@ -2970,9 +2970,9 @@ describe('three-stage panel', () => {
 
 describe('healing team set', () => {
   it('propagates the healed-target attack buff and marks it sustainable', () => {
-    const lulu = character('108002')
-    const stats = finalStats(characterStats(lulu, 6, 100, 'max'))
-    const views = providedBuffViews(dataset, lulu, stats, {
+    const luruka = character('108002')
+    const stats = finalStats(characterStats(luruka, 6, 100, 'max'))
+    const views = providedBuffViews(dataset, luruka, stats, {
       grade: 6,
       sets: [{ setId: '15', pieces: 4 }],
     })

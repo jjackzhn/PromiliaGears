@@ -245,7 +245,7 @@ export function classifyEffectTags(effect: Effect, character: Character): BuffTa
     tags.push(entranceTag(duration))
   } else if (leadingUnconditional(effect, text)) {
     // A leading standalone stat clause followed by a different triggered
-    // clause (e.g. Lulu G6 HP + target DEF down) is not a timed stat buff.
+    // clause (e.g. Luruka G6 HP + target DEF down) is not a timed stat buff.
     tags.push(ALWAYS_TAG)
   } else if (breakTrigger) {
     // Break effects show their raw duration instead of an uptime bucket; the

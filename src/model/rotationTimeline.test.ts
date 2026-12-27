@@ -76,8 +76,8 @@ describe('rotation timeline', () => {
       { startFrame: 1234, endFrame: 1291 },
     ])
 
-    // Yuan e says a switch does not interrupt it: Lulu e starts at 0 while
-    // Yuan's e still runs to frame 86 in the background.
+    // Minamoto Chiyo e says a switch does not interrupt it: Luruka e starts at 0 while
+    // Minamoto Chiyo's e still runs to frame 86 in the background.
     expect(result.switches).toEqual([1, 3, 9])
     expect(result.modes.full.actions[0]).toMatchObject({
       display: 'e',
@@ -91,7 +91,7 @@ describe('rotation timeline', () => {
       endFrame: 55,
     })
 
-    // Lulu's exit x is off-field: it is inserted but occupies zero frames.
+    // Luruka's exit x is off-field: it is inserted but occupies zero frames.
     expect(result.modes.full.actions[3]).toMatchObject({
       kind: 'x',
       autoX: true,
@@ -115,7 +115,7 @@ describe('rotation timeline', () => {
       cancelled: true,
       savedFrames: 23,
     })
-    // Derived z -> r at 96, r -> next derived z at 217, z -> Yuan x at 107.
+    // Derived z -> r at 96, r -> next derived z at 217, z -> Minamoto Chiyo x at 107.
     expect(result.modes.interrupt.actions[7]).toMatchObject({
       startFrame: 534,
       cancelled: true,
@@ -159,9 +159,9 @@ describe('rotation timeline', () => {
     })
   })
 
-  it('keeps Yuan current normal-attack stage through dodge, but not for others', () => {
-    const yuan = normalizeRotation(['104001'], 'aasa')
-    expect(yuan.actions.map((action) => action.display)).toEqual([
+  it('keeps Minamoto Chiyo current normal-attack stage through dodge, but not for others', () => {
+    const minamotoChiyo = normalizeRotation(['104001'], 'aasa')
+    expect(minamotoChiyo.actions.map((action) => action.display)).toEqual([
       'a1',
       'a2',
       's',
@@ -174,8 +174,8 @@ describe('rotation timeline', () => {
       's',
       'a1',
     ])
-    const lulu = normalizeRotation(['108002'], 'aasa')
-    expect(lulu.actions.map((action) => action.display)).toEqual([
+    const luruka = normalizeRotation(['108002'], 'aasa')
+    expect(luruka.actions.map((action) => action.display)).toEqual([
       'a1',
       'a2',
       's',
@@ -183,7 +183,7 @@ describe('rotation timeline', () => {
     ])
   })
 
-  it('starts Yuan normal chains at a3 after grade-gated e / full heavy / r', () => {
+  it('starts Minamoto Chiyo normal chains at a3 after grade-gated e / full heavy / r', () => {
     const displays = (notation: string, grades: number[]) =>
       normalizeRotation(['104001'], notation, grades).actions.map((action) => action.display)
 
@@ -213,7 +213,7 @@ describe('rotation timeline', () => {
     expect(() => normalizeRotation(PARTY, '|4')).toThrow(/超出编队/)
     expect(() => normalizeRotation(PARTY, '|3a2')).toThrow(/当前只能打出 a1/)
     expect(() => normalizeRotation(PARTY, '|3a4')).toThrow(/没有 a4/)
-    expect(() => normalizeRotation(PARTY, 'z3')).toThrow(/没有 z3/) // Yuan max is 2
+    expect(() => normalizeRotation(PARTY, 'z3')).toThrow(/没有 z3/) // Minamoto Chiyo max is 2
     expect(() => normalizeRotation(PARTY, 'q')).toThrow(/没有奇波特技/)
     expect(() => normalizeRotation(PARTY, 'e|')).toThrow(/必须紧跟单个数字/)
     expect(() => normalizeRotation(PARTY, 'e|3e3')).toThrow(/不接受段数数字/)
@@ -237,7 +237,7 @@ describe('rotation timeline', () => {
   })
 
   it('overlaps a switch after a switch-safe skill and keeps other switches sequential', () => {
-    // Nono e is switch-safe: Lulu z starts at Nono e's startFrame (118)
+    // Nono e is switch-safe: Luruka z starts at Nono e's startFrame (118)
     // while Nono e still finishes at 266 in the background.
     const safe = computeRotationTimelines(PARTY, '|2e|3z')
     expect(safe.normalized).toBe('|2 x e |3 z')
@@ -257,15 +257,15 @@ describe('rotation timeline', () => {
       endFrame: 323,
     })
 
-    // Lulu e is switch-safe too. Start on Lulu (no initial switch) so its e →
+    // Luruka e is switch-safe too. Start on Luruka (no initial switch) so its e →
     // switch occurs before any switch CD is running; its exit x and Nono's
     // entry x both start at the switch frame (0), so the loop occupies 118 f.
-    const lulu = computeRotationTimelines(['108002', '199003'], 'e|2')
-    expect(lulu.normalized).toBe('e x |2 x')
-    expect(lulu.switches).toEqual([1])
-    expect(lulu.modes.full.totalFrames).toBe(118)
+    const luruka = computeRotationTimelines(['108002', '199003'], 'e|2')
+    expect(luruka.normalized).toBe('e x |2 x')
+    expect(luruka.switches).toEqual([1])
+    expect(luruka.modes.full.totalFrames).toBe(118)
     expect(
-      lulu.modes.full.actions.map((action) => [
+      luruka.modes.full.actions.map((action) => [
         action.display,
         action.startFrame,
         action.endFrame,
@@ -276,7 +276,7 @@ describe('rotation timeline', () => {
       ['x', 0, 118],
     ])
 
-    // Nono r is NOT switch-safe. Lulu z starts after r finishes (372 in full;
+    // Nono r is NOT switch-safe. Luruka z starts after r finishes (372 in full;
     // r itself can still be cancelled by x to 104 in interrupt, then z starts
     // at 358). The stale r→z cancel window at 217 must not leak across slots.
     const unsafe = computeRotationTimelines(PARTY, '|2r|3z')
@@ -292,7 +292,7 @@ describe('rotation timeline', () => {
     })
 
     // Nono's first auto x starts at 0. 1645 frames later (after three e-r-z
-    // cycles) we switch to Yuan and back, so the second auto x is inserted.
+    // cycles) we switch to Minamoto Chiyo and back, so the second auto x is inserted.
     const cd = normalizeRotation(PARTY, '|2erzerzerz|1|2')
     expect(cd.normalized).toBe('|2 x e r z e r z e r z |1 x |2 x')
     expect(
@@ -321,7 +321,7 @@ describe('rotation timeline', () => {
     expect(computeRotationTimelines(['104001'], 'ssses').modes.full.totalFrames).toBe(206)
   })
 
-  it('keeps Yuan heavy damage when dodging after the independent-skill window', () => {
+  it('keeps Minamoto Chiyo heavy damage when dodging after the independent-skill window', () => {
     // 10400110 (z2): the independent-skill copy starts at frame 135.  The
     // final six keyframes (180..215) have independentUse=1, so dodging from
     // 135 onward cancels only the main skill; all heavy hits still land.
@@ -390,13 +390,13 @@ describe('rotation timeline', () => {
   })
 
   it('freezes the local clock during CullEntityTimeScale windows', () => {
-    const yuanR = computeRotationTimelines(['104001'], 'r')
-    expect(yuanR.modes.full.timeStopWindows).toEqual([
+    const minamotoChiyoR = computeRotationTimelines(['104001'], 'r')
+    expect(minamotoChiyoR.modes.full.timeStopWindows).toEqual([
       { startFrame: 0, endFrame: 95 },
       { startFrame: 146, endFrame: 203 },
     ])
-    expect(yuanR.modes.full.pausedFrames).toBe(152)
-    expect(yuanR.modes.full.gameFrames).toBe(144)
+    expect(minamotoChiyoR.modes.full.pausedFrames).toBe(152)
+    expect(minamotoChiyoR.modes.full.gameFrames).toBe(144)
 
     const nonoR = computeRotationTimelines(['199003'], 'r')
     expect(nonoR.modes.full.pausedFrames).toBe(75)
@@ -405,16 +405,16 @@ describe('rotation timeline', () => {
     expect(nonoX.modes.full.pausedFrames).toBe(32)
     expect(nonoX.modes.full.gameFrames).toBe(86)
 
-    const luluR = computeRotationTimelines(['108002'], 'r')
-    expect(luluR.modes.full.pausedFrames).toBe(162)
-    expect(luluR.modes.full.gameFrames).toBe(71)
-    const yuanX = computeRotationTimelines(['104001'], 'x')
-    expect(yuanX.modes.full.pausedFrames).toBe(60)
-    expect(yuanX.modes.full.gameFrames).toBe(99)
+    const lurukaR = computeRotationTimelines(['108002'], 'r')
+    expect(lurukaR.modes.full.pausedFrames).toBe(162)
+    expect(lurukaR.modes.full.gameFrames).toBe(71)
+    const minamotoChiyoX = computeRotationTimelines(['104001'], 'x')
+    expect(minamotoChiyoX.modes.full.pausedFrames).toBe(60)
+    expect(minamotoChiyoX.modes.full.gameFrames).toBe(99)
 
-    const yuanE = computeRotationTimelines(['104001'], 'e')
-    expect(yuanE.modes.full.pausedFrames).toBe(0)
-    expect(yuanE.modes.full.gameFrames).toBe(86)
+    const minamotoChiyoE = computeRotationTimelines(['104001'], 'e')
+    expect(minamotoChiyoE.modes.full.pausedFrames).toBe(0)
+    expect(minamotoChiyoE.modes.full.gameFrames).toBe(86)
   })
 
   it('covers every dataset character', () => {
@@ -583,31 +583,31 @@ describe('rotation timeline', () => {
 
     // 109002 夏儿: 勇毅 (8 s = 480 game frames) from e / r; z becomes 重击·第二型,
     // consumes 勇毅, and a bare a right after it starts at a5.
-    const xiaer = normalizeRotation(['109002'], 'e z a')
-    expect(xiaer.normalized).toBe('e z a5')
-    expect(xiaer.notes.join('\n')).toContain('重击·第二型')
-    expect(xiaer.actions[1]).toMatchObject({
+    const shalle = normalizeRotation(['109002'], 'e z a')
+    expect(shalle.normalized).toBe('e z a5')
+    expect(shalle.notes.join('\n')).toContain('重击·第二型')
+    expect(shalle.actions[1]).toMatchObject({
       form: '109002-heavy-second',
       control: '10900241#P1',
       duration: 251,
       lastHit: 70,
       ready: 103,
     })
-    expect(xiaer.actions[2]).toMatchObject({
+    expect(shalle.actions[2]).toMatchObject({
       kind: 'a',
       stage: 5,
       display: 'a5',
       control: '10900204',
     })
     // 投枪 consumed 勇毅, so another z in the same 8 s window is base heavy.
-    const xiaerConsumed = normalizeRotation(['109002'], 'e z z')
-    expect(xiaerConsumed.actions[2]).toMatchObject({
+    const shalleConsumed = normalizeRotation(['109002'], 'e z z')
+    expect(shalleConsumed.actions[2]).toMatchObject({
       control: '10900210',
       duration: 156,
       lastHit: 90,
       ready: 156,
     })
-    expect(xiaerConsumed.actions[2].form).toBeUndefined()
+    expect(shalleConsumed.actions[2].form).toBeUndefined()
     // The shortcut only changes one normal: a5 is followed by the sixth stage.
     expect(normalizeRotation(['109002'], 'e z a a').actions[3]).toMatchObject({
       kind: 'a',
@@ -615,9 +615,9 @@ describe('rotation timeline', () => {
     })
     expect(() => normalizeRotation(['109002'], 'e z a1')).toThrow(/只能直接接 a5/)
     // Three normal cycles (516 game frames) pass the 8 s window after e (91).
-    const xiaerExpired = normalizeRotation(['109002'], `e ${'a '.repeat(12)}z`)
-    expect(xiaerExpired.actions.at(-1)).toMatchObject({ control: '10900210' })
-    expect(xiaerExpired.actions.at(-1)?.form).toBeUndefined()
+    const shalleExpired = normalizeRotation(['109002'], `e ${'a '.repeat(12)}z`)
+    expect(shalleExpired.actions.at(-1)).toMatchObject({ control: '10900210' })
+    expect(shalleExpired.actions.at(-1)?.form).toBeUndefined()
     expect(normalizeRotation(['109002'], 'r z a').actions[1].form).toBe(
       '109002-heavy-second',
     )
@@ -683,8 +683,8 @@ describe('rotation timeline', () => {
     })
 
     // 101007 芃芃: a4 followed by z enters the derived heavy (10100705).
-    const peng = normalizeRotation(['101007'], 'a1 a2 a3 a4 z')
-    expect(peng.actions[4]).toMatchObject({
+    const pengpeng = normalizeRotation(['101007'], 'a1 a2 a3 a4 z')
+    expect(pengpeng.actions[4]).toMatchObject({
       form: '101007-heavy-derived',
       control: '10100705',
       stage: 1,
@@ -696,11 +696,11 @@ describe('rotation timeline', () => {
 
     // 101003 寒悠悠 has two charge stages sharing 10100310 timing; z/z2 select
     // the second (max) stage while z1 selects the first-stage multiplier.
-    const hanyouZ1 = normalizeRotation(['101003'], 'z1').actions[0]
-    const hanyouZ2 = normalizeRotation(['101003'], 'z2').actions[0]
-    const hanyouDefault = normalizeRotation(['101003'], 'z').actions[0]
-    expect(hanyouZ1).toMatchObject({ kind: 'z', stage: 1, control: '10100310' })
-    expect(hanyouZ2).toMatchObject({
+    const hanYouyouZ1 = normalizeRotation(['101003'], 'z1').actions[0]
+    const hanYouyouZ2 = normalizeRotation(['101003'], 'z2').actions[0]
+    const hanYouyouDefault = normalizeRotation(['101003'], 'z').actions[0]
+    expect(hanYouyouZ1).toMatchObject({ kind: 'z', stage: 1, control: '10100310' })
+    expect(hanYouyouZ2).toMatchObject({
       kind: 'z',
       stage: 2,
       control: '10100310',
@@ -708,7 +708,7 @@ describe('rotation timeline', () => {
       lastHit: 65,
       ready: 65,
     })
-    expect(hanyouDefault.stage).toBe(2)
+    expect(hanYouyouDefault.stage).toBe(2)
 
     // 108001 忒拉拉: while 炽腾 is active, z becomes the derived heavy
     // (10800110 P1); using it consumes the state.
@@ -726,8 +726,8 @@ describe('rotation timeline', () => {
     // 101010 涂山小玉: a5/e → special heavy; while 与君结缘 (r) is active
     // those become the enhanced special, while a plain z becomes enhanced
     // heavy. The special forms force the next bare a to a3.
-    const xiaoyuSpecial = normalizeRotation(['101010'], 'e z')
-    expect(xiaoyuSpecial.actions[1]).toMatchObject({
+    const tushanXiaoyuSpecial = normalizeRotation(['101010'], 'e z')
+    expect(tushanXiaoyuSpecial.actions[1]).toMatchObject({
       form: '101010-heavy-special',
       control: '10101042#P0',
       duration: 280,
@@ -864,38 +864,38 @@ describe('rotation timeline', () => {
 
   it('tracks the accelerated heavy state on every z stage after e / r / a5 / a3', () => {
     // 璐璐卡: e or a3 opens the accelerated state for z2 as well as z3.
-    const luluZ2 = normalizeRotation(['108002'], 'z2').actions[0]
-    expect(luluZ2).toMatchObject({ control: '10800210#2', stage: 2 })
-    expect(luluZ2.fastHeavy).toBeUndefined()
-    const luluEZ2 = normalizeRotation(['108002'], 'e z2').actions[1]
-    expect(luluEZ2).toMatchObject({
+    const lurukaZ2 = normalizeRotation(['108002'], 'z2').actions[0]
+    expect(lurukaZ2).toMatchObject({ control: '10800210#2', stage: 2 })
+    expect(lurukaZ2.fastHeavy).toBeUndefined()
+    const lurukaEZ2 = normalizeRotation(['108002'], 'e z2').actions[1]
+    expect(lurukaEZ2).toMatchObject({
       control: '10800210#2',
       stage: 2,
       fastHeavy: true,
       notes: ['条件允许的快速蓄力重击'],
     })
-    const luluA3Z2 = normalizeRotation(['108002'], 'a1 a2 a3 z2').actions[3]
-    expect(luluA3Z2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
-    const luluEZ3 = normalizeRotation(['108002'], 'e z3').actions[1]
-    expect(luluEZ3).toMatchObject({
+    const lurukaA3Z2 = normalizeRotation(['108002'], 'a1 a2 a3 z2').actions[3]
+    expect(lurukaA3Z2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
+    const lurukaEZ3 = normalizeRotation(['108002'], 'e z3').actions[1]
+    expect(lurukaEZ3).toMatchObject({
       control: '10800210#4',
       stage: 3,
       fastHeavy: true,
     })
     expect(normalizeRotation(['108002'], 'z3').actions[0].fastHeavy).toBeUndefined()
     // dodge keeps the state; the next z consumes it.
-    const luluESZ2 = normalizeRotation(['108002'], 'e s z2').actions[2]
-    expect(luluESZ2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
-    const luluEZ3Z2 = normalizeRotation(['108002'], 'e z3 z2').actions[2]
-    expect(luluEZ3Z2.fastHeavy).toBeUndefined()
+    const lurukaESZ2 = normalizeRotation(['108002'], 'e s z2').actions[2]
+    expect(lurukaESZ2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
+    const lurukaEZ3Z2 = normalizeRotation(['108002'], 'e z3 z2').actions[2]
+    expect(lurukaEZ3Z2.fastHeavy).toBeUndefined()
 
     // 源千代: acceleration applies to all stages; z1's fast entry has the
     // same control/timing as its normal entry.
-    const yuanZ1 = normalizeRotation(['104001'], 'e z1').actions[1]
-    expect(yuanZ1).toMatchObject({ control: '104001101', fastHeavy: true })
+    const minamotoChiyoZ1 = normalizeRotation(['104001'], 'e z1').actions[1]
+    expect(minamotoChiyoZ1).toMatchObject({ control: '104001101', fastHeavy: true })
     expect(normalizeRotation(['104001'], 'z1').actions[0].fastHeavy).toBeUndefined()
-    const yuanFastZ2 = normalizeRotation(['104001'], 'e z2').actions[1]
-    expect(yuanFastZ2).toMatchObject({ control: '104001103', fastHeavy: true })
+    const minamotoChiyoFastZ2 = normalizeRotation(['104001'], 'e z2').actions[1]
+    expect(minamotoChiyoFastZ2).toMatchObject({ control: '104001103', fastHeavy: true })
     expect(normalizeRotation(['104001'], 'z2').actions[0].control).toBe('10400110')
   })
 })

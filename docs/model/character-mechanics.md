@@ -6,32 +6,34 @@
 
 ## 角色目录
 
-| 角色 | 角色 ID | 主/副元素 | 职业 |
-| --- | --- | --- | --- |
-| [寒悠悠](characters/101003.md) | 101003 | 火 / 木 | 增幅 |
-| [芃芃](characters/101007.md) | 101007 | 火 / 地 | 增幅 |
-| [佩佩](characters/101008.md) | 101008 | 地 / 光 | 爆发 |
-| [涂山小玉](characters/101010.md) | 101010 | 风 / 光 | 猛攻 |
-| [兰香子](characters/101014.md) | 101014 | 冰 / 暗 | 增幅 |
-| [莉莉](characters/102001.md) | 102001 | 风 | 增幅 |
-| [红宝石](characters/103002.md) | 103002 | 火 / 雷 | 猛攻 |
-| [源千代](characters/104001.md) | 104001 | 暗 | 爆发 |
-| [西芙莉雅](characters/107001.md) | 107001 | 风 / 木 | 猛攻 |
-| [米砂](characters/107002.md) | 107002 | 木 / 风 | 赋予 |
-| [阿比](characters/107003.md) | 107003 | 水 / 木 | 破坏 |
-| [忒拉拉](characters/108001.md) | 108001 | 火 / 风 | 猛攻 |
-| [璐璐卡](characters/108002.md) | 108002 | 水 / 冰 | 赋予 |
-| [米蒂](characters/108003.md) | 108003 | 雷 | 增幅 |
-| [卡塔露](characters/108005.md) | 108005 | 地 / 火 | 赋予 |
-| [末音](characters/109001.md) | 109001 | 雷 / 风 | 猛攻 |
-| [夏儿](characters/109002.md) | 109002 | 水 / 光 | 爆发 |
-| [法兰塔](characters/111001.md) | 111001 | 风 / 雷 | 破坏 |
-| [姬瑟贝露](characters/112001.md) | 112001 | 雷 / 暗 | 破坏 |
-| [艾妮丝](characters/112002.md) | 112002 | 光 / 地 | 赋予 |
-| [星临者（女）](characters/199001.md) | 199001 | 无 | 增幅 |
-| [星临者（男）](characters/199002.md) | 199002 | 无 | 增幅 |
-| [诺诺](characters/199003.md) | 199003 | 地 | 破坏 |
-| [枫糖](characters/199008.md) | 199008 | 光 / 木 | 增幅 |
+| 角色 | 英文名 | 角色 ID | 主/副元素 | 职业 |
+| --- | --- | --- | --- | --- |
+| [寒悠悠](characters/101003.md) | HAN YOUYOU | 101003 | 火 / 木 | 增幅 |
+| [芃芃](characters/101007.md) | PENGPENG | 101007 | 火 / 地 | 增幅 |
+| [佩佩](characters/101008.md) | PEIPEI | 101008 | 地 / 光 | 爆发 |
+| [涂山小玉](characters/101010.md) | TUSHAN XIAOYU | 101010 | 风 / 光 | 猛攻 |
+| [兰香子](characters/101014.md) | LAN XIANGZI | 101014 | 冰 / 暗 | 增幅 |
+| [莉莉](characters/102001.md) | LILY | 102001 | 风 | 增幅 |
+| [红宝石](characters/103002.md) | RUBY | 103002 | 火 / 雷 | 猛攻 |
+| [源千代](characters/104001.md) | MINAMOTO CHIYO | 104001 | 暗 | 爆发 |
+| [西芙莉雅](characters/107001.md) | SYMPHORIA | 107001 | 风 / 木 | 猛攻 |
+| [米砂](characters/107002.md) | METSA | 107002 | 木 / 风 | 赋予 |
+| [阿比](characters/107003.md) | ABBY | 107003 | 水 / 木 | 破坏 |
+| [忒拉拉](characters/108001.md) | TERARA | 108001 | 火 / 风 | 猛攻 |
+| [璐璐卡](characters/108002.md) | LURUKA | 108002 | 水 / 冰 | 赋予 |
+| [米蒂](characters/108003.md) | MITTY | 108003 | 雷 | 增幅 |
+| [卡塔露](characters/108005.md) | KATALUA | 108005 | 地 / 火 | 赋予 |
+| [末音](characters/109001.md) | MORWYN | 109001 | 雷 / 风 | 猛攻 |
+| [夏儿](characters/109002.md) | SHALLE | 109002 | 水 / 光 | 爆发 |
+| [法兰塔](characters/111001.md) | FARIDAH | 111001 | 风 / 雷 | 破坏 |
+| [姬瑟贝露](characters/112001.md) | CATHBELLE | 112001 | 雷 / 暗 | 破坏 |
+| [艾妮丝](characters/112002.md) | ANAIS | 112002 | 光 / 地 | 赋予 |
+| [星临者（女）](characters/199001.md) | STARBORN | 199001 | 无 | 增幅 |
+| [星临者（男）](characters/199002.md) | STARBORN | 199002 | 无 | 增幅 |
+| [诺诺](characters/199003.md) | NONO | 199003 | 地 | 破坏 |
+| [枫糖](characters/199008.md) | MAPLE | 199008 | 光 / 木 | 增幅 |
+
+文档与代码引用角色英文名时使用上表拼写，大小写不限；代码标识符使用对应驼峰形式（如 `minamotoChiyo`、`luruka`、`shalle`）。
 
 ## 团队机制
 

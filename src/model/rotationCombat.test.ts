@@ -34,19 +34,19 @@ describe('rotation combat', () => {
       return rotationActionResources(actions, [character], [6])
     }
 
-    const hanyouyou = resourcesFor('101003', 'e s e')
-    expect(hanyouyou[0].marks).toEqual([{ element: '火', before: 0, after: 1, delta: 1 }])
-    expect(hanyouyou[1].marks).toEqual([{ element: '火', before: 1, after: 1, delta: 0 }])
-    expect(hanyouyou[2].marks).toEqual([{ element: '火', before: 1, after: 2, delta: 1 }])
+    const hanYouyou = resourcesFor('101003', 'e s e')
+    expect(hanYouyou[0].marks).toEqual([{ element: '火', before: 0, after: 1, delta: 1 }])
+    expect(hanYouyou[1].marks).toEqual([{ element: '火', before: 1, after: 1, delta: 0 }])
+    expect(hanYouyou[2].marks).toEqual([{ element: '火', before: 1, after: 2, delta: 1 }])
 
-    const jisebeilu = resourcesFor('112001', 'e')
-    expect(jisebeilu[0].marks).toEqual([
+    const cathbelle = resourcesFor('112001', 'e')
+    expect(cathbelle[0].marks).toEqual([
       { element: '雷', before: 0, after: 1, delta: 1 },
       { element: '暗', before: 0, after: 1, delta: 1 },
     ])
 
-    const xiaoyu = resourcesFor('101010', 'a1 a2 a3 a4 a5')
-    expect(xiaoyu[4].marks).toContainEqual({
+    const tushanXiaoyuXiaoyu = resourcesFor('101010', 'a1 a2 a3 a4 a5')
+    expect(tushanXiaoyuXiaoyu[4].marks).toContainEqual({
       element: '风',
       before: 0,
       after: 1,
@@ -58,10 +58,10 @@ describe('rotation combat', () => {
     expect(ruby[1].marks).toContainEqual({ element: '火', before: 1, after: 0, delta: -1 })
     expect(ruby[1]).toMatchObject({ overloadCount: 1, overloadElement: '火' })
 
-    const misa = resourcesFor('107002', 'r')
-    expect(misa[0].marks).toContainEqual({ element: '木', before: 0, after: 0, delta: 0 })
-    expect(misa[0].marks).toContainEqual({ element: '风', before: 0, after: 1, delta: 1 })
-    expect(misa[0]).toMatchObject({ overloadCount: 1, overloadElement: '木' })
+    const metsa = resourcesFor('107002', 'r')
+    expect(metsa[0].marks).toContainEqual({ element: '木', before: 0, after: 0, delta: 0 })
+    expect(metsa[0].marks).toContainEqual({ element: '风', before: 0, after: 1, delta: 1 })
+    expect(metsa[0]).toMatchObject({ overloadCount: 1, overloadElement: '木' })
 
     const anis = resourcesFor('112002', 'e r')
     expect(anis[0].marks).toContainEqual({ element: '光', before: 0, after: 1, delta: 1 })
@@ -168,7 +168,7 @@ describe('rotation combat', () => {
     expect(withBreak.modes.full.actions[3].breakCoverage).toBe(0)
     expect(withBreak.modes.full.actions[4].breakCoverage).toBe(1)
     expect(withBreak.modes.full.actions[8].breakCoverage).toBe(1)
-    // Yuan's auto x has nine segments with multipliers [40, 20×8]; the break
+    // Minamoto Chiyo's auto x has nine segments with multipliers [40, 20×8]; the break
     // window covers the first three (80 of 200), i.e. 40% by multiplier. The
     // old action-level window share was 0.5849.
     expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.4, 8)
@@ -259,7 +259,7 @@ describe('rotation combat', () => {
     }
   }, 120_000)
 
-  it('tracks Yuan embers and partial ghost-hand copies', () => {
+  it('tracks Minamoto Chiyo embers and partial ghost-hand copies', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
     const result = computeRotationCombat(dataset, members, 'eaaaa')
@@ -281,7 +281,7 @@ describe('rotation combat', () => {
     expect(actions[4]).toMatchObject({ display: 'a1', ghostCount: 0, emberSpent: 0 })
   }, 120_000)
 
-  it('tracks Lulu water/ice marks and overload choices', () => {
+  it('tracks Luruka water/ice marks and overload choices', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
     const result = computeRotationCombat(dataset, members, '|3z3 r')
@@ -444,7 +444,7 @@ describe('rotation combat', () => {
     expect(result.modes.full.actions[2].notes).toContain('超限：地 ×1（消耗 2 枚）')
   }, 120_000)
 
-  it('keeps Yuan heavy damage when dodging after the independent-skill window', () => {
+  it('keeps Minamoto Chiyo heavy damage when dodging after the independent-skill window', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
 
@@ -547,40 +547,40 @@ describe('rotation combat', () => {
 
     // 101007 芃芃: a4 → z uses the derived heavy 10100705 and the synthetic
     // 357% combo scaled from the base heavy at every level.
-    const peng = computeRotationCombat(dataset, membersOf('101007'), 'a1 a2 a3 a4 z')
-    const pengZ = peng.modes.full.actions.at(-1)!
-    expect(pengZ).toMatchObject({
+    const pengpeng = computeRotationCombat(dataset, membersOf('101007'), 'a1 a2 a3 a4 z')
+    const pengpengZ = pengpeng.modes.full.actions.at(-1)!
+    expect(pengpengZ).toMatchObject({
       form: '101007-heavy-derived',
       control: '10100705',
       duration: 346,
       lastHit: 54,
       ready: 86,
     })
-    expect(comboOf('101007', pengZ)).toBe('101007-heavy-derived')
-    const pengBase = computeRotationCombat(dataset, membersOf('101007'), 'a1 z')
+    expect(comboOf('101007', pengpengZ)).toBe('101007-heavy-derived')
+    const pengpengBase = computeRotationCombat(dataset, membersOf('101007'), 'a1 z')
       .modes.full.actions[1]
-    expect(comboOf('101007', pengBase)).toBe('101007-heavy')
-    expect(pengZ.damage).toBeGreaterThan(pengBase.damage)
+    expect(comboOf('101007', pengpengBase)).toBe('101007-heavy')
+    expect(pengpengZ.damage).toBeGreaterThan(pengpengBase.damage)
 
     // 101003 寒悠悠: both charge stages share the 10100310 timing, but the
     // actual multiplier audit gives 126% (4 hit) / 189% (6 hit).
-    const hanyou = computeRotationCombat(dataset, membersOf('101003'), 'z1 z2')
-    const [hanyouZ1, hanyouZ2] = hanyou.modes.full.actions
-    expect(hanyouZ1).toMatchObject({ stage: 1, control: '10100310', duration: 248 })
-    expect(hanyouZ2).toMatchObject({ stage: 2, control: '10100310', duration: 248 })
-    expect(comboOf('101003', hanyouZ1)).toBe('101003-heavy-1')
-    expect(comboOf('101003', hanyouZ2)).toBe('101003-heavy-2')
-    expect(hanyouZ2.damage).toBeGreaterThan(hanyouZ1.damage * 1.4)
+    const hanYouyou = computeRotationCombat(dataset, membersOf('101003'), 'z1 z2')
+    const [hanYouyouZ1, hanYouyouZ2] = hanYouyou.modes.full.actions
+    expect(hanYouyouZ1).toMatchObject({ stage: 1, control: '10100310', duration: 248 })
+    expect(hanYouyouZ2).toMatchObject({ stage: 2, control: '10100310', duration: 248 })
+    expect(comboOf('101003', hanYouyouZ1)).toBe('101003-heavy-1')
+    expect(comboOf('101003', hanYouyouZ2)).toBe('101003-heavy-2')
+    expect(hanYouyouZ2.damage).toBeGreaterThan(hanYouyouZ1.damage * 1.4)
     // 101003 e applies 焰火 for 10 s; the next z also detonates it for 5×32%.
-    const hanyouPlain = computeRotationCombat(dataset, membersOf('101003'), 'z1')
+    const hanYouyouPlain = computeRotationCombat(dataset, membersOf('101003'), 'z1')
       .modes.full.actions[0]
-    const hanyouFire = computeRotationCombat(dataset, membersOf('101003'), 'e z1')
+    const hanYouyouFire = computeRotationCombat(dataset, membersOf('101003'), 'e z1')
       .modes.full.actions
-    expect(hanyouPlain.stateDamage).toBe(0)
-    expect(hanyouFire[0].states?.['焰火']).toBeGreaterThan(0)
-    expect(hanyouFire[1].stateDamage).toBeGreaterThan(0)
-    expect(hanyouFire[1].damage).toBeGreaterThan(hanyouPlain.damage)
-    expect(hanyouFire[1].notes).toContain('焰火引爆（5×32%）')
+    expect(hanYouyouPlain.stateDamage).toBe(0)
+    expect(hanYouyouFire[0].states?.['焰火']).toBeGreaterThan(0)
+    expect(hanYouyouFire[1].stateDamage).toBeGreaterThan(0)
+    expect(hanYouyouFire[1].damage).toBeGreaterThan(hanYouyouPlain.damage)
+    expect(hanYouyouFire[1].notes).toContain('焰火引爆（5×32%）')
 
     // 108001 忒拉拉: e opens 炽腾 and z becomes the P1 derived heavy with a
     // synthetic 756% combo scaled from 108001-heavy.
@@ -601,29 +601,29 @@ describe('rotation combat', () => {
 
     // 101010 涂山小玉: special heavy remains a scaled 336% approximation;
     // its enhanced special / enhanced forms use exact client multipliers.
-    const xiaoyuSpecial = computeRotationCombat(dataset, membersOf('101010'), 'e z')
+    const tushanXiaoyuSpecial = computeRotationCombat(dataset, membersOf('101010'), 'e z')
       .modes.full.actions[1]
-    expect(xiaoyuSpecial).toMatchObject({
+    expect(tushanXiaoyuSpecial).toMatchObject({
       form: '101010-heavy-special',
       control: '10101042#P0',
       duration: 280,
     })
-    expect(comboOf('101010', xiaoyuSpecial)).toBe('101010-heavy-special')
-    const xiaoyuEnhanced = computeRotationCombat(dataset, membersOf('101010'), 'r z')
+    expect(comboOf('101010', tushanXiaoyuSpecial)).toBe('101010-heavy-special')
+    const tushanXiaoyuEnhanced = computeRotationCombat(dataset, membersOf('101010'), 'r z')
       .modes.full.actions[1]
-    expect(xiaoyuEnhanced).toMatchObject({
+    expect(tushanXiaoyuEnhanced).toMatchObject({
       form: '101010-heavy-special-enhanced',
       control: '10101042#P1',
       duration: 205,
       lastHit: 61,
       ready: 61,
     })
-    expect(comboOf('101010', xiaoyuEnhanced)).toBe('101010-heavy-special-enhanced')
-    const xiaoyuBase = computeRotationCombat(dataset, membersOf('101010'), 'z')
+    expect(comboOf('101010', tushanXiaoyuEnhanced)).toBe('101010-heavy-special-enhanced')
+    const tushanXiaoyuBase = computeRotationCombat(dataset, membersOf('101010'), 'z')
       .modes.full.actions[0]
-    expect(comboOf('101010', xiaoyuBase)).toBe('101010-heavy')
-    expect(xiaoyuSpecial.damage).toBeGreaterThan(xiaoyuBase.damage)
-    expect(xiaoyuEnhanced.damage).toBeGreaterThan(xiaoyuSpecial.damage)
+    expect(comboOf('101010', tushanXiaoyuBase)).toBe('101010-heavy')
+    expect(tushanXiaoyuSpecial.damage).toBeGreaterThan(tushanXiaoyuBase.damage)
+    expect(tushanXiaoyuEnhanced.damage).toBeGreaterThan(tushanXiaoyuSpecial.damage)
 
     // 112001 姬瑟贝露: e → z uses heavy type2 (410% scaled), r → z uses
     // type3 (609% scaled), both from the 128.1% base heavy.
@@ -766,23 +766,23 @@ describe('rotation combat', () => {
     expect(meetiPlainZ3.notes).not.toContain('蓄电·额外2箭（2×12×16.8% 近似）')
 
     // 107001 西芙莉雅: the heavy that clears the 4th 绽放 stack adds 168% wood.
-    const xifuliya = computeRotationCombat(
+    const symphoria = computeRotationCombat(
       dataset,
       membersOf('107001'),
       'a1 a2 a3 a1 a2 a3 z z z',
     ).modes.full.actions
     // Every heavy also carries Lumi's 53% response (stateDamage > 0); the
     // extra 168% bloom note only appears when the 4th stack is cleared.
-    expect(xifuliya[6].notes).not.toContain('绽放爆发（168% 木伤）')
-    expect(xifuliya[7].notes).not.toContain('绽放爆发（168% 木伤）')
-    expect(xifuliya[8].stateDamage).toBeGreaterThan(0)
-    expect(xifuliya[8].notes).toContain('绽放爆发（168% 木伤）')
-    expect(xifuliya[8].notes).toContain('露米·重击响应（53%）')
-    expect(xifuliya[8].stateDamage).toBeGreaterThan(xifuliya[7].stateDamage)
-    const xifuliyaE = computeRotationCombat(dataset, membersOf('107001'), 'e')
+    expect(symphoria[6].notes).not.toContain('绽放爆发（168% 木伤）')
+    expect(symphoria[7].notes).not.toContain('绽放爆发（168% 木伤）')
+    expect(symphoria[8].stateDamage).toBeGreaterThan(0)
+    expect(symphoria[8].notes).toContain('绽放爆发（168% 木伤）')
+    expect(symphoria[8].notes).toContain('露米·重击响应（53%）')
+    expect(symphoria[8].stateDamage).toBeGreaterThan(symphoria[7].stateDamage)
+    const symphoriaE = computeRotationCombat(dataset, membersOf('107001'), 'e')
       .modes.full.actions[0]
-    expect(xifuliyaE.stateDamage).toBeGreaterThan(0)
-    expect(xifuliyaE.notes).toContain('露米·星鸣技响应（252%）')
+    expect(symphoriaE.stateDamage).toBeGreaterThan(0)
+    expect(symphoriaE.notes).toContain('露米·星鸣技响应（252%）')
 
     // 199008 枫糖: r creates a 10 s array (10 × 20% light) counted as one
     // synthetic state damage bundle on the r action.
@@ -792,39 +792,39 @@ describe('rotation combat', () => {
     expect(fengtangR.notes).toContain('法阵（10×20% 光伤）')
 
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
-    const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
-    const xiaerZ = xiaer.modes.full.actions[1]
-    expect(xiaer.modes.full.actions[2]).toMatchObject({
+    const shalle = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
+    const shalleZ = shalle.modes.full.actions[1]
+    expect(shalle.modes.full.actions[2]).toMatchObject({
       kind: 'a',
       stage: 5,
       control: '10900204',
     })
-    expect(xiaerZ).toMatchObject({
+    expect(shalleZ).toMatchObject({
       form: '109002-heavy-second',
       startFrame: 91,
       endFrame: 194,
     })
-    expect(comboOf('109002', xiaerZ)).toBe('109002-heavy-second')
-    const xiaerBase = computeRotationCombat(dataset, membersOf('109002'), 'z')
+    expect(comboOf('109002', shalleZ)).toBe('109002-heavy-second')
+    const shalleBase = computeRotationCombat(dataset, membersOf('109002'), 'z')
       .modes.full.actions[0]
-    expect(comboOf('109002', xiaerBase)).toBe('109002-heavy')
-    expect(xiaerZ.damage).toBeGreaterThan(xiaerBase.damage)
+    expect(comboOf('109002', shalleBase)).toBe('109002-heavy')
+    expect(shalleZ.damage).toBeGreaterThan(shalleBase.damage)
     // The form does not invent marks or overload: e grants no mark and the
     // 投枪 has no spend rule, so its resource state equals the base heavy's.
-    expect(xiaerZ.marks).toEqual(xiaerBase.marks)
-    expect(xiaerZ.overloadCount).toBe(xiaerBase.overloadCount)
+    expect(shalleZ.marks).toEqual(shalleBase.marks)
+    expect(shalleZ.overloadCount).toBe(shalleBase.overloadCount)
   }, 120_000)
 
   it('replays 寒悠悠 灼灼 and 星决·沐星雨 as timed overload strength', () => {
     const members = (ids: string[]) => solveTeam(dataset, ids.map(request)).solutions[0].members
-    const luluR = (notation: string) => {
+    const lurukaR = (notation: string) => {
       const actions = computeRotationCombat(dataset, members(['101003', '108002']), notation)
         .modes.full.actions
       return actions.filter((action) => action.slotIndex === 1 && action.kind === 'r').pop()!
     }
-    const base = luluR('|2 x e z2 r')
-    const oneStack = luluR('e z2 |2 x e z2 r')
-    const withStar = luluR('r |2 x e z2 r')
+    const base = lurukaR('|2 x e z2 r')
+    const oneStack = lurukaR('e z2 |2 x e z2 r')
+    const withStar = lurukaR('r |2 x e z2 r')
     expect(base.overloadDamage).toBeCloseTo(3246.249, 3)
     expect(oneStack.overloadDamage).toBeCloseTo(3337.636, 3)
     expect(withStar.overloadDamage).toBeCloseTo(3977.347, 3)

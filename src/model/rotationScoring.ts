@@ -154,7 +154,7 @@ function buildRotation(
         conditionalMultiplier(combo, resource?.marks, skillLevel)
       addWeight(buckets, combo, weight, fallbackElements)
 
-      // Yuan's ghost copies sit on normal stages 3/4/5 and consume ember.
+      // Minamoto Chiyo's ghost copies sit on normal stages 3/4/5 and consume ember.
       const ghost = action.kind === 'a' && action.stage ? combos.ghost[action.stage - 3] : undefined
       if (ghost && resource && resource.ghostCount > 0) {
         const copies = GHOST_COPIES[action.stage as number] ?? 1
@@ -234,7 +234,7 @@ function buildRotation(
  *
  * The returned Character objects replace `rotation` with weights derived from
  * the actual loop multipliers (including per-action grade bonuses and the
- * existing Yuan/Nono/Lulu resource simulation) and clear `combos` so the
+ * existing Minamoto Chiyo/Nono/Luruka resource simulation) and clear `combos` so the
  * legacy category-level grade factor is not applied twice. All other fields
  * are preserved. Scoring code uses these clones; skill details keep using the
  * original dataset characters.

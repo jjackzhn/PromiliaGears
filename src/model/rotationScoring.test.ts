@@ -49,9 +49,9 @@ describe('custom rotation scoring', () => {
       '星鸣技',
     ])
     expect(rotation.components.reduce((sum, component) => sum + component.share, 0)).toBeCloseTo(1, 10)
-    const yuan = dataset.characters.find((character) => character.id === '104001')!
-    const eCombo = yuan.combos?.find((combo) => combo.category === '星鸣技')!
-    const level = comboSkillLevel(skillLevelsAtRank(yuan, 100, 12), '星鸣技')
+    const minamotoChiyo = dataset.characters.find((character) => character.id === '104001')!
+    const eCombo = minamotoChiyo.combos?.find((combo) => combo.category === '星鸣技')!
+    const level = comboSkillLevel(skillLevelsAtRank(minamotoChiyo, 100, 12), '星鸣技')
     const gradeZero = buildCustomRotationCharacters(dataset, [request('104001', 0)], 'e')[0].rotation
     expect(gradeZero.nominal).toBeCloseTo(eCombo.multipliers[level - 1], 8)
     expect(gradeZero.nominal).not.toBe(3000)
@@ -122,10 +122,10 @@ describe('custom rotation scoring', () => {
     // 109002: e -> 勇毅 -> z is 重击·第二型 (735% vs 210%). No 2-mark
     // condition is active here, so the conditional upgrade stays off.
     // Grade 6 adds G1's flat +420% at Lv12 and G2's x1.15 factor.
-    const xiaerBase = nominal('109002', 'z')
-    const xiaerForm = nominal('109002', 'e z') - nominal('109002', 'e')
-    expect(xiaerBase).toBeGreaterThan(0)
-    expect(xiaerForm / xiaerBase).toBeCloseTo(((735 + 420) * 1.15) / 210, 6)
+    const shalleBase = nominal('109002', 'z')
+    const shalleForm = nominal('109002', 'e z') - nominal('109002', 'e')
+    expect(shalleBase).toBeGreaterThan(0)
+    expect(shalleForm / shalleBase).toBeCloseTo(((735 + 420) * 1.15) / 210, 6)
 
     // 101008: e grants 阴阳聚气 and G6 adds a flat bonus to the enhanced heavy.
     const pepeBase = nominal('101008', 'z')

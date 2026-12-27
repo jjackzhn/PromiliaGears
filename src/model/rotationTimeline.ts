@@ -426,7 +426,7 @@ export function normalizeRotation(
     if (kind === 'a') {
       chain = options.stage ?? 1
     } else if (kind === 's' && data.dodgeKeepsCombo) {
-      // Yuan's dodge keeps the current normal-attack stage.
+      // Minamoto Chiyo's dodge keeps the current normal-attack stage.
     } else if (form?.keepsChain) {
       // Enhanced heavy (佩佩) does not reset the normal-attack stage count.
     } else {
