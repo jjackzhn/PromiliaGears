@@ -643,6 +643,15 @@ describe('rotation timeline', () => {
       form: '107003-heavy-第三型',
     })
     expect(normalizeRotation(['107003'], 'a1 z').actions[1].form).toBeUndefined()
+    // 107003 阿比: x also opens the special third-type window (P4).
+    const abiSpecial = normalizeRotation(['107003'], 'x z').actions[1]
+    expect(abiSpecial).toMatchObject({
+      form: '107003-heavy-special-type3',
+      control: '10700310#P4',
+      duration: 313,
+      lastHit: 141,
+      ready: 141,
+    })
     // a2 remains 第二型: last trigger wins.
     expect(normalizeRotation(['107003'], 'a1 a2 a3 e z').actions[4]).toMatchObject({
       form: '107003-heavy-第二型',

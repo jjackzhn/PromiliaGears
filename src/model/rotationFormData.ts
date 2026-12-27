@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 43,
-    "not_modeled": 26,
+    "modeled_approx": 44,
+    "not_modeled": 25,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -2455,7 +2455,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "107003-heavy-special-type3",
       "name": "特殊重击·第三型（x / 完美招架后）",
       "category": "heavy_special_type3",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 1302.0,
       "hitCount": 20,
@@ -2466,7 +2466,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10700310"
       ],
       "controlConfidence": "medium",
-      "gap": "可能复用「第三型」combo（文本未另给倍率），当前模型无 heavy 变体分支"
+      "gap": "自动派生：x 后 z 使用 10700310#P4（313f，无 hit 事件；lastHit/ready=141 为 all-5 近似）；复用既有第三型 combo 1302%/20 hit；完美招架后的特殊第三型未建模。"
     }
   ],
   "108001": [

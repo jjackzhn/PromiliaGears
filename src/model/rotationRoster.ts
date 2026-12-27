@@ -1433,6 +1433,24 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         evidence:
           "10700310 P2 (sid 107003102) a3/a4 bridge target; duration 416 / all-5 ready 255 from control windows; combo 1302% / 20 hit exists but no damage events, so lastHit falls back to ready (approx)",
       },
+      {
+        id: "107003-heavy-special-type3",
+        name: "特殊重击·第三型（x 后派生）",
+        kind: "z",
+        comboId: "107003-heavy-第三型",
+        stages: [
+          {
+            control: "10700310#P4",
+            duration: 313,
+            lastHit: 141,
+            ready: 141,
+            switchSafe: true,
+          },
+        ],
+        when: { after: ["x"] },
+        evidence:
+          "10700321 x @76+109 allowSkill1 -> 10700310 si=4 (10700310#P4, 313f); control has no hit events, all-5 first at 141, so lastHit is approximated by ready; reuses the existing third-type 1302% / 20 hit combo (text gives no separate multiplier); perfect-guard source not modelled",
+      },
     ],
   },
   108001: {

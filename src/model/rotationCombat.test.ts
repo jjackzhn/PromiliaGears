@@ -522,6 +522,21 @@ describe('rotation combat', () => {
       .modes.full.actions[0]
     expect(aniseZ.damage).toBeGreaterThan(aniseBase.damage * 1.5)
 
+    // 107003 阿比: x opens a special third-type heavy using P4.
+    const abiSpecial = computeRotationCombat(dataset, membersOf('107003'), 'x z')
+      .modes.full.actions[1]
+    expect(abiSpecial).toMatchObject({
+      form: '107003-heavy-special-type3',
+      control: '10700310#P4',
+      duration: 313,
+      lastHit: 141,
+      ready: 141,
+    })
+    expect(comboOf('107003', abiSpecial)).toBe('107003-heavy-第三型')
+    const abiSpecialBase = computeRotationCombat(dataset, membersOf('107003'), 'z')
+      .modes.full.actions[0]
+    expect(abiSpecial.damage).toBeGreaterThan(abiSpecialBase.damage * 2)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]
