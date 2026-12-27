@@ -291,10 +291,10 @@ describe('rotation timeline', () => {
       cancelled: false,
     })
 
-    // Nono's first auto x starts at 0. 1645 frames later (after three e-r-z
-    // cycles) we switch to Minamoto Chiyo and back, so the second auto x is inserted.
-    const cd = normalizeRotation(PARTY, '|2erzerzerz|1|2')
-    expect(cd.normalized).toBe('|2 x e r z e r z e r z |1 x |2 x')
+    // Nono's first auto x starts at 0. Four r-z cycles push wall time past
+    // the 24-second auto-x cooldown; switching away and back inserts a second x.
+    const cd = normalizeRotation(PARTY, '|2rzrzrzrz|1|2')
+    expect(cd.normalized).toBe('|2 x r z r z r z r z |1 x |2 x')
     expect(
       cd.actions.filter((action) => action.autoX && action.charId === '199003'),
     ).toHaveLength(2)
@@ -319,6 +319,30 @@ describe('rotation timeline', () => {
     expect(() => normalizeRotation(['104001'], 'ssss')).toThrow(/闪避冷却中/)
     // e runs from 90 to 176, by which time the cooldown has ended.
     expect(computeRotationTimelines(['104001'], 'ssses').modes.full.totalFrames).toBe(206)
+  })
+
+  it('validates 星鸣技 cooldown, charges, and 枫糖 second casts inside 喵喵连击', () => {
+    expect(() => normalizeRotation(['104001'], 'e e')).toThrow(/星鸣技冷却中.*10 秒/)
+
+    // 璐璐卡 and 末音 have two charges: two e in a row are legal, a third is not.
+    expect(() => normalizeRotation(['108002'], 'e e')).not.toThrow()
+    expect(() => normalizeRotation(['108002'], 'e e e')).toThrow(/充能 0\/2/)
+    expect(() => normalizeRotation(['109001'], 'e e')).not.toThrow()
+    expect(() => normalizeRotation(['109001'], 'e e e')).toThrow(/充能 0\/2/)
+
+    // 枫糖's e is single-charge: 喵喵连击 from z (but not x) allows one
+    // window second cast that ignores the 24s cooldown; without the state it
+    // still needs the normal cooldown.
+    expect(() => normalizeRotation(['199008'], 'e e')).toThrow(/星鸣技冷却中/)
+    expect(() => normalizeRotation(['199008'], 'z e e')).not.toThrow()
+    expect(() => normalizeRotation(['199008'], 'z e e e')).toThrow(/星鸣技冷却中/)
+    expect(() => normalizeRotation(['199008'], 'r e e')).not.toThrow()
+    expect(() => normalizeRotation(['199008'], 'z e e', [1])).not.toThrow()
+
+    // A single-charge e can be cast again after enough wall time has passed.
+    expect(() =>
+      normalizeRotation(['101003'], 'e z1 ' + 'z1 '.repeat(20) + 'e z1'),
+    ).not.toThrow()
   })
 
   it('keeps Minamoto Chiyo heavy damage when dodging after the independent-skill window', () => {

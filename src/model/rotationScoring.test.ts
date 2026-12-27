@@ -65,7 +65,7 @@ describe('custom rotation scoring', () => {
   })
 
   it('feeds simulated marks into overload weights', () => {
-    const characters = buildCustomRotationCharacters(dataset, [request('199003')], 'e e r')
+    const characters = buildCustomRotationCharacters(dataset, [request('199003')], 'e r')
     const rotation = characters[0].rotation
     const overload = rotation.components.find((component) => component.category === '超限')
 

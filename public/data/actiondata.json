@@ -109,6 +109,11 @@
           "r": 228,
           "s": 228
         }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "101007": {
@@ -235,6 +240,11 @@
           "e": 38,
           "r": 38
         }
+      },
+      "eCooldown": {
+        "seconds": 20.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "101008": {
@@ -391,7 +401,12 @@
           "frames": 900,
           "anchor": "ready"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 12.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "101010": {
       "id": "101010",
@@ -583,7 +598,12 @@
           "frames": 600,
           "anchor": "ready"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "101014": {
       "id": "101014",
@@ -671,6 +691,11 @@
           "r": 273,
           "s": 273
         }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "102001": {
@@ -798,6 +823,11 @@
           "r": 35,
           "s": 35
         }
+      },
+      "eCooldown": {
+        "seconds": 18.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "103002": {
@@ -888,6 +918,11 @@
           "r": 18,
           "s": 18
         }
+      },
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "104001": {
@@ -1034,7 +1069,12 @@
           "r": 30
         }
       },
-      "id": "104001"
+      "id": "104001",
+      "eCooldown": {
+        "seconds": 10.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "107001": {
       "id": "107001",
@@ -1114,6 +1154,11 @@
         "e": {
           "r": 3
         }
+      },
+      "eCooldown": {
+        "seconds": 3.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "107002": {
@@ -1202,6 +1247,11 @@
           "r": 91,
           "s": 91
         }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "107003": {
@@ -1391,7 +1441,12 @@
           },
           "evidence": "10700321 x @76+109 allowSkill1 -> 10700310 si=4 (10700310#P4, 313f); control has no hit events, all-5 first at 141, so lastHit is approximated by ready; reuses the existing third-type 1302% / 20 hit combo (text gives no separate multiplier); perfect-guard source not modelled"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "108001": {
       "id": "108001",
@@ -1562,7 +1617,12 @@
             "108001-heavy-derived"
           ]
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "108002": {
       "name": "璐璐卡",
@@ -1675,7 +1735,12 @@
           "z": 87
         }
       },
-      "id": "108002"
+      "id": "108002",
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 2,
+        "initialCharges": 2
+      }
     },
     "108003": {
       "id": "108003",
@@ -1764,6 +1829,11 @@
           "r": 59,
           "s": 59
         }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "108005": {
@@ -1860,6 +1930,11 @@
           "r": 110,
           "s": 110
         }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "109001": {
@@ -2017,7 +2092,12 @@
           "nextNormalStage": 4,
           "evidence": "10900121 P0 f108+37 bridge -> 10900143; 230f / 6 hit events max 24 / all-5 at 55; 265% text scaled from normal combo 1188.6% (synthetic, approx); next bare a forces a4; the e/window trigger (f40+37) is not modelled because it would reinterpret normal a after e"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 15.0,
+        "maxCharges": 2,
+        "initialCharges": 2
+      }
     },
     "109002": {
       "id": "109002",
@@ -2193,7 +2273,12 @@
             "109002-heavy-second"
           ]
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "111001": {
       "id": "111001",
@@ -2369,6 +2454,11 @@
           "r": 61,
           "s": 61
         }
+      },
+      "eCooldown": {
+        "seconds": 18.0,
+        "maxCharges": 1,
+        "initialCharges": 1
       }
     },
     "112001": {
@@ -2555,7 +2645,12 @@
           },
           "evidence": "11200110 P3/P4 bridge -> 11200141 P2/P3; P3 258f / 8 hit events max 47 / all-5 at 74; 609% max-charge text scaled from base heavy 128.1% (synthetic, approx; early release 126% not modelled)"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "112002": {
       "id": "112002",
@@ -2647,7 +2742,12 @@
           },
           "evidence": "11200203 a3 @89+12 allowSkill1 -> 11200210 P1/P3 then 11200249 P0: 269f / 6 hit events max 6 / all-5 at 34; 470% text scaled from base heavy 138.6% (synthetic, approx); heal 0.3% HP and perfect-guard source not modelled"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "199001": {
       "id": "199001",
@@ -2815,7 +2915,12 @@
           "nextNormalStage": 3,
           "evidence": "19900121 P0: 78f, 2 hit events max 11, all-5 at 24; reachable after the derived heavy per text (e -> thrust not modelled); next bare a is forced to a3"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "199002": {
       "id": "199002",
@@ -2989,7 +3094,12 @@
           "nextNormalStage": 3,
           "evidence": "19900221 P0: 78f, 2 hit events max 11, all-5 at 24; reachable after the derived heavy per text (e -> thrust not modelled); next bare a is forced to a3"
         }
-      ]
+      ],
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "199003": {
       "name": "诺诺",
@@ -3113,7 +3223,12 @@
           "s": 96
         }
       },
-      "id": "199003"
+      "id": "199003",
+      "eCooldown": {
+        "seconds": 16.0,
+        "maxCharges": 1,
+        "initialCharges": 1
+      }
     },
     "199008": {
       "id": "199008",
@@ -3213,6 +3328,21 @@
           "e": 48,
           "r": 48,
           "s": 48
+        }
+      },
+      "eCooldown": {
+        "seconds": 24.0,
+        "maxCharges": 1,
+        "initialCharges": 1,
+        "secondCast": {
+          "state": "喵喵连击",
+          "grantKinds": [
+            "z",
+            "r"
+          ],
+          "durationSeconds": 10,
+          "grade1DurationSeconds": 24,
+          "windowSeconds": 10
         }
       }
     }

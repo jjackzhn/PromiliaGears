@@ -34,10 +34,10 @@ describe('rotation combat', () => {
       return rotationActionResources(actions, [character], [6])
     }
 
-    const hanYouyou = resourcesFor('101003', 'e s e')
+    const hanYouyou = resourcesFor('101003', 'e s ' + 'a '.repeat(30) + 'e')
     expect(hanYouyou[0].marks).toEqual([{ element: '火', before: 0, after: 1, delta: 1 }])
     expect(hanYouyou[1].marks).toEqual([{ element: '火', before: 1, after: 1, delta: 0 }])
-    expect(hanYouyou[2].marks).toEqual([{ element: '火', before: 1, after: 2, delta: 1 }])
+    expect(hanYouyou.at(-1)!.marks).toEqual([{ element: '火', before: 1, after: 2, delta: 1 }])
 
     const cathbelle = resourcesFor('112001', 'e')
     expect(cathbelle[0].marks).toEqual([
@@ -192,10 +192,10 @@ describe('rotation combat', () => {
   it('applies the party-shared 趁胜追击 debuff only from real mark spending during break', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
-    const plain = computeRotationCombat(dataset, members, 'e |2 e z e')
-    const broken = computeRotationCombat(dataset, members, 'e |2 e z ^ e')
+    const plain = computeRotationCombat(dataset, members, 'e |2 e z |3 e')
+    const broken = computeRotationCombat(dataset, members, 'e |2 e z ^ |3 e')
 
-    expect(broken.normalized).toBe('e |2 x e z ^ e')
+    expect(broken.normalized).toBe('e |2 x e z ^ |3 e')
     expect(plain.modes.full.breakWindows).toEqual([])
     expect(broken.modes.full.breakWindows).toEqual([{ startFrame: 373, endFrame: 1033 }])
 
@@ -211,7 +211,7 @@ describe('rotation combat', () => {
     })
     expect(consuming.notes).toContain('趁胜追击 +1 层（消耗 1 枚印记，现 1 层）')
     const receiver = broken.modes.full.actions[4]
-    expect(receiver).toMatchObject({ slotIndex: 1, kind: 'e', pursuitStacks: 1 })
+    expect(receiver).toMatchObject({ slotIndex: 2, kind: 'e', pursuitStacks: 1 })
     expect(receiver.pursuitBonus).toBeGreaterThan(0)
     expect(receiver.notes).toContain('趁胜追击 ×1：非超限伤害 +10%（破坏期间）')
     expect(plain.modes.full.actions[3].pursuitGained).toBe(1)
@@ -233,8 +233,8 @@ describe('rotation combat', () => {
 
     // The stack pool is shared across party slots: Nono's z3 adds a stack and
     // the next slot's auto x / e inside the same break window receive it.
-    const cross = computeRotationCombat(dataset, members, 'e |2 e z ^ |1 e')
-    expect(cross.normalized).toBe('e |2 x e z ^ |1 x e')
+    const cross = computeRotationCombat(dataset, members, 'e |2 e z ^ |1 a a a a e')
+    expect(cross.normalized).toBe('e |2 x e z ^ |1 x a1 a2 a3 a4 e')
     const crossReceiver = cross.modes.full.actions
       .filter((action) => action.slotIndex === 0 && action.kind === 'e')
       .at(-1)
@@ -244,9 +244,9 @@ describe('rotation combat', () => {
 
   it('gives the other 趁胜追击 characters the same shared stack pool from their real mark spends', () => {
     const cases = [
-      ['107003', 'e r ^ e', 2],
-      ['111001', 'e a a a ^ e', 2],
-      ['112001', 'e z ^ e', 1],
+      ['107003', 'e r ^ a', 2],
+      ['111001', 'e a a a ^ a', 2],
+      ['112001', 'e z ^ a', 1],
     ] as const
     for (const [id, notation, totalGained] of cases) {
       const solved = solveTeam(dataset, [request(id)])
@@ -429,19 +429,19 @@ describe('rotation combat', () => {
     const solved = solveTeam(dataset, ['199003'].map(request))
     const members = solved.solutions[0].members
     const resources = rotationActionResources(
-      computeRotationTimelines(['199003'], 'e e r').modes.full.actions,
+      computeRotationTimelines(['199003'], 'x r').modes.full.actions,
       [dataset.characters.find((character) => character.id === '199003')!],
       [6],
     )
-    expect(resources[2].marks).toEqual([
+    expect(resources[1].marks).toEqual([
       { element: '地', before: 2, after: 0, delta: -2 },
     ])
-    expect(resources[2].overloadCount).toBe(1)
-    expect(resources[2].overloads).toEqual([{ element: '地', count: 1, marks: 2 }])
+    expect(resources[1].overloadCount).toBe(1)
+    expect(resources[1].overloads).toEqual([{ element: '地', count: 1, marks: 2 }])
 
-    const result = computeRotationCombat(dataset, members, 'e e r')
-    expect(result.modes.full.actions[2].overloadCount).toBe(1)
-    expect(result.modes.full.actions[2].notes).toContain('超限：地 ×1（消耗 2 枚）')
+    const result = computeRotationCombat(dataset, members, 'x r')
+    expect(result.modes.full.actions[1].overloadCount).toBe(1)
+    expect(result.modes.full.actions[1].notes).toContain('超限：地 ×1（消耗 2 枚）')
   }, 120_000)
 
   it('keeps Minamoto Chiyo heavy damage when dodging after the independent-skill window', () => {

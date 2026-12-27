@@ -243,7 +243,7 @@ function selectRotationForm(
 
 type CooldownAction = Pick<
   RotationNormalizedAction,
-  'kind' | 'slotIndex' | 'display' | 'ready' | 'switchSafe'
+  'kind' | 'slotIndex' | 'display' | 'ready' | 'switchSafe' | 'charId'
 >
 
 function switchFrameAt(
@@ -260,13 +260,18 @@ function switchFrameAt(
 }
 
 /**
- * Validate the global switch CD and each character's dodge charge/cooldown
- * state at the actual action start frames of one timeline layout.
+ * Validate the global switch CD, each character's dodge charge/cooldown, and
+ * each character's 星鸣技 cooldown/charges at the actual action start frames
+ * of one timeline layout. 星鸣技 cooldown uses wall/global time (`starts`),
+ * while the 枫糖 喵喵连击 state and its second-cast window use game time
+ * (`gameStarts`, time-stop aware).
  */
 function validateTimelineCooldowns(
   actions: CooldownAction[],
   starts: number[],
   switches: number[],
+  gameStarts: number[] = starts,
+  grades: number[] = [],
 ): void {
   let lastSwitch: number | null = null
   for (let index = 0; index < switches.length; index += 1) {
@@ -315,6 +320,86 @@ function validateTimelineCooldowns(
       }
     }
     dodge.set(action.slotIndex, state)
+  }
+
+  // 星鸣技 cooldown / charges.  Data comes from the client skill table
+  // (eCooldown: coolDown, coolDownCount, coolDownCountDefault); the only
+  // state-gated second cast is 枫糖's 喵喵连击.
+  const eStates = new Map<
+    number,
+    {
+      charges: number
+      nextChargeAt: number | null
+      secondUntil: number
+      stateUntil: number
+    }
+  >()
+  for (let index = 0; index < actions.length; index += 1) {
+    const action = actions[index]
+    const rule = ROTATION_DATA[action.charId]?.eCooldown
+    if (!rule) continue
+    const grantsSecondCastState = rule.secondCast?.grantKinds.includes(action.kind) ?? false
+    if (action.kind !== 'e' && !grantsSecondCastState) continue
+    const at = starts[index]
+    const gameAt = gameStarts[index] ?? at
+    let state = eStates.get(action.slotIndex)
+    if (!state) {
+      state = {
+        charges: rule.initialCharges,
+        nextChargeAt: null,
+        secondUntil: Number.NEGATIVE_INFINITY,
+        stateUntil: Number.NEGATIVE_INFINITY,
+      }
+      eStates.set(action.slotIndex, state)
+    }
+    if (action.kind === 'e') {
+      const cooldownFrames = rule.seconds * ROTATION_FPS
+      if (state.nextChargeAt !== null && at >= state.nextChargeAt) {
+        let refillAt = state.nextChargeAt
+        while (state.charges < rule.maxCharges && at >= refillAt) {
+          state.charges += 1
+          refillAt += cooldownFrames
+        }
+        state.nextChargeAt = state.charges >= rule.maxCharges ? null : refillAt
+      }
+      const secondCastActive =
+        rule.secondCast !== undefined &&
+        state.charges <= 0 &&
+        gameAt <= state.secondUntil
+      if (state.charges <= 0 && !secondCastActive) {
+        const remaining = Math.max(0, Math.ceil((state.nextChargeAt ?? at) - at))
+        const chargeText =
+          rule.maxCharges > 1 ? `，充能 ${state.charges}/${rule.maxCharges}` : ''
+        fail(
+          `第 ${index + 1} 个动作（${action.display}）${ROTATION_DATA[action.charId]?.name ?? action.charId}星鸣技冷却中：` +
+            `还需 ${remaining} 帧（基础冷却 ${rule.seconds} 秒${chargeText}）`,
+        )
+      }
+      if (secondCastActive) {
+        state.secondUntil = Number.NEGATIVE_INFINITY
+        state.nextChargeAt = at + cooldownFrames
+      } else {
+        state.charges -= 1
+        if (state.nextChargeAt === null) state.nextChargeAt = at + cooldownFrames
+        if (rule.secondCast) {
+          state.secondUntil =
+            state.stateUntil > gameAt
+              ? gameAt + rule.secondCast.windowSeconds * ROTATION_FPS
+              : Number.NEGATIVE_INFINITY
+        }
+      }
+    }
+    if (grantsSecondCastState && rule.secondCast) {
+      const grade = grades[action.slotIndex] ?? 0
+      const seconds =
+        grade >= 1 && rule.secondCast.grade1DurationSeconds !== undefined
+          ? rule.secondCast.grade1DurationSeconds
+          : rule.secondCast.durationSeconds
+      state.stateUntil = Math.max(
+        state.stateUntil,
+        gameAt + seconds * ROTATION_FPS,
+      )
+    }
   }
 }
 
@@ -602,7 +687,7 @@ export function normalizeRotation(
     append(atom.kind, { display: atom.kind })
   }
   if (!actions.length) fail('循环中没有可执行的动作')
-  validateTimelineCooldowns(actions, actionStarts, switches)
+  validateTimelineCooldowns(actions, actionStarts, switches, actionGameStarts, grades)
 
   const parts: string[] = []
   let displaySlot = 0
@@ -683,6 +768,7 @@ export interface RotationTimelineResult {
 function layoutMode(
   normalized: NormalizedRotation,
   mode: RotationTimelineMode,
+  grades: number[] = [],
 ): RotationModeResult {
   const actions: RotationTimedAction[] = []
   const switchBoundaries = new Set(normalized.switches)
@@ -742,11 +828,6 @@ function layoutMode(
     previous = timed
     totalEnd = Math.max(totalEnd, endFrame)
   }
-  validateTimelineCooldowns(
-    actions,
-    actions.map((action) => action.startFrame),
-    normalized.switches,
-  )
   const breakStarts = [...new Set(normalized.breaks)].map((boundary) => {
     if (boundary <= 0) return 0
     if (boundary >= actions.length) return totalEnd
@@ -786,6 +867,13 @@ function layoutMode(
       timeStopWindows[stopIndex].startFrame <= frame
     gameTimeAt[frame + 1] = gameTimeAt[frame] + (paused ? 0 : 1)
   }
+  validateTimelineCooldowns(
+    actions,
+    actions.map((action) => action.startFrame),
+    normalized.switches,
+    actions.map((action) => gameTimeAt[action.startFrame] ?? 0),
+    grades,
+  )
   const totalGameFrames = gameTimeAt[totalEnd]
   const pausedFrames = totalEnd - totalGameFrames
   const wallFrameForGame = (target: number): number => {
@@ -832,9 +920,9 @@ export function computeRotationTimelines(
     breaks: normalized.breaks,
     switches: normalized.switches,
     modes: {
-      full: layoutMode(normalized, 'full'),
-      interrupt: layoutMode(normalized, 'interrupt'),
-      dodge: layoutMode(normalized, 'dodge'),
+      full: layoutMode(normalized, 'full', grades),
+      interrupt: layoutMode(normalized, 'interrupt', grades),
+      dodge: layoutMode(normalized, 'dodge', grades),
     },
   }
 }

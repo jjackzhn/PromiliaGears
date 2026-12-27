@@ -899,7 +899,6 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       action: 'x',
       apply: (ctx) => {
         ctx.gain('光', 1)
-        ctx.setTimer('喵喵连击', ctx.grade >= 1 ? 24 : 10)
       },
     },
   ],

@@ -77,6 +77,28 @@ export interface RotationRosterStateDef {
   consumedBy?: string[]
 }
 
+/**
+ * Optional special case for 星鸣技: casting `e` while `state` is active allows
+ * one follow-up `e` within `windowSeconds`, ignoring the remaining cooldown.
+ * `grantKinds` are the same-slot actions that apply/refresh the state.
+ * Durations are in game frames (60 fps); grade >= 1 uses the second duration.
+ */
+export interface RotationRosterESecondCastRule {
+  state: string
+  grantKinds: RotationRosterActionKind[]
+  durationSeconds: number
+  grade1DurationSeconds?: number
+  windowSeconds: number
+}
+
+/** Client `skillsub_logic` data for 星鸣技: cooldown seconds and charge count. */
+export interface RotationRosterECooldownDef {
+  seconds: number
+  maxCharges: number
+  initialCharges: number
+  secondCast?: RotationRosterESecondCastRule
+}
+
 export interface RotationRosterCharacterData {
   id: string
   name: string
@@ -92,6 +114,8 @@ export interface RotationRosterCharacterData {
   exitX: boolean
   dodgeKeepsCombo: boolean
   xCooldownSeconds: number
+  /** 星鸣技 cooldown/charges (client `skillsub_logic` coolDown/coolDownCount*). */
+  eCooldown: RotationRosterECooldownDef
   heavyFastAfterKinds: RotationRosterActionKind[]
   heavyFastAfterAStages: number[]
   cancels: Record<string, Partial<Record<RotationRosterActionKind, number>>>

@@ -201,15 +201,16 @@ describe('rotation mark rules — coverage ledger', () => {
 
 describe('101003 — e arms one z2 grant; r and x are plain gains', () => {
   it('does not consume the pending grant on z1 and grants it on the next z2', () => {
-    const base = resourcesFor('101003', 'e z1 e z1', 6)
+    const filler = 'z1 '.repeat(20)
+    const base = resourcesFor('101003', 'e z1 ' + filler + 'e z1', 6)
     expect(mark(base[0], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(mark(base[2], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
+    expect(mark(base[22], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
     // z1 ignored the pending state, so it is still armed for the next z2.
-    expect(mark(base[3], '火')).toMatchObject({ before: 2, after: 2, delta: 0 })
+    expect(mark(base[23], '火')).toMatchObject({ before: 2, after: 2, delta: 0 })
     expect(base.every((resource) => resource.overloadCount === 0)).toBe(true)
 
-    const withZ2 = resourcesFor('101003', 'e z1 e z2', 6)
-    expect(mark(withZ2[3], '火')).toMatchObject({ before: 2, after: 3, delta: 1 })
+    const withZ2 = resourcesFor('101003', 'e z1 ' + filler + 'e z2', 6)
+    expect(mark(withZ2[23], '火')).toMatchObject({ before: 2, after: 3, delta: 1 })
     expect(withZ2[3].overloadCount).toBe(0)
   })
 
@@ -305,10 +306,10 @@ describe('103002 — 10s fire cooldown and independent 雷/火 r costs', () => {
     expect(blocked[2].states?.['火印冷却']).toBeGreaterThan(0)
 
     // The first z hit is at game frame 18; this z hit is at frame 639.
-    const ready = resourcesFor('103002', 'z e r r e z', 6)
-    expect(mark(ready[5], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(ready[5].overloadCount).toBe(0)
-    expect(ready[5].states?.['火印冷却']).toBe(600)
+    const ready = resourcesFor('103002', 'z e r r ' + 'a '.repeat(8) + 'e z', 6)
+    expect(mark(ready[13], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
+    expect(ready[13].overloadCount).toBe(0)
+    expect(ready[13].states?.['火印冷却']).toBe(600)
   })
 
   it('spends one 火 on r when only fire is held', () => {
@@ -333,20 +334,20 @@ describe('103002 — 10s fire cooldown and independent 雷/火 r costs', () => {
 
 describe('108005 — shield-gated e spend and e gain after the spend', () => {
   it('does not spend on e without a shield, and shows both e gains stack', () => {
-    const r = resourcesFor('108005', 'e e', 0)
+    const r = resourcesFor('108005', 'e ' + 'a '.repeat(24) + 'e', 0)
     expect(mark(r[0], '地')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(mark(r[1], '地')).toMatchObject({ before: 1, after: 2, delta: 1 })
-    expect(r[1].overloadCount).toBe(0)
+    expect(mark(r.at(-1)!, '地')).toMatchObject({ before: 1, after: 2, delta: 1 })
+    expect(r.at(-1)!.overloadCount).toBe(0)
   })
 
   it('spends 地 on e only while 护盾 from z or r is active', () => {
-    const fromZ = resourcesFor('108005', 'z e e', 0)
+    const fromZ = resourcesFor('108005', 'z e ' + 'z '.repeat(9) + 'e', 0)
     expect(fromZ[0].states?.['护盾']).toBe(1440)
     expect(fromZ[1].overloadCount).toBe(0)
     expect(mark(fromZ[1], '地')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(fromZ[2].overloads).toEqual([{ element: '地', count: 1, marks: 1 }])
+    expect(fromZ[11].overloads).toEqual([{ element: '地', count: 1, marks: 1 }])
     // Spend happens before the +1 地 gain: 1 − 1 + 1 = 1.
-    expect(mark(fromZ[2], '地')).toMatchObject({ before: 1, after: 1, delta: 0 })
+    expect(mark(fromZ[11], '地')).toMatchObject({ before: 1, after: 1, delta: 0 })
 
     const fromR = resourcesFor('108005', 'r e', 0)
     expect(fromR[0].states?.['护盾']).toBe(1440)
@@ -448,12 +449,12 @@ describe('112001 — single-element choices and per-mark overloads', () => {
     expect(one[2].overloads).toEqual([{ element: '暗', count: 1, marks: 1 }])
     expect(mark(one[2], '暗')).toMatchObject({ before: 1, after: 0 })
 
-    const two = resourcesFor('112001', 'e e r', 6)
-    expect(two[2].overloads).toEqual([{ element: '雷', count: 2, marks: 2 }])
-    expect(two[2].overloadCount).toBe(2)
-    expect(two[2].overloadElement).toBe('雷')
-    expect(mark(two[2], '雷')).toMatchObject({ before: 2, after: 0 })
-    expect(mark(two[2], '暗')).toMatchObject({ before: 2, after: 2 })
+    const two = resourcesFor('112001', 'e ' + 'a '.repeat(24) + 'e r', 6)
+    expect(two[26].overloads).toEqual([{ element: '雷', count: 2, marks: 2 }])
+    expect(two[26].overloadCount).toBe(2)
+    expect(two[26].overloadElement).toBe('雷')
+    expect(mark(two[26], '雷')).toMatchObject({ before: 2, after: 0 })
+    expect(mark(two[26], '暗')).toMatchObject({ before: 2, after: 2 })
   })
 
   it('spends marks in the derived second and third heavy forms', () => {
@@ -462,13 +463,13 @@ describe('112001 — single-element choices and per-mark overloads', () => {
     expect(mark(z2[1], '雷')).toMatchObject({ before: 1, after: 0 })
     expect(mark(z2[1], '暗')).toMatchObject({ before: 1, after: 1 })
 
-    // e e r spends the 2 雷 on r, leaving 2 暗; r → z is the third form and
-    // consumes both 暗 marks in one overload.
-    const z3 = resourcesFor('112001', 'e e r z', 6)
-    expect(z3[2].overloads).toEqual([{ element: '雷', count: 2, marks: 2 }])
-    expect(z3[3].overloads).toEqual([{ element: '暗', count: 2, marks: 2 }])
-    expect(z3[3].overloadCount).toBe(2)
-    expect(mark(z3[3], '暗')).toMatchObject({ before: 2, after: 0 })
+    // A delayed second e raises 雷 and 暗 to 2 each; r spends the 2 雷,
+    // leaving 2 暗, and r → z is the third form consuming both 暗 marks.
+    const z3 = resourcesFor('112001', 'e ' + 'a '.repeat(24) + 'e r z', 6)
+    expect(z3[26].overloads).toEqual([{ element: '雷', count: 2, marks: 2 }])
+    expect(z3[27].overloads).toEqual([{ element: '暗', count: 2, marks: 2 }])
+    expect(z3[27].overloadCount).toBe(2)
+    expect(mark(z3[27], '暗')).toMatchObject({ before: 2, after: 0 })
   })
 })
 
@@ -493,10 +494,10 @@ describe('199008 — 喵喵连击 state, e second stage timing and gains', () =>
     expect(mark(r[1], '光')).toMatchObject({ before: 2, after: 4, delta: 2 })
   })
 
-  it('x gains 1 光 and sets 喵喵连击', () => {
+  it('x gains 1 光 without setting 喵喵连击', () => {
     const x = resourcesFor('199008', 'x', 0)[0]
     expect(mark(x, '光')).toMatchObject({ before: 0, after: 1 })
-    expect(x.states?.['喵喵连击']).toBe(600)
+    expect(x.states?.['喵喵连击']).toBeUndefined()
   })
 })
 
@@ -640,13 +641,13 @@ describe('101014 — 木棺 levels and the third-form impact counter', () => {
   })
 
   it('third-form ticks: every second impact grants +1 冰 (game time, 3s interval)', () => {
-    const r = resourcesFor('101014', 'e e e z z z z', 0)
+    const r = resourcesFor('101014', 'e x x z z z z z z z z', 0)
     expect(r[2].states?.['木棺等级']).toBe(3)
-    expect(mark(r[3], '冰')).toMatchObject({ before: 3, after: 3 })
-    expect(mark(r[4], '冰')).toMatchObject({ before: 3, after: 3 })
-    expect(mark(r[5], '冰')).toMatchObject({ before: 3, after: 3 })
-    // Tick at frame 240 is impact 1; tick at frame 420 is impact 2 → +1 冰.
-    expect(mark(r[6], '冰')).toMatchObject({ before: 3, after: 4, delta: 1 })
+    for (const index of [3, 4, 5, 6, 7]) {
+      expect(mark(r[index], '冰')).toMatchObject({ before: 3, after: 3 })
+    }
+    // The first tick is on the sixth z; the second impact adds one 冰.
+    expect(mark(r[8], '冰')).toMatchObject({ before: 3, after: 4, delta: 1 })
     expect(r.every((resource) => resource.overloadCount === 0)).toBe(true)
   })
 })
@@ -677,17 +678,17 @@ describe('108001 — ember/fire spend on a5, derived heavy and r', () => {
   })
 
   it('r spends up to 2 火 and 2 风 as one overload per element (all marks)', () => {
-    const r = resourcesFor('108001', 'e e r', 6)
-    expect(mark(r[1], '火')).toMatchObject({ before: 1, after: 2 })
-    expect(mark(r[1], '风')).toMatchObject({ before: 1, after: 2 })
-    expect(r[2].overloads).toEqual([
+    const r = resourcesFor('108001', 'e ' + 'a a a a s '.repeat(3) + 'a a a a e r', 6)
+    expect(mark(r[20], '火')).toMatchObject({ before: 1, after: 2 })
+    expect(mark(r[20], '风')).toMatchObject({ before: 1, after: 2 })
+    expect(r[21].overloads).toEqual([
       { element: '火', count: 1, marks: 2 },
       { element: '风', count: 1, marks: 2 },
     ])
-    expect(r[2].overloadCount).toBe(2)
-    expect(r[2].overloadElement).toBe('火')
-    expect(mark(r[2], '火')).toMatchObject({ before: 2, after: 0 })
-    expect(mark(r[2], '风')).toMatchObject({ before: 2, after: 0 })
+    expect(r[21].overloadCount).toBe(2)
+    expect(r[21].overloadElement).toBe('火')
+    expect(mark(r[21], '火')).toMatchObject({ before: 2, after: 0 })
+    expect(mark(r[21], '风')).toMatchObject({ before: 2, after: 0 })
   })
 
   it('G2 adds 风 to e', () => {
@@ -828,28 +829,30 @@ describe('simple gain rules and remaining characters', () => {
 
 describe('rotation mark caps — five held per element', () => {
   it('caps generic gains at five and reports the overflow only on the overflowing action', () => {
-    const hanYouyou = resourcesFor('101003', 'e e e e e e', 6)
-    expect(hanYouyou.slice(0, 5).map((resource) => mark(resource, '火').after)).toEqual([
-      1, 2, 3, 4, 5,
-    ])
-    expect(mark(hanYouyou[4], '火').overflow).toBeUndefined()
-    expect(mark(hanYouyou[5], '火')).toMatchObject({
-      before: 5,
+    const hanYouyou = resourcesFor('101003', 'r r', 6)
+    expect(mark(hanYouyou[0], '火')).toMatchObject({ before: 0, after: 3, delta: 3 })
+    expect(mark(hanYouyou[0], '火').overflow).toBeUndefined()
+    expect(mark(hanYouyou[1], '火')).toMatchObject({
+      before: 3,
       after: 5,
-      delta: 0,
+      delta: 2,
       overflow: 1,
     })
   })
 
   it('caps each element independently for a two-mark character', () => {
-    const cathbelle = resourcesFor('112001', 'e e e e e e', 6)
-    expect(mark(cathbelle[5], '雷')).toMatchObject({
+    const cathbelle = resourcesFor(
+      '112001',
+      ['e', ...Array.from({ length: 5 }, () => 'a '.repeat(24) + 'e')].join(' '),
+      6,
+    )
+    expect(mark(cathbelle.at(-1)!, '雷')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
       overflow: 1,
     })
-    expect(mark(cathbelle[5], '暗')).toMatchObject({
+    expect(mark(cathbelle.at(-1)!, '暗')).toMatchObject({
       before: 5,
       after: 5,
       delta: 0,
@@ -858,18 +861,18 @@ describe('rotation mark caps — five held per element', () => {
   })
 
   it('applies the same five-mark cap to the original three bespoke simulators', () => {
-    const minamotoChiyo = resourcesFor('104001', 'e e e e e e', 6)
-    expect(mark(minamotoChiyo[4], '暗').after).toBe(5)
-    expect(mark(minamotoChiyo[5], '暗')).toMatchObject({
-      before: 5,
+    const minamotoChiyo = resourcesFor('104001', 'r r r', 6)
+    expect(mark(minamotoChiyo[1], '暗').after).toBe(4)
+    expect(mark(minamotoChiyo[2], '暗')).toMatchObject({
+      before: 4,
       after: 5,
-      delta: 0,
+      delta: 1,
       overflow: 1,
     })
     // The capped pool is what later spends see (one 地 is consumed by z3).
-    const nono = resourcesFor('199003', 'e e e e e e z3', 6)
-    expect(mark(nono[5], '地')).toMatchObject({ before: 5, after: 5, overflow: 1 })
-    expect(mark(nono[6], '地')).toMatchObject({ before: 5, after: 4, delta: -1 })
+    const nono = resourcesFor('199003', 'x x x z3', 6)
+    expect(mark(nono[2], '地')).toMatchObject({ before: 4, after: 5, overflow: 1 })
+    expect(mark(nono[3], '地')).toMatchObject({ before: 5, after: 4, delta: -1 })
   })
 })
 

@@ -7,7 +7,25 @@ const actionData = actionDataJson as unknown as {
   schema: string
   meta: { source: string; sourceVersion: string; fetchedAt?: string }
   constants: Record<string, number>
-  roster: Record<string, { id: string; name: string; forms?: Array<{ id: string; comboId?: string | null }> }>
+  roster: Record<
+    string,
+    {
+      id: string
+      name: string
+      eCooldown?: {
+        seconds: number
+        maxCharges: number
+        initialCharges: number
+        secondCast?: {
+          state: string
+          grantKinds: string[]
+          durationSeconds: number
+          windowSeconds: number
+        }
+      }
+      forms?: Array<{ id: string; comboId?: string | null }>
+    }
+  >
   hitFrames: Record<string, number[]>
   actualNormal: Record<string, Array<{ multipliers: number[]; hitCount: number; hitParts: unknown[] }>>
   actualHeavyStages: Record<string, Array<Record<string, unknown>>>
@@ -104,5 +122,34 @@ describe('public actiondata.json contract', () => {
       expect(actionData.constants[key], key).toBeGreaterThan(0)
     }
     expect(actionData.hitFrames).toBeTruthy()
+  })
+
+  it('records 星鸣技 cooldown and charge data for every character', () => {
+    for (const [id, character] of Object.entries(actionData.roster)) {
+      const cooldown = character.eCooldown
+      expect(cooldown, id).toBeTruthy()
+      expect(cooldown!.seconds, id).toBeGreaterThan(0)
+      expect(cooldown!.maxCharges, id).toBeGreaterThanOrEqual(1)
+      expect(cooldown!.initialCharges, id).toBe(cooldown!.maxCharges)
+    }
+    expect(actionData.roster['108002'].eCooldown).toMatchObject({
+      seconds: 24,
+      maxCharges: 2,
+      initialCharges: 2,
+    })
+    expect(actionData.roster['109001'].eCooldown).toMatchObject({
+      seconds: 15,
+      maxCharges: 2,
+      initialCharges: 2,
+    })
+    expect(actionData.roster['199008'].eCooldown?.secondCast).toMatchObject({
+      state: '喵喵连击',
+      grantKinds: ['z', 'r'],
+      durationSeconds: 10,
+      grade1DurationSeconds: 24,
+      windowSeconds: 10,
+    })
+    expect(actionData.roster['199003'].eCooldown?.seconds).toBe(16)
+    expect(actionData.roster['104001'].eCooldown?.seconds).toBe(10)
   })
 })

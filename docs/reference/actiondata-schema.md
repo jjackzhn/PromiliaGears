@@ -49,6 +49,7 @@ interface ActionDataFile {
 
 - `normal[]`（逐段普攻）、`z[]`（重击各档）、`fastZ?`（加速重击）、`derivedZ?`（派生重击）、`e`、`r`、`x`、`s`：每个动作是 `RotationRosterActionDef`，含 `control`、`duration`、`lastHit`、`ready`；可选 `switchSafe`、`dodgeCancelFrom`、`timeStops?: { start: number; frames: number }[]`。
 - `entryX` / `exitX`：星携技自动插入的位置；`dodgeKeepsCombo`：闪避是否保连段；`xCooldownSeconds`：星携技冷却秒数；`heavyFastAfterKinds` / `heavyFastAfterAStages`：进入快速重击的前置动作。
+- `eCooldown`：`{ seconds: number; maxCharges: number; initialCharges: number; secondCast?: { state: string; grantKinds: string[]; durationSeconds: number; grade1DurationSeconds?: number; windowSeconds: number } }`。星鸣技冷却秒数、充能次数；`secondCast` 仅 199008 使用：`z` / `r` 授予 `state` 后 `windowSeconds` 内可额外施放一次 `e`（`grade1DurationSeconds` 为定弦 ≥1 时的状态时长），该次不补充能。
 - `cancels`：`Record<actionToken, Partial<Record<'a'|'z'|'e'|'r'|'x'|'s', number>>>`，表示该动作允许被何种后续动作在第几帧取消（同一角色内）；没有列出的窗按不可取消处理。
 - `forms?[]`：`RotationRosterFormDef`（`id`、`name`、`kind`、`comboId`（无 dataset 连招时为 `null`）、`stages[]`、`when: { state?: string; after?: string[] }`、`consumes?`、`nextNormalStage?`、`keepsChain?`、`cancels?`、`evidence?`）。`when.state` 引用 `states[].id`；`when.after` 是上一动作 token（如 `a4`、`e`、`z:<formId>`）。`nextNormalStage` 指定派生形态之后下一个裸 `a` 的段号。
 - `states?[]`：`RotationRosterStateDef`（`id`、`grants[]`、`frames`、`anchor?`、`consumedBy?[]`）；`frames` 来自技能文本秒数×60，`anchor` 缺省 `ready`。
