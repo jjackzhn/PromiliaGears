@@ -52,6 +52,7 @@ import { ROTATION_HIT_FRAMES } from './rotationHitFrames'
 import {
   applyRotationMarkRules,
   createRotationMarkState,
+  ROTATION_MARK_CAP,
   rotationMarkElements,
   rotationMarkStateSnapshot,
   type RotationMarkOverload,
@@ -105,6 +106,8 @@ export interface RotationMarkHeld {
   before: number
   after: number
   delta: number
+  /** Marks discarded by the five-mark per-element cap on this action. */
+  overflow?: number
 }
 
 export interface RotationActionResources {
@@ -952,6 +955,7 @@ function simulateResourcesWithGrades(
     let emberSpent = 0
     let emberGained = 0
     let ghostCount = 0
+    const markOverflow: Record<string, number> = {}
     const overloads = new Map<string, RotationMarkOverload>()
     const addOverload = (element: string, count: number, marksSpent = count) => {
       if (!(count > 0)) return
@@ -976,8 +980,13 @@ function simulateResourcesWithGrades(
       return spent
     }
     const gainMark = (element: string, amount: number) => {
-      state.marks[element] = (state.marks[element] ?? 0) + amount
-      if (amount > 0) team.lastMarkElement = element
+      if (!(amount > 0)) return
+      const current = state.marks[element] ?? 0
+      const added = Math.min(amount, Math.max(0, ROTATION_MARK_CAP - current))
+      const overflow = amount - added
+      state.marks[element] = current + added
+      if (overflow > 0) markOverflow[element] = (markOverflow[element] ?? 0) + overflow
+      team.lastMarkElement = element
     }
     if (character.id === '104001') {
       if (action.kind === 'a' && action.stage === 3) {
@@ -1061,6 +1070,7 @@ function simulateResourcesWithGrades(
         state,
         team,
         overloads,
+        markOverflow,
       })
     }
     const overloadList = [...overloads.values()]
@@ -1074,18 +1084,22 @@ function simulateResourcesWithGrades(
         ...allMarkElements(character.id),
         ...Object.keys(before),
         ...Object.keys(state.marks),
+        ...Object.keys(markOverflow),
       ]),
     ]
     const resource: RotationActionResources = {
       marks: markElements.map((element) => {
         const beforeValue = before[element] ?? 0
         const afterValue = state.marks[element] ?? 0
-        return {
+        const entry: RotationMarkHeld = {
           element,
           before: beforeValue,
           after: afterValue,
           delta: afterValue - beforeValue,
         }
+        const overflow = markOverflow[element] ?? 0
+        if (overflow > 0) entry.overflow = overflow
+        return entry
       }),
       emberBefore,
       emberAfter: state.ember,

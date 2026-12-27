@@ -840,6 +840,53 @@ describe('simple gain rules and remaining characters', () => {
   })
 })
 
+describe('rotation mark caps — five held per element', () => {
+  it('caps generic gains at five and reports the overflow only on the overflowing action', () => {
+    const hanyouyou = resourcesFor('101003', 'e e e e e e', 6)
+    expect(hanyouyou.slice(0, 5).map((resource) => mark(resource, '火').after)).toEqual([
+      1, 2, 3, 4, 5,
+    ])
+    expect(mark(hanyouyou[4], '火').overflow).toBeUndefined()
+    expect(mark(hanyouyou[5], '火')).toMatchObject({
+      before: 5,
+      after: 5,
+      delta: 0,
+      overflow: 1,
+    })
+  })
+
+  it('caps each element independently for a two-mark character', () => {
+    const jisebeilu = resourcesFor('112001', 'e e e e e e', 6)
+    expect(mark(jisebeilu[5], '雷')).toMatchObject({
+      before: 5,
+      after: 5,
+      delta: 0,
+      overflow: 1,
+    })
+    expect(mark(jisebeilu[5], '暗')).toMatchObject({
+      before: 5,
+      after: 5,
+      delta: 0,
+      overflow: 1,
+    })
+  })
+
+  it('applies the same five-mark cap to the original three bespoke simulators', () => {
+    const yuan = resourcesFor('104001', 'e e e e e e', 6)
+    expect(mark(yuan[4], '暗').after).toBe(5)
+    expect(mark(yuan[5], '暗')).toMatchObject({
+      before: 5,
+      after: 5,
+      delta: 0,
+      overflow: 1,
+    })
+    // The capped pool is what later spends see (one 地 is consumed by z3).
+    const nono = resourcesFor('199003', 'e e e e e e z3', 6)
+    expect(mark(nono[5], '地')).toMatchObject({ before: 5, after: 5, overflow: 1 })
+    expect(mark(nono[6], '地')).toMatchObject({ before: 5, after: 4, delta: -1 })
+  })
+})
+
 describe('rotation combat and scoring read the richer overload data', () => {
   it('emits readable multi-element overload notes on combat actions', () => {
     const solved = solveTeam(dataset, [request('101010', 6)])

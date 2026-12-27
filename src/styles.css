@@ -3318,52 +3318,56 @@ a:hover {
 }
 
 .rotation-segments {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 3px;
-  margin-top: 4px;
-  max-width: 280px;
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin-top: 3px;
+  color: var(--muted-2);
+  font-size: 9px;
+  line-height: 1.7;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.rotation-segments-label {
-  margin-right: 1px;
+.rotation-time .rotation-segments-label,
+.rotation-time .rotation-segment,
+.rotation-time .rotation-segment-plus,
+.rotation-time .rotation-hit-count {
+  display: inline;
+  font-weight: 400;
+}
+
+.rotation-time .rotation-segments-label {
+  margin-right: 5px;
   color: var(--muted-2);
   font-size: 8px;
-  line-height: 1.45;
-}
-
-.rotation-segment {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 2px;
-  padding: 1px 5px;
-  border: 1px solid rgba(148, 170, 210, 0.18);
-  border-radius: 4px;
-  color: var(--muted-2);
-  font-size: 8.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.45;
   white-space: nowrap;
 }
 
-.rotation-segment b {
+.rotation-time .rotation-segment {
+  color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+
+.rotation-time .rotation-segment.is-covered {
+  color: #dfd2ff;
+  font-weight: 500;
+}
+
+.rotation-time .rotation-segment.is-uncovered {
+  color: #697891;
+}
+
+.rotation-time .rotation-hit-count {
+  margin-left: 1px;
+  color: var(--muted-2);
   font-size: 8px;
-  font-weight: 600;
-  opacity: 0.8;
 }
 
-.rotation-segment.is-covered {
-  border-color: rgba(196, 181, 253, 0.78);
-  background: rgba(124, 58, 237, 0.42);
-  color: #f5edff;
-}
-
-.rotation-segment.is-uncovered {
-  border-color: rgba(148, 170, 210, 0.14);
-  background: rgba(7, 12, 24, 0.35);
-  color: #5d6b83;
-  opacity: 0.78;
+.rotation-time .rotation-segment-plus {
+  color: var(--muted-2);
+  white-space: pre;
 }
 
 .rotation-time em::before {
@@ -3384,6 +3388,35 @@ a:hover {
   line-height: 1.5;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.rotation-mark-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 19px;
+}
+
+.rotation-mark-badge {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  font-size: 8px;
+  line-height: 1;
+}
+
+.rotation-mark-count {
+  color: var(--muted);
+}
+
+.rotation-mark-overflow {
+  margin-left: 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 180, 84, 0.14);
+  color: #ffc36b;
+  font-size: 8px;
+  line-height: 1.5;
 }
 
 .rotation-footnote code {

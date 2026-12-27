@@ -14,7 +14,7 @@ pnpm build                                             # 类型检查 + 生产�
 pnpm docs:check                                        # 文档检查
 ```
 
-当前基线是 8 个测试文件、202 个用例全部通过，整套在本机约十余秒。`rotationCombat.test.ts`、`rotationTimeline.test.ts` 的全角色基础伤害用例与 `rotationScoring.test.ts` 的求解用例会调用真实 `solveTeam`，在 `pnpm test` 中占大部分时间，并显式设置了 120 秒超时；减少用例时间不应以跳过这些求解为代价。用例数会随回归补充变化，以 `pnpm test` 输出为准。
+当前基线是 8 个测试文件、205 个用例全部通过，整套在本机约十余秒。`rotationCombat.test.ts`、`rotationTimeline.test.ts` 的全角色基础伤害用例与 `rotationScoring.test.ts` 的求解用例会调用真实 `solveTeam`，在 `pnpm test` 中占大部分时间，并显式设置了 120 秒超时；减少用例时间不应以跳过这些求解为代价。用例数会随回归补充变化，以 `pnpm test` 输出为准。
 
 GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm test`，再用 `GITHUB_PAGES=true pnpm build` 构建（`tsc -b` 会包含类型检查）；任何失败都会阻止部署。`pnpm typecheck` 与 `pnpm docs:check` 同样是提交前的门禁。
 
@@ -27,7 +27,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 | [src/model/rotationTimeline.test.ts](../../src/model/rotationTimeline.test.ts) | 17 | 循环表达式解析、规范化、三口径时间轴、冷却校验、切换不打断、闪避残留、`^` 破坏窗口与停时，以及全部 24 名角色的基础动作布局与正伤害通路。 |
 | [src/model/rotationScoring.test.ts](../../src/model/rotationScoring.test.ts) | 7 | 自定义循环评分：动作倍率推导、组件份额、印记折算超限、按自定义循环求解、混合编队与非法表达式。 |
 | [src/model/rotationCombat.test.ts](../../src/model/rotationCombat.test.ts) | 11 | 按方案配装的逐动作伤害、动态 buff 覆盖、逐伤害段破韧覆盖、破坏窗口、共享印记、趁胜追击、印记/业火资源与循环回归值。 |
-| [src/model/rotationMarks.test.ts](../../src/model/rotationMarks.test.ts) | 52 | 全角色印记规则、共享/隔离印记池、状态、超限与资源断言。 |
+| [src/model/rotationMarks.test.ts](../../src/model/rotationMarks.test.ts) | 55 | 全角色印记规则、共享/隔离印记池、五种印记的上限与溢出、状态、超限与资源断言。 |
 | [src/model/rotationResourceData.test.ts](../../src/model/rotationResourceData.test.ts) | 1 | 24 名角色的资源分类数量与结构。 |
 | [src/model/rotationFormData.test.ts](../../src/model/rotationFormData.test.ts) | 1 | 全角色形态账本的数量与账本字段。 |
 
@@ -139,7 +139,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 - 没有覆盖率门槛、快照测试或属性模糊测试；测试用例是按规则与边界案例挑选的样本。
 - 没有真实浏览器、可访问性树、拖拽、键盘焦点的自动化断言；界面仅人工验证。
 - 数据范围、部位名称、Lv11 手写数值等由数据测试锁定。数据更新后若某个测试失败，先判断是数据预期变化还是代码/测试过时，不要直接覆盖期望值。
-- 循环排轴的数据覆盖全部 24 名角色：原始三人保留经整理的逐帧动作、取消窗与硬编码资源；其余 21 名由数据表与技能文本推导（关键帧与伤害起始帧合并、6 条 allowAttack 取消、十八个自动派生形态（101007、108001 派生、107003 第三型/特殊第三型、101010、112001、199001/199002 派生重击/突刺、109001 追击、112002 第二型、111001 追击三段的帧/倍率为近似；101014 无木棺 r 的 315% 冰伤与 108003 闪电球、107001 绽放爆发、199008 法阵、107001 露米响应、108003 蓄电额外两箭为逐级缩放近似）、105 条印记事件审计），`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定事件账本、取消窗与形态切换等样本。数据推断值不代表已获游戏内实测验证，详细近似见[已知限制](../reference/limitations.md)。
+- 循环排轴的数据覆盖全部 24 名角色：原始三人保留经整理的逐帧动作、取消窗与硬编码资源；其余 21 名由数据表与技能文本推导（关键帧与伤害起始帧合并、6 条 allowAttack 取消、十八个自动派生形态（101007、108001 派生、107003 第三型/特殊第三型、101010、112001、199001/199002 派生重击/突刺、109001 追击、112002 第二型、111001 追击三段的帧/倍率为近似；101014 无木棺 r 的 315% 冰伤与 108003 闪电球、107001 绽放爆发、199008 法阵、107001 露米响应、108003 蓄电额外两箭为逐级缩放近似）、105 条印记事件审计），`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定事件账本、取消窗、形态切换、共享/隔离印记池、每种印记上限 5 与当行动溢出量等样本。数据推断值不代表已获游戏内实测验证，详细近似见[已知限制](../reference/limitations.md)。
 - 自定义循环评分用例覆盖全部角色普攻倍率、循环权重推导、资源驱动超限、派生形态评分、混合编队求解与非法输入拒绝；没有对全部 24 名角色逐一做自定义循环求解或金值回归。
 - 文本推断型 buff 标签与手写团队增益以样本覆盖为主，特殊机制仍可能遗漏；遗漏应写入[已知限制](../reference/limitations.md)或补充用例。
 

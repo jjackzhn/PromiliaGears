@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { MarqueeText } from './MarqueeText'
 import RotationTimelinePanel from './RotationTimelinePanel'
+import { elementStyle } from './elementPalette'
 import { hasDefaultNonFullCoverageTag } from './model/buffTags'
 import {
   comboMultiplierDisplay,
@@ -43,20 +44,6 @@ import type {
 } from './model/types'
 
 const BASE = import.meta.env.BASE_URL
-
-// Sampled from the in-game element marks.
-const ELEMENT_COLOR: Record<string, string> = {
-  火: '#ff6363',
-  风: '#ff9637',
-  地: '#ce875a',
-  木: '#a2db52',
-  冰: '#5ad7d3',
-  水: '#68beff',
-  雷: '#708bff',
-  光: '#e1ca29',
-  暗: '#8b64d9',
-  无: '#cbd5e1',
-}
 
 const RARITY_LABEL: Record<number, string> = { 4: '四星', 5: '五星' }
 
@@ -485,11 +472,6 @@ function SkillTooltip({
   )
 }
 
-
-function elementStyle(element: string): CSSProperties {
-  const color = ELEMENT_COLOR[element] ?? '#cbd5e1'
-  return { color, borderColor: `${color}55`, background: `${color}14` }
-}
 
 function avatarUrl(character: Character): string {
   return `${BASE}avatars/${character.id}.webp`

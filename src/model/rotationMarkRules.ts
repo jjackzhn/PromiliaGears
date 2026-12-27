@@ -19,6 +19,9 @@
 
 import type { RotationNormalizedAction } from './rotationTimeline'
 
+/** Every held mark element is capped at five in the client rules. */
+export const ROTATION_MARK_CAP = 5
+
 /** One element's resolved overload damage for a single action. */
 export interface RotationMarkOverload {
   element: string
@@ -152,6 +155,8 @@ export interface RotationMarkRuleRuntime {
   state: RotationMarkState
   team: RotationMarkTeamState
   overloads: Map<string, RotationMarkOverload>
+  /** Per-action overflow discarded by the five-mark cap, keyed by element. */
+  markOverflow?: Record<string, number>
 }
 
 /** Apply every matching rule for one character action, in declaration order. */
@@ -169,9 +174,16 @@ export function applyRotationMarkRules(runtime: RotationMarkRuleRuntime): void {
     },
     gain(element, amount = 1) {
       if (!(amount > 0)) return 0
-      state.marks[element] = (state.marks[element] ?? 0) + amount
+      const current = state.marks[element] ?? 0
+      const added = Math.min(amount, Math.max(0, ROTATION_MARK_CAP - current))
+      const overflow = amount - added
+      if (overflow > 0) {
+        const sink = (runtime.markOverflow ??= {})
+        sink[element] = (sink[element] ?? 0) + overflow
+      }
+      state.marks[element] = current + added
       team.lastMarkElement = element
-      return amount
+      return added
     },
     spend(element, amount) {
       const take = Math.min(state.marks[element] ?? 0, Math.max(0, amount))
@@ -1082,14 +1094,14 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '112002-M2', op: 'spend', action: 'r', elements: ['光', '地'], elementMode: 'or', amountMin: 1, amountMax: 1, status: 'modelled', reason: "仅消耗、不造成超限（markDealsDamage=false 保持）" },
   ],
   199001: [
-    { id: '199001-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；印记上限/随机改属性未建模" },
-    { id: '199001-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：全队上次印记已实现；上限/随机改属性未建模" },
-    { id: '199001-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：x 再获得已实现；上限/随机改属性未建模" },
+  { id: '199001-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；随机改属性未建模" },
+  { id: '199001-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：全队上次印记已实现；随机改属性未建模" },
+  { id: '199001-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：x 再获得已实现；随机改属性未建模" },
   ],
   199002: [
-    { id: '199002-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；印记上限/随机改属性未建模" },
-    { id: '199002-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：全队上次印记已实现；上限/随机改属性未建模" },
-    { id: '199002-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：x 再获得已实现；上限/随机改属性未建模" },
+  { id: '199002-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；随机改属性未建模" },
+  { id: '199002-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：全队上次印记已实现；随机改属性未建模" },
+  { id: '199002-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：x 再获得已实现；随机改属性未建模" },
   ],
   199003: [
     { id: '199003-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },

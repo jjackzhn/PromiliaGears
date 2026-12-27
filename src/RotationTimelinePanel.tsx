@@ -3,9 +3,13 @@ import {
   computeRotationCombat,
   type RotationCombatResult,
   type RotationDamageAction,
+  type RotationDamageSegment,
 } from './model/rotationCombat'
+import { formatPercentNumber } from './model/comboFormat'
+import { ROTATION_MARK_CAP } from './model/rotationMarkRules'
 import { ROTATION_FPS, type RotationTimelineMode } from './model/rotationTimeline'
 import type { Dataset, TeamSolution } from './model/types'
+import { elementStyle } from './elementPalette'
 
 interface RotationTimelinePanelProps {
   dataset: Dataset
@@ -66,10 +70,7 @@ function TimeCell({ action }: { action: RotationDamageAction }) {
     Math.abs(coveragePercent - Math.round(coveragePercent)) < 0.05 ? 0 : 1,
   )
   const partialBreak = action.breakCoverage > 0 && action.breakCoverage < 1
-  const showMultiplier = (value: number) =>
-    Math.abs(value - Math.round(value)) < 0.05
-      ? String(Math.round(value))
-      : value.toFixed(1)
+  const groups = partialBreak ? groupDamageSegments(action.damageSegments) : []
   return (
     <td className={action.cancelled ? 'rotation-time is-cancelled' : 'rotation-time'}>
       <span>
@@ -93,38 +94,111 @@ function TimeCell({ action }: { action: RotationDamageAction }) {
           className="rotation-segments"
           aria-label={`伤害段破韧覆盖（按倍率加权 ${coverageLabel}%）`}
         >
-          <span className="rotation-segments-label">伤害段</span>
-          {action.damageSegments.map((segment) => (
+          <span className="rotation-segments-label">伤害段：</span>
+          {groups.map((group, index) => [
+            index > 0 ? (
+              <span className="rotation-segment-plus" key={`plus-${group.firstIndex}`}>
+                {' + '}
+              </span>
+            ) : null,
             <span
-              key={segment.index}
-              className={`rotation-segment ${segment.covered ? 'is-covered' : 'is-uncovered'}`}
-              data-covered={segment.covered ? 'true' : 'false'}
-              title={`第 ${segment.index} 段 · ${segment.multiplier}% · 帧 ${segment.frame} · ${
-                segment.covered ? '已覆盖' : '未覆盖'
-              }`}
+              key={`group-${group.firstIndex}`}
+              className={`rotation-segment ${group.covered ? 'is-covered' : 'is-uncovered'}`}
+              data-covered={group.covered ? 'true' : 'false'}
+              title={
+                group.count === 1
+                  ? `第 ${group.firstIndex} 段 · ${formatPercentNumber(group.multiplier)}% · 帧 ${group.frame} · ${
+                      group.covered ? '已覆盖' : '未覆盖'
+                    }`
+                  : `第 ${group.firstIndex}–${group.lastIndex} 段 · ${formatPercentNumber(group.multiplier)}%×${group.count} · 帧 ${group.frames.join('、')} · ${
+                      group.covered ? '已覆盖' : '未覆盖'
+                    }`
+              }
             >
-              <b>{segment.index}</b>
-              <span>{showMultiplier(segment.multiplier)}%</span>
-            </span>
-          ))}
+              {formatPercentNumber(group.multiplier)}%
+              {group.count > 1 ? (
+                <small className="rotation-hit-count">×{group.count}</small>
+              ) : null}
+            </span>,
+          ])}
         </div>
       ) : null}
     </td>
   )
 }
 
+interface DamageSegmentGroup {
+  firstIndex: number
+  lastIndex: number
+  multiplier: number
+  count: number
+  covered: boolean
+  frame: number
+  frames: number[]
+}
+
+/**
+ * Fold consecutive hits with the same multiplier only when they also share a
+ * hit frame (and therefore the same break coverage).  This matches the
+ * simplified 「技能倍率」 expression, except hits with different frames stay
+ * separate so every segment can carry its own coverage colour.
+ */
+function groupDamageSegments(segments: RotationDamageSegment[]): DamageSegmentGroup[] {
+  const groups: DamageSegmentGroup[] = []
+  for (const segment of segments) {
+    const previous = groups[groups.length - 1]
+    if (
+      previous &&
+      previous.covered === segment.covered &&
+      previous.multiplier === segment.multiplier &&
+      previous.frame === segment.frame
+    ) {
+      previous.lastIndex = segment.index
+      previous.count += 1
+      previous.frames.push(segment.frame)
+    } else {
+      groups.push({
+        firstIndex: segment.index,
+        lastIndex: segment.index,
+        multiplier: segment.multiplier,
+        count: 1,
+        covered: segment.covered,
+        frame: segment.frame,
+        frames: [segment.frame],
+      })
+    }
+  }
+  return groups
+}
+
 function MarksCell({ action }: { action: RotationDamageAction }) {
-  const marks = action.marks.filter((mark) => mark.before > 0 || mark.after > 0)
+  const marks = action.marks.filter(
+    (mark) => mark.before > 0 || mark.after > 0 || (mark.overflow ?? 0) > 0,
+  )
   return (
     <td className="rotation-marks">
       {marks.length === 0
         ? '—'
         : marks.map((mark) => (
-            <div key={mark.element}>
-              {mark.element}{' '}
-              {mark.before === mark.after
-                ? mark.after
-                : `${mark.before}→${mark.after}`}
+            <div className="rotation-mark-row" key={mark.element}>
+              <span
+                className="character-element rotation-mark-badge"
+                style={elementStyle(mark.element)}
+                title={`${mark.element}印记（持有上限 ${ROTATION_MARK_CAP}）`}
+              >
+                {mark.element}
+              </span>
+              <span className="rotation-mark-count">
+                {mark.before === mark.after ? mark.after : `${mark.before}→${mark.after}`}
+              </span>
+              {mark.overflow && mark.overflow > 0 ? (
+                <span
+                  className="rotation-mark-overflow"
+                  title={`已达到 ${mark.element}印记上限 ${ROTATION_MARK_CAP}，本动作溢出 ${mark.overflow} 枚`}
+                >
+                  溢出 {mark.overflow}
+                </span>
+              ) : null}
             </div>
           ))}
     </td>
@@ -328,11 +402,11 @@ export default function RotationTimelinePanel({
               <br />
               <code>^</code> 标记的架势破坏持续 11 秒；存在时伤害 ×1.5，并计入 break 类效果，不存在时
               整段循环视为未破坏。伤害按本方案配装、以实际动作序列的 buff 触发与覆盖率计算；印记列
-              显示动作前后的暗/地/水/冰印记，源千代鬼手协击并入对应普攻段并注明消耗业火层数，诺诺
-              与璐璐卡消耗印记时计入对应超限伤害。
-              破坏覆盖率按各伤害段的倍率加权计算，不是段数占比；只被部分覆盖的动作会列出全部伤害段
-              （段号 + 该段倍率%），紫色为已覆盖段、灰色为未覆盖段；无命中帧的数据按末次命中帧等距
-              插值。
+              以带颜色的元素圆标显示各类印记的前后数量（每种上限 5，溢出时当行标「溢出 N」）。源千代
+              鬼手协击并入对应普攻段并注明消耗业火层数，诺诺与璐璐卡消耗印记时计入对应超限伤害。
+              破坏覆盖率按各伤害段的倍率加权计算，不是段数占比；只被部分覆盖的动作会以简化分段表达式
+              列出逐段倍率（同倍率且同帧命中折叠为 ×N），紫色为已覆盖段、灰色为未覆盖段；无命中帧的
+              数据按末次命中帧等距插值。
               <br />
               源千代/诺诺/璐璐卡的部分动作（如星决技）有客户端“大招时停”：动画与 wall 时间继续，但
               localTimeScale 归零，破坏状态和 buff 持续时间按游戏计时暂停；切换/闪避/星携技的冷却
