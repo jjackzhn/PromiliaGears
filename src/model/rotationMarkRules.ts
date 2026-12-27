@@ -695,6 +695,7 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       when: (ctx) => ctx.isActive('蓄电'),
       apply: (ctx) => {
         ctx.gain('雷', 1)
+        ctx.setTimer('108003-xudian-arrows', 1 / 60)
         ctx.clearTimer('蓄电')
       },
     },

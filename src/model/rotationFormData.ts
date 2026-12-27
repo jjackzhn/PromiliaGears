@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 54,
-    "not_modeled": 17,
+    "modeled_approx": 55,
+    "not_modeled": 16,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3046,7 +3046,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "108003-xudian-extra-arrows",
       "name": "「蓄电」满蓄额外 2 箭 + 追猎",
       "category": "buff_triggered_damage",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": null,
       "hitCount": null,
@@ -3057,7 +3057,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10800310"
       ],
       "controlConfidence": "medium",
-      "gap": "蓄电 24s、2 支附加箭、追猎 debuff（6%×3，24s）与额外 雷印记 未建模"
+      "gap": "蓄电状态下 z3 额外 2 箭各生成闪电球，按 2×12×16.8%=403.2%（24 hit，按基础重击 294% 逐级缩放近似）额外计入当次 z3；箭矢本身伤害与「追猎」增伤（雷伤 +6%×3，24s）未建模。"
     }
   ],
   "108005": [

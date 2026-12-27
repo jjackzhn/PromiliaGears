@@ -1470,6 +1470,18 @@ function prepareDamageCombos(
           delete scaled.hitParts
           forms[`108003-lightning-ball-${stage}`] = scaled
         }
+        const xudian: CharacterCombo = {
+          ...base,
+          id: '108003-xudian-arrows',
+          name: '蓄电·额外两箭（近似缩放）',
+          multipliers: base.multipliers.map(
+            (value) => Math.round(((value * 403.2) / baseLv12) * 100) / 100,
+          ),
+          hitCount: 24,
+          note: '蓄电时 z3 额外 2 箭各生成闪电球（2×12×16.8%=403.2%）按基础重击逐级比例缩放，属近似',
+        }
+        delete xudian.hitParts
+        forms['108003-xudian-arrows'] = xudian
       }
     }
   }
@@ -1786,6 +1798,28 @@ function actionDamage(
       stateDamage += lumiResult.baseDamage
     }
   }
+  if (
+    character.id === '108003' &&
+    action.kind === 'z' &&
+    action.stage === 3 &&
+    (resource.states?.['108003-xudian-arrows'] ?? 0) > 0
+  ) {
+    const xudian = damageCombos.forms?.['108003-xudian-arrows']
+    if (xudian) {
+      const xudianResult = comboDamage(
+        raw,
+        character,
+        level,
+        xudian,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage += xudianResult.baseDamage
+    }
+  }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
   return {
@@ -1867,6 +1901,12 @@ export function computeRotationCombat(
                   ? '法阵（10×20% 光伤）'
                   : '焰火引爆（5×32%）',
           )
+          if (
+            sourceId === '108003' &&
+            (resource.states?.['108003-xudian-arrows'] ?? 0) > 0
+          ) {
+            notes.push('蓄电·额外2箭（2×12×16.8% 近似）')
+          }
         }
       }
       if (resource.overloadCount > 0) {

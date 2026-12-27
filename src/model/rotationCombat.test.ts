@@ -569,6 +569,13 @@ describe('rotation combat', () => {
     expect(meetiZ[2].stateDamage).toBeGreaterThan(meetiZ[1].stateDamage)
     expect(meetiZ[1].notes).toContain('闪电球（6×16.8%）')
     expect(meetiZ[2].notes).toContain('闪电球（12×16.8%）')
+    const meetiXudian = computeRotationCombat(dataset, membersOf('108003'), 'e z3')
+      .modes.full.actions[1]
+    const meetiPlainZ3 = computeRotationCombat(dataset, membersOf('108003'), 'z3')
+      .modes.full.actions[0]
+    expect(meetiXudian.stateDamage).toBeGreaterThan(meetiPlainZ3.stateDamage)
+    expect(meetiXudian.notes).toContain('蓄电·额外2箭（2×12×16.8% 近似）')
+    expect(meetiPlainZ3.notes).not.toContain('蓄电·额外2箭（2×12×16.8% 近似）')
 
     // 107001 西芙莉雅: the heavy that clears the 4th 绽放 stack adds 168% wood.
     const xifuliya = computeRotationCombat(
