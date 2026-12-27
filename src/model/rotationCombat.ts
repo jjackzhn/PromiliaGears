@@ -47,6 +47,7 @@ import {
   ROTATION_ACTUAL_HEAVY_STAGES,
   ROTATION_ACTUAL_NORMAL,
 } from './rotationActionData'
+import { ROTATION_EXACT_FORM_COMBOS } from './rotationExactFormData'
 import { ROTATION_ROSTER_DATA } from './rotationRoster'
 import { ROTATION_HIT_FRAMES } from './rotationHitFrames'
 import {
@@ -1099,9 +1100,8 @@ function simulateResourcesWithGrades(
       }
     } else if (character.id === '108002') {
       const stage = action.stage ?? 1
-      if (action.kind === 'z' && (action.fastHeavy ? stage === 2 : stage === 3)) {
-        // Only accelerated z2 and non-accelerated z3 grant a single water
-        // mark.  Accelerated z3 and non-accelerated z2 grant none.
+      if (action.kind === 'z' && (action.fastHeavy ? stage >= 2 : stage === 3)) {
+        // 普通蓄力仅 z3；加速蓄力二段及以上（z2 / z3）各给恰好一枚水印记。
         gainMark('水', 1)
       } else if (action.kind === 'r') {
         const element = held('水') > 0 ? '水' : held('冰') > 0 ? '冰' : undefined
@@ -1445,6 +1445,7 @@ function prepareDamageCombos(
     },
   }
   for (const [formId, spec] of Object.entries(scaledForms)) {
+    if (ROTATION_EXACT_FORM_COMBOS[formId]) continue
     if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
       continue
     }
@@ -1464,6 +1465,22 @@ function prepareDamageCombos(
     }
     delete scaled.hitParts
     forms[formId] = scaled
+  }
+  for (const [formId, spec] of Object.entries(ROTATION_EXACT_FORM_COMBOS)) {
+    if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
+      continue
+    }
+    const base = combos.find((entry) => entry.id === spec.baseId)
+    if (!base) continue
+    forms[formId] = {
+      ...base,
+      id: formId,
+      name: `${formId}（客户端逐级精确）`,
+      multipliers: spec.multipliers,
+      hitCount: spec.hitCount,
+      hitParts: spec.hitParts,
+      note: '客户端逐级伤害元素求和（精确）',
+    }
   }
   // 101003 寒悠悠「焰火」引爆不是一组独立的输入形态：e 后 10 秒内每次重击
   // 命中都会额外造成 5×32% 火伤。这里准备一个合成 combo，在 actionDamage

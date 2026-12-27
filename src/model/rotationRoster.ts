@@ -600,10 +600,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         comboId: "101010-heavy-special-enhanced",
         stages: [
           {
-            control: "10101042#P0",
-            duration: 280,
-            lastHit: 120,
-            ready: 120,
+            control: "10101042#P1",
+            duration: 205,
+            lastHit: 61,
+            ready: 61,
           },
         ],
         when: { state: "101010-yuanjie", after: ["a5", "e", "r"] },
@@ -636,10 +636,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         comboId: "101010-heavy-enhanced",
         stages: [
           {
-            control: "10101010#P0",
-            duration: 310,
-            lastHit: 75,
-            ready: 75,
+            control: "10101010#P2",
+            duration: 250,
+            lastHit: 46,
+            ready: 250,
           },
         ],
         when: { state: "101010-yuanjie" },
@@ -2657,10 +2657,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         comboId: "112002-heavy-type2",
         stages: [
           {
-            control: "11200249#P0",
-            duration: 269,
-            lastHit: 6,
-            ready: 34,
+            control: "11200210#P1",
+            duration: 242,
+            lastHit: 158,
+            ready: 158,
           },
         ],
         when: { after: ["a3"] },
@@ -2801,10 +2801,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         comboId: "199001-heavy-derived",
         stages: [
           {
-            control: "19900141#P1",
+            control: "19900110#P1",
             duration: 220,
             lastHit: 73,
-            ready: 90,
+            ready: 73,
           },
         ],
         when: { after: ["a4", "a5"] },
@@ -2969,10 +2969,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         comboId: "199002-heavy-derived",
         stages: [
           {
-            control: "19900241#P1",
+            control: "19900210#P1",
             duration: 213,
             lastHit: 72,
-            ready: 90,
+            ready: 72,
           },
         ],
         when: { after: ["a4", "a5"] },

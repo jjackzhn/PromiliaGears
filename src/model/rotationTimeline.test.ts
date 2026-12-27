@@ -737,11 +737,17 @@ describe('rotation timeline', () => {
     expect(normalizeRotation(['101010'], 'z').actions[0].form).toBeUndefined()
     expect(normalizeRotation(['101010'], 'r z').actions[1]).toMatchObject({
       form: '101010-heavy-special-enhanced',
-      control: '10101042#P0',
+      control: '10101042#P1',
+      duration: 205,
+      lastHit: 61,
+      ready: 61,
     })
     expect(normalizeRotation(['101010'], 'r z z').actions[2]).toMatchObject({
       form: '101010-heavy-enhanced',
-      control: '10101010#P0',
+      control: '10101010#P2',
+      duration: 250,
+      lastHit: 46,
+      ready: 250,
     })
     expect(normalizeRotation(['101010'], 'e z a').actions[2]).toMatchObject({
       kind: 'a',
@@ -772,9 +778,9 @@ describe('rotation timeline', () => {
     expect(normalizeRotation(['112001'], 'z').actions[0].form).toBeUndefined()
 
     // 199001 / 199002 星临者: a4/a5 后 z becomes the 265% derived heavy.
-    for (const [id, control, duration, lastHit] of [
-      ['199001', '19900141#P1', 220, 73],
-      ['199002', '19900241#P1', 213, 72],
+    for (const [id, control, duration, lastHit, ready] of [
+      ['199001', '19900110#P1', 220, 73, 73],
+      ['199002', '19900210#P1', 213, 72, 72],
     ] as const) {
       const derived = normalizeRotation([id], 'a1 a2 a3 a4 z').actions[4]
       expect(derived, id).toMatchObject({
@@ -782,7 +788,7 @@ describe('rotation timeline', () => {
         control,
         duration,
         lastHit,
-        ready: 90,
+        ready,
       })
       expect(normalizeRotation([id], 'z').actions[0].form).toBeUndefined()
 
@@ -823,10 +829,10 @@ describe('rotation timeline', () => {
     const anise = normalizeRotation(['112002'], 'a1 a2 a3 z').actions[3]
     expect(anise).toMatchObject({
       form: '112002-heavy-type2',
-      control: '11200249#P0',
-      duration: 269,
-      lastHit: 6,
-      ready: 34,
+      control: '11200210#P1',
+      duration: 242,
+      lastHit: 158,
+      ready: 158,
     })
     expect(normalizeRotation(['112002'], 'z').actions[0].form).toBeUndefined()
   })

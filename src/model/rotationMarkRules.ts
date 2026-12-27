@@ -1048,9 +1048,9 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '108001-M6', op: 'spend', action: 'r', elements: ['火', '风'], elementMode: 'each', amountMin: 1, amountMax: 4, optional: true, allOfElement: true, maxTriggers: 2, status: 'modelled' },
   ],
   108002: [
-    { id: '108002-M1', op: 'gain', action: 'z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖：仅加速 z2 获得 1 枚水；非加速 z2 不给" },
-    { id: '108002-M2', op: 'gain', action: 'z3', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "rotationCombat 108002 分支：仅非加速 z3 获得 1 枚水；加速 z3 不给" },
-    { id: '108002-M3', op: 'gain', action: 'e后派生重击 z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "加速状态（e 或 a3 后）不再单独加水；它只决定 M1/M2 的归属（加速 z2、非加速 z3 各 1 枚，互斥）" },
+    { id: '108002-M1', op: 'gain', action: 'z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖：普通蓄力仅 z3 给 1 枚水；加速蓄力 z2 / z3 各给 1 枚" },
+    { id: '108002-M2', op: 'gain', action: 'z3', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "rotationCombat 108002 分支：普通 z3 给 1 枚水；加速 z3 同样给 1 枚水，不额外叠加" },
+    { id: '108002-M3', op: 'gain', action: 'e后派生重击 z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "加速状态（e 或 a3 后）下 z2 / z3 各给 1 枚水；额外 +1 水已删除" },
     { id: '108002-M4', op: 'spend', action: 'r', elements: ['水', '冰'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
     { id: '108002-M5', op: 'gain', action: 'r', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
   ],

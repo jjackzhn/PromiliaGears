@@ -119,7 +119,7 @@ describe('rotation combat', () => {
 
     const actions = result.modes.full.actions
     expect(actions[0].marks).toContainEqual({ element: '暗', before: 0, after: 1, delta: 1 })
-    expect(actions[2].marks).toContainEqual({ element: '水', before: 0, after: 0, delta: 0 })
+    expect(actions[2].marks).toContainEqual({ element: '水', before: 0, after: 1, delta: 1 })
     expect(actions[2].marks).toContainEqual({ element: '冰', before: 0, after: 0, delta: 0 })
     expect(actions[4].marks).toContainEqual({ element: '地', before: 0, after: 2, delta: 2 })
     expect(actions[6]).toMatchObject({
@@ -312,9 +312,7 @@ describe('rotation combat', () => {
       overloadElement: '冰',
     })
 
-    // The corrected source rules: only non-accelerated z3 or accelerated z2
-    // grants exactly one water mark.  Non-accelerated z2 and accelerated z3
-    // grant none.
+    // 普通蓄力仅 z3；加速蓄力二段及以上（z2 / z3）各给恰好一枚水印记。
     const z3 = computeRotationCombat(dataset, members, '|3z3')
     expect(z3.modes.full.actions[0].marks).toContainEqual({
       element: '水',
@@ -332,8 +330,8 @@ describe('rotation combat', () => {
     expect(ez3.modes.full.actions[1].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 0,
-      delta: 0,
+      after: 1,
+      delta: 1,
     })
     expect(ez3.modes.full.actions[1].marks).toContainEqual({
       element: '冰',
@@ -347,8 +345,8 @@ describe('rotation combat', () => {
     expect(esz3.modes.full.actions[2].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 0,
-      delta: 0,
+      after: 1,
+      delta: 1,
     })
     expect(esz3.modes.full.actions[2].marks).toContainEqual({
       element: '冰',
@@ -382,8 +380,8 @@ describe('rotation combat', () => {
     expect(a3z3.modes.full.actions[3].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 0,
-      delta: 0,
+      after: 1,
+      delta: 1,
     })
     const z2Plain = computeRotationCombat(dataset, members, '|3z2')
     expect(z2Plain.modes.full.actions[0].marks).toContainEqual({
@@ -392,19 +390,19 @@ describe('rotation combat', () => {
       after: 0,
       delta: 0,
     })
-    // The accelerated state is consumed by the next z: e z3 (accelerated,
-    // no mark) followed by a second z3 (non-accelerated, one mark).
+    // The accelerated state is consumed by the next z; both z3 uses still
+    // grant one water mark each.
     const ezz = computeRotationCombat(dataset, members, '|3e z3 z3')
     expect(ezz.modes.full.actions[1].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 0,
-      delta: 0,
+      after: 1,
+      delta: 1,
     })
     expect(ezz.modes.full.actions[2].marks).toContainEqual({
       element: '水',
-      before: 0,
-      after: 1,
+      before: 1,
+      after: 2,
       delta: 1,
     })
 
@@ -601,8 +599,8 @@ describe('rotation combat', () => {
     expect(comboOf('108001', terlalaBase)).toBe('108001-heavy')
     expect(terlalaZ.damage).toBeGreaterThan(terlalaBase.damage * 1.5)
 
-    // 101010 涂山小玉: special heavy and the 与君结缘 variants use synthetic
-    // 336% / 454% / 284% combos scaled from the 304.5% base heavy.
+    // 101010 涂山小玉: special heavy remains a scaled 336% approximation;
+    // its enhanced special / enhanced forms use exact client multipliers.
     const xiaoyuSpecial = computeRotationCombat(dataset, membersOf('101010'), 'e z')
       .modes.full.actions[1]
     expect(xiaoyuSpecial).toMatchObject({
@@ -613,7 +611,13 @@ describe('rotation combat', () => {
     expect(comboOf('101010', xiaoyuSpecial)).toBe('101010-heavy-special')
     const xiaoyuEnhanced = computeRotationCombat(dataset, membersOf('101010'), 'r z')
       .modes.full.actions[1]
-    expect(xiaoyuEnhanced).toMatchObject({ form: '101010-heavy-special-enhanced' })
+    expect(xiaoyuEnhanced).toMatchObject({
+      form: '101010-heavy-special-enhanced',
+      control: '10101042#P1',
+      duration: 205,
+      lastHit: 61,
+      ready: 61,
+    })
     expect(comboOf('101010', xiaoyuEnhanced)).toBe('101010-heavy-special-enhanced')
     const xiaoyuBase = computeRotationCombat(dataset, membersOf('101010'), 'z')
       .modes.full.actions[0]
@@ -646,15 +650,18 @@ describe('rotation combat', () => {
     // type3 hit against the much smaller base heavy instead.
     expect(jiseType3.damage).toBeGreaterThan(jiseBase.damage * 3)
 
-    // 199001 / 199002 星临者: a4 → z is the derived heavy (265% scaled from
-    // the 84% base heavy, 18 hit events).
-    for (const id of ['199001', '199002'] as const) {
+    // 199001 / 199002 星临者: a4 → z is the derived heavy (264.6% exact,
+    // 9 hit events); its damage is in the 19900110 / 19900210 P1 control.
+    for (const [id, ready] of [
+      ['199001', 73],
+      ['199002', 72],
+    ] as const) {
       const derived = computeRotationCombat(dataset, membersOf(id), 'a1 a2 a3 a4 z')
         .modes.full.actions[4]
       expect(derived, id).toMatchObject({
         form: `${id}-heavy-derived`,
-        control: `${id}41#P1`,
-        ready: 90,
+        control: `${id}10#P1`,
+        ready,
       })
       expect(comboOf(id, derived)).toBe(`${id}-heavy-derived`)
       const base = computeRotationCombat(dataset, membersOf(id), 'z').modes.full
@@ -688,15 +695,15 @@ describe('rotation combat', () => {
     expect(comboOf('109001', moChase)).toBe('109001-chase')
     expect(moChase.damage).toBeGreaterThan(0)
 
-    // 112002 艾妮丝: a3 → z is heavy type2, scaled from 138.6% to 470%.
+    // 112002 艾妮丝: a3 → z is heavy type2 (470.4% exact, 14 bullet hits).
     const aniseZ = computeRotationCombat(dataset, membersOf('112002'), 'a1 a2 a3 z')
       .modes.full.actions[3]
     expect(aniseZ).toMatchObject({
       form: '112002-heavy-type2',
-      control: '11200249#P0',
-      duration: 269,
-      lastHit: 6,
-      ready: 34,
+      control: '11200210#P1',
+      duration: 242,
+      lastHit: 158,
+      ready: 158,
     })
     expect(comboOf('112002', aniseZ)).toBe('112002-heavy-type2')
     const aniseBase = computeRotationCombat(dataset, membersOf('112002'), 'z')
