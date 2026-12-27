@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 71, partial: 16, unmodelled: 7, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 72, partial: 15, unmodelled: 7, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -711,7 +711,7 @@ describe('simple gain rules and remaining characters', () => {
     })
   })
 
-  it('107003 r spends all of the chosen element (up to 2) for one overload; z3 rule is ready', () => {
+  it('107003 r spends the chosen element; 重击·第三型 spends 2 水/木 for one overload', () => {
     const r = resourcesFor('107003', 'e r', 6)
     expect(mark(r[0], '水')).toMatchObject({ before: 0, after: 2, delta: 2 })
     expect(r[1].overloads).toEqual([{ element: '水', count: 1, marks: 2 }])
@@ -720,11 +720,10 @@ describe('simple gain rules and remaining characters', () => {
     expect(mark(r[1], '水')).toMatchObject({ before: 2, after: 0, delta: -2 })
     expect(mark(r[1], '木')).toMatchObject({ before: 0, after: 0 })
 
-    const z3 = patchActions('107003', 'e z', (actions) =>
-      actions.map((action, index) => (index === 1 ? { ...action, stage: 3 } : action)),
-    )
-    expect(z3[1].overloads).toEqual([{ element: '水', count: 1, marks: 2 }])
-    expect(mark(z3[1], '水')).toMatchObject({ before: 2, after: 0 })
+    const third = resourcesFor('107003', 'e a1 a2 a3 z', 6)
+    expect(third).toHaveLength(5)
+    expect(third.at(-1)?.overloads).toEqual([{ element: '水', count: 1, marks: 2 }])
+    expect(mark(third.at(-1)!, '水')).toMatchObject({ before: 2, after: 0 })
   })
 
   it('111001 r requires 2 风 or 2 雷 of a single element', () => {

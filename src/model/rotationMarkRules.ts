@@ -114,6 +114,8 @@ export interface RotationMarkRule {
    * `x`, `s`, or `*` (any action).  Omit to match every action.
    */
   action?: string | string[]
+  /** Require the normalized action to use one of these automatic form ids. */
+  form?: string | string[]
   minGrade?: number
   when?: (ctx: RotationMarkRuleContext) => boolean
   apply: (ctx: RotationMarkRuleContext) => void
@@ -131,6 +133,10 @@ function actionMatches(pattern: string, action: RotationNormalizedAction): boole
 }
 
 function matchesRuleAction(rule: RotationMarkRule, action: RotationNormalizedAction): boolean {
+  if (rule.form !== undefined) {
+    const forms = Array.isArray(rule.form) ? rule.form : [rule.form]
+    if (!forms.some((form) => action.form === form)) return false
+  }
   if (rule.action === undefined) return true
   const patterns = Array.isArray(rule.action) ? rule.action : [rule.action]
   return patterns.some((pattern) => actionMatches(pattern, action))
@@ -558,10 +564,11 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
   '107003': [
     { action: 'e', apply: (ctx) => ctx.gain('水', 2) },
     {
-      action: 'z3',
+      action: 'z',
+      form: '107003-heavy-第三型',
       apply: (ctx) => {
-        // 重击第三型 needs 2 of one element.  The current roster only exposes
-        // z1 for 107003, so this rule is ready but not reachable yet.
+        // 重击第三型 needs 2 of one element.  It is entered by a3/a4 → z and
+        // uses one aggregate stage (the form stage number is 1, not z3).
         const spent = spendFirst(ctx, ['水', '木'], 2, 2)
         if (spent) overloadPerElement(ctx, [spent])
       },
@@ -949,7 +956,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   ],
   107003: [
     { id: '107003-M1', op: 'gain', action: 'e', elements: ['水'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '107003-M2', op: 'spend', action: 'z3', elements: ['水', '木'], elementMode: 'or', amountMin: 2, amountMax: 2, optional: true, status: 'partial', reason: "z3 规则已实现（2 水或 2 木 → 1 次超限）；当前名册只有 z1，z3 不可输入" },
+    { id: '107003-M2', op: 'spend', action: 'z3', elements: ['水', '木'], elementMode: 'or', amountMin: 2, amountMax: 2, optional: true, status: 'modelled', reason: "重击第三型形态 107003-heavy-第三型（a3/a4 后 z，聚合 1 段）；2 水或 2 木 → 1 次超限" },
     { id: '107003-M3', op: 'spend', action: 'r', elements: ['水', '木'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, allOfElement: true, maxTriggers: 1, status: 'modelled' },
   ],
   108001: [

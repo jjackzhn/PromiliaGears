@@ -36,13 +36,12 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 96,
-    "modeled_approx": 30,
-    "not_modeled": 41,
+    "modeled_approx": 31,
+    "not_modeled": 40,
     "manual_only": 127
   },
   "unusedCombos": [
-    "103002-normal-enhanced",
-    "107003-heavy-第三型"
+    "103002-normal-enhanced"
   ]
 }
 
@@ -2438,7 +2437,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "107003-heavy-type3",
       "name": "重击·第三型 1302%",
       "category": "heavy_type3",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": "107003-heavy-第三型",
       "multipliersLv12": 1302.0,
       "hitCount": 20,
@@ -2449,7 +2448,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10700310"
       ],
       "controlConfidence": "low",
-      "gap": "combo 已有但未用；z 只有 1 段；第三型 3 段伤害未拆；P2..P4 映射未验证"
+      "gap": "自动派生：a3/a4 后的 z 使用 10700310 P2（416/255/255）；无伤害事件，lastHit 回退 ready；combo 1302% / 20 命中。"
     },
     {
       "id": "107003-heavy-special-type3",

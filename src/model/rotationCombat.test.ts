@@ -344,6 +344,24 @@ describe('rotation combat', () => {
     expect(comboOf('107003', abiBase)).toBe('107003-heavy-基础')
     expect(abiZ.damage).toBeGreaterThan(abiBase.damage)
 
+    // 107003 阿比: a3/a4 -> z uses 重击·第三型 and spends 2 水/木 for one overload.
+    const abiThird = computeRotationCombat(dataset, membersOf('107003'), 'e a1 a2 a3 z')
+    const abiThirdZ = abiThird.modes.full.actions.at(-1)!
+    expect(abiThirdZ).toMatchObject({
+      form: '107003-heavy-第三型',
+      control: '10700310#P2',
+      duration: 416,
+      lastHit: 255,
+      ready: 255,
+    })
+    expect(comboOf('107003', abiThirdZ)).toBe('107003-heavy-第三型')
+    expect(abiThirdZ.overloadCount).toBe(1)
+    expect(abiThirdZ.overloads).toEqual([{ element: '水', count: 1, marks: 2 }])
+    expect(abiThirdZ.marks).toEqual([
+      { element: '水', before: 2, after: 0, delta: -2 },
+      { element: '木', before: 0, after: 0, delta: 0 },
+    ])
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

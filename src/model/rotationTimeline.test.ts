@@ -551,7 +551,9 @@ describe('rotation timeline', () => {
       ready: 73,
     })
     expect(abiTwice.actions[3].form).toBeUndefined()
-    expect(normalizeRotation(['107003'], 'a1 a2 a3 z').actions[3].form).toBeUndefined()
+    expect(normalizeRotation(['107003'], 'a1 a2 a3 z').actions[3].form).toBe(
+      '107003-heavy-第三型',
+    )
     expect(normalizeRotation(['107003'], 'a1 a2 e z').actions[3].form).toBe(
       '107003-heavy-第二型',
     )
@@ -600,6 +602,28 @@ describe('rotation timeline', () => {
       control: '10900210',
     })
     expect(normalizeRotation(['109002'], 'z a').actions[1]).toMatchObject({ stage: 1 })
+
+    // 107003 阿比: a3/a4 followed by z enters 重击·第三型.  The control's P2 has
+    // no damage events, so lastHit falls back to the all-actions-allowed frame.
+    const abiThird = normalizeRotation(['107003'], 'a1 a2 a3 z')
+    expect(abiThird.notes.join('\n')).toContain('重击·第三型')
+    expect(abiThird.actions[3]).toMatchObject({
+      form: '107003-heavy-第三型',
+      control: '10700310#P2',
+      stage: 1,
+      duration: 416,
+      lastHit: 255,
+      ready: 255,
+      switchSafe: true,
+    })
+    expect(normalizeRotation(['107003'], 'a1 a2 a3 a4 z').actions[4]).toMatchObject({
+      form: '107003-heavy-第三型',
+    })
+    expect(normalizeRotation(['107003'], 'a1 z').actions[1].form).toBeUndefined()
+    // a2 remains 第二型: last trigger wins.
+    expect(normalizeRotation(['107003'], 'a1 a2 a3 e z').actions[4]).toMatchObject({
+      form: '107003-heavy-第二型',
+    })
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

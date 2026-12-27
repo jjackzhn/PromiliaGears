@@ -1324,6 +1324,24 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         evidence:
           "10700310 P1 (skillId 107003101); a2 bridge @25+49 and e bridge @111+106 target skillIndex 1; 4 damage events = combo.hitCount",
       },
+      {
+        id: "107003-heavy-第三型",
+        name: "重击·第三型（a3 / a4 后派生）",
+        kind: "z",
+        comboId: "107003-heavy-第三型",
+        stages: [
+          {
+            control: "10700310#P2",
+            duration: 416,
+            lastHit: 255,
+            ready: 255,
+            switchSafe: true,
+          },
+        ],
+        when: { after: ["a3", "a4"] },
+        evidence:
+          "10700310 P2 (sid 107003102) a3/a4 bridge target; duration 416 / all-5 ready 255 from control windows; combo 1302% / 20 hit exists but no damage events, so lastHit falls back to ready (approx)",
+      },
     ],
   },
   108001: {
