@@ -1467,9 +1467,11 @@ function prepareDamageCombos(
     forms[formId] = scaled
   }
   for (const [formId, spec] of Object.entries(ROTATION_EXACT_FORM_COMBOS)) {
-    if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
-      continue
-    }
+    const inRoster = ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId) ?? false
+    // Extra state-damage forms (firework, array, Lumi, lightning ball, second ice)
+    // are not roster input forms, but still belong to this character and are
+    // produced here from exact client element values.
+    if (!inRoster && !formId.startsWith(`${character.id}-`)) continue
     const base = combos.find((entry) => entry.id === spec.baseId)
     if (!base) continue
     forms[formId] = {
@@ -1482,122 +1484,13 @@ function prepareDamageCombos(
       note: '客户端逐级伤害元素求和（精确）',
     }
   }
-  // 101003 寒悠悠「焰火」引爆不是一组独立的输入形态：e 后 10 秒内每次重击
-  // 命中都会额外造成 5×32% 火伤。这里准备一个合成 combo，在 actionDamage
-  // 中依据 state 以同等级的比例缩放（Lv12 160%）。
-  if (character.id === '101003') {
-    const base = combos.find((entry) => entry.id === '101003-heavy')
-    if (base) {
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (baseLv12 > 0) {
-        const scaled: CharacterCombo = {
-          ...base,
-          id: '101003-firework-detonation',
-          name: '焰火引爆（近似缩放）',
-          multipliers: base.multipliers.map(
-            (value) => Math.round(((value * 160) / baseLv12) * 100) / 100,
-          ),
-          hitCount: 5,
-          note: '5×32% 文本（Lv12 160%）按基础重击逐级比例缩放，属近似',
-        }
-        delete scaled.hitParts
-        forms['101003-firework-detonation'] = scaled
-      }
-    }
-  }
-  // 199008 枫糖：r 后生成 10 秒法阵，每秒 20% 光伤（总计 10×20%=200%）。
-  // 无独立 combo/触发 control；按星决技本体 588% 逐级缩放，10 hit 近似。
-  if (character.id === '199008') {
-    const base = combos.find((entry) => entry.id === '199008-星决技-19900813')
-    if (base) {
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (baseLv12 > 0) {
-        const scaled: CharacterCombo = {
-          ...base,
-          id: '199008-r-array',
-          name: '星决技·法阵（近似缩放）',
-          multipliers: base.multipliers.map(
-            (value) => Math.round(((value * 200) / baseLv12) * 100) / 100,
-          ),
-          hitCount: 10,
-          note: '法阵 10 秒×20% 文本（合计 200%）按星决技 588% 逐级比例缩放，属近似',
-        }
-        delete scaled.hitParts
-        forms['199008-r-array'] = scaled
-      }
-    }
-  }
-  // 107001 西芙莉雅：4 层「绽放」被重击命中触发时额外 168% 木伤
-  // （无独立 combo；按基础重击 100.8% 逐级比例缩放，1 hit）。
-  if (character.id === '107001') {
-    const base = combos.find((entry) => entry.id === '107001-heavy')
-    if (base) {
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (baseLv12 > 0) {
-        const scaled: CharacterCombo = {
-          ...base,
-          id: '107001-bloom-burst',
-          name: '绽放爆发（近似缩放）',
-          multipliers: base.multipliers.map(
-            (value) => Math.round(((value * 168) / baseLv12) * 100) / 100,
-          ),
-          hitCount: 1,
-          note: '168% 木伤文本按基础重击 100.8% 逐级比例缩放，属近似',
-        }
-        delete scaled.hitParts
-        forms['107001-bloom-burst'] = scaled
-      }
-    }
-  }
-  // 107001 西芙莉雅：露米响应重击（53% 风）与响应星鸣技（252% 风）的
-  // 额外伤害；无独立 combo，分别按对应基础连招逐级缩放、1 hit 近似。
-  if (character.id === '107001') {
-    for (const [id, baseId, lv12, name] of [
-      ['107001-lumi-heavy', '107001-heavy', 53, '露米·重击响应（近似缩放）'],
-      ['107001-lumi-e', '107001-星鸣技-10700112', 252, '露米·星鸣技响应（近似缩放）'],
-    ] as const) {
-      const base = combos.find((entry) => entry.id === baseId)
-      if (!base) continue
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (!(baseLv12 > 0)) continue
-      const scaled: CharacterCombo = {
-        ...base,
-        id,
-        name,
-        multipliers: base.multipliers.map(
-          (value) => Math.round(((value * lv12) / baseLv12) * 100) / 100,
-        ),
-        hitCount: 1,
-        note: `${lv12}% 露米响应文本按对应连招逐级比例缩放，属近似`,
-      }
-      delete scaled.hitParts
-      forms[id] = scaled
-    }
-  }
-  // 108003 米蒂：重击蓄力二段/三段命中时生成闪电球，额外 6×16.8% /
-  // 12×16.8% 雷伤（无独立 combo；按基础重击 294% 逐级比例缩放）。
-  if (character.id === '108003') {
+  // 108003 蓄电额外两箭的闪电球来源未在客户端控制里独立绑定：保留
+  // 文本可算的缩放 bundle，作为唯一仍为 partial 的附加状态伤害。
+  if (character.id === '108003' && !forms['108003-xudian-arrows']) {
     const base = combos.find((entry) => entry.id === '108003-heavy')
     if (base) {
       const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
       if (baseLv12 > 0) {
-        for (const [stage, total, hits] of [
-          [2, 100.8, 6],
-          [3, 201.6, 12],
-        ] as const) {
-          const scaled: CharacterCombo = {
-            ...base,
-            id: `108003-lightning-ball-${stage}`,
-            name: `闪电球·${stage === 2 ? '二段' : '三段'}（近似缩放）`,
-            multipliers: base.multipliers.map(
-              (value) => Math.round(((value * total) / baseLv12) * 100) / 100,
-            ),
-            hitCount: hits,
-            note: `${hits}×16.8% 闪电球文本（Lv12 ${total}%）按基础重击逐级比例缩放，属近似`,
-          }
-          delete scaled.hitParts
-          forms[`108003-lightning-ball-${stage}`] = scaled
-        }
         const xudian: CharacterCombo = {
           ...base,
           id: '108003-xudian-arrows',
@@ -1610,28 +1503,6 @@ function prepareDamageCombos(
         }
         delete xudian.hitParts
         forms['108003-xudian-arrows'] = xudian
-      }
-    }
-  }
-  // 101014 兰香子：r 在「场上没有木棺」时额外造成 315% 冰伤（无独立 combo，
-  // 按星决技 344% 逐级比例缩放；一次命中）。
-  if (character.id === '101014') {
-    const base = combos.find((entry) => entry.id === '101014-星决技-10101413')
-    if (base) {
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (baseLv12 > 0) {
-        const scaled: CharacterCombo = {
-          ...base,
-          id: '101014-r-second-ice',
-          name: '无木棺·星决追加冰伤（近似缩放）',
-          multipliers: base.multipliers.map(
-            (value) => Math.round(((value * 315) / baseLv12) * 100) / 100,
-          ),
-          hitCount: 1,
-          note: '315% 冰伤文本按星决技 344% 逐级比例缩放，属近似',
-        }
-        delete scaled.hitParts
-        forms['101014-r-second-ice'] = scaled
       }
     }
   }

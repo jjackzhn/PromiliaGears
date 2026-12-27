@@ -832,3 +832,30 @@ describe('rotation combat', () => {
     expect(withStar.overloadDamage).toBeGreaterThan(oneStack.overloadDamage)
   })
 })
+
+describe('exact extra state-damage forms', () => {
+  const character = (id: string) => dataset.characters.find((entry) => entry.id === id)!
+  const form = (characterId: string, formId: string) =>
+    rotationDamageCombos(character(characterId)).forms?.[formId]
+
+  it('uses client element multipliers for the extra state-damage forms', () => {
+    expect(form('101003', '101003-firework-detonation')?.multipliers.at(-1)).toBe(157.5)
+    expect(form('101003', '101003-firework-detonation')?.hitCount).toBe(5)
+    expect(form('101014', '101014-r-second-ice')?.multipliers.at(-1)).toBe(315)
+    expect(form('101014', '101014-r-second-ice')?.hitParts?.map((part) => part.count)).toEqual([1, 3])
+    expect(form('101014', '101014-r-second-ice')?.hitParts?.map((part) => part.multipliers.at(-1))).toEqual([
+      157.5, 52.5,
+    ])
+    expect(form('108003', '108003-lightning-ball-2')?.multipliers.at(-1)).toBe(100.8)
+    expect(form('108003', '108003-lightning-ball-3')?.multipliers.at(-1)).toBe(201.6)
+    expect(form('107001', '107001-bloom-burst')?.multipliers.at(-1)).toBe(168)
+    expect(form('107001', '107001-lumi-heavy')?.multipliers.at(-1)).toBe(52.5)
+    expect(form('107001', '107001-lumi-e')?.multipliers.at(-1)).toBe(252)
+    expect(form('199008', '199008-r-array')?.multipliers.at(-1)).toBe(200)
+  })
+
+  it('keeps the undocumented xudian arrow bundle as the only scaled state extra', () => {
+    expect(form('108003', '108003-xudian-arrows')?.hitParts).toBeUndefined()
+    expect(form('108003', '108003-xudian-arrows')?.multipliers.at(-1)).toBe(403.2)
+  })
+})
