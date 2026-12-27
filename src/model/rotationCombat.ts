@@ -71,6 +71,7 @@ type TriggerKind =
   | 'emberGain'
   | 'emberSpend'
   | 'overload'
+  | 'burning'
 
 interface TriggerSpec {
   kind: TriggerKind
@@ -626,13 +627,26 @@ function buildContext(
   const rawOpsByMember = members.map((member, index) => {
     const character = characters[index]
     const candidate = member.candidate
-    return supportOps(dataset, character, finalStats(fullSelfRaw[index]), {
+    const ops = supportOps(dataset, character, finalStats(fullSelfRaw[index]), {
       grade: member.request.grade,
       soulId: candidate.soulId ?? member.request.soulId,
       soulStar: candidate.soulStar ?? member.request.soulStar,
       sets: candidate.equippedSets,
       skillLevels: candidate.skillLevels,
     })
+    // 寒悠悠's 灼灼 and 星决·沐星雨 are dynamic overload-strength buffs, not
+    // permanent stat sticks.  The static profile keeps them for the normal
+    // optimizer (max stacks at full uptime); the rotation replay below adds
+    // them with their real trigger windows instead.
+    if (character.id === '101003') {
+      return ops.filter(
+        (op) =>
+          op.index !== IDX['1229'] ||
+          (!(op.source ?? '').includes('灼灼') &&
+            !(op.source ?? '').includes('沐星雨')),
+      )
+    }
+    return ops
   })
   // One copy of a named 4pc set per party, same as the normal team model.
   const seenSetIds = new Set<string>()
@@ -712,6 +726,38 @@ function buildContext(
           },
         })
       }
+    }
+  }
+
+  const hanyouyouIndex = characters.findIndex((character) => character.id === '101003')
+  if (hanyouyouIndex >= 0) {
+    for (let target = 0; target < members.length; target += 1) {
+      buffsByTarget[target].push(
+        {
+          ownerIndex: hanyouyouIndex,
+          source: '寒悠悠·灼灼（回放）',
+          label: '灼灼',
+          deltas: [{ index: IDX['1229'], delta: 8 }],
+          maxStacks: 2,
+          rule: {
+            type: 'triggered',
+            triggers: [{ kind: 'burning' }],
+            durationFrames: 24 * ROTATION_FPS,
+          },
+        },
+        {
+          ownerIndex: hanyouyouIndex,
+          source: '寒悠悠·星决·沐星雨（回放）',
+          label: '星决·沐星雨',
+          deltas: [{ index: IDX['1229'], delta: 24 }],
+          maxStacks: 1,
+          rule: {
+            type: 'triggered',
+            triggers: [{ kind: 'r' }],
+            durationFrames: 15 * ROTATION_FPS,
+          },
+        },
+      )
     }
   }
 
@@ -1185,6 +1231,24 @@ function eventsForMode(
         slotIndex: action.slotIndex,
         kind: 'overload',
         weight: 1,
+      })
+    }
+    // 101003 灼灼: every firework detonation (z while 焰火 is active) grants
+    // one stack and r grants two; 星决·沐星雨 uses the generic r event.
+    if (action.kind === 'z' && (resource.states?.['焰火'] ?? 0) > 0) {
+      byOwner[action.slotIndex].push({
+        frame,
+        slotIndex: action.slotIndex,
+        kind: 'burning',
+        weight: 1,
+      })
+    }
+    if (action.kind === 'r') {
+      byOwner[action.slotIndex].push({
+        frame,
+        slotIndex: action.slotIndex,
+        kind: 'burning',
+        weight: 2,
       })
     }
   }

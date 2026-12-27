@@ -736,4 +736,21 @@ describe('rotation combat', () => {
     expect(xiaerZ.marks).toEqual(xiaerBase.marks)
     expect(xiaerZ.overloadCount).toBe(xiaerBase.overloadCount)
   }, 120_000)
+
+  it('replays 寒悠悠 灼灼 and 星决·沐星雨 as timed overload strength', () => {
+    const members = (ids: string[]) => solveTeam(dataset, ids.map(request)).solutions[0].members
+    const luluR = (notation: string) => {
+      const actions = computeRotationCombat(dataset, members(['101003', '108002']), notation)
+        .modes.full.actions
+      return actions.filter((action) => action.slotIndex === 1 && action.kind === 'r').pop()!
+    }
+    const base = luluR('|2 x e z2 r')
+    const oneStack = luluR('e z2 |2 x e z2 r')
+    const withStar = luluR('r |2 x e z2 r')
+    expect(base.overloadDamage).toBeCloseTo(3246.249, 3)
+    expect(oneStack.overloadDamage).toBeCloseTo(3337.636, 3)
+    expect(withStar.overloadDamage).toBeCloseTo(3977.347, 3)
+    expect(oneStack.overloadDamage).toBeGreaterThan(base.overloadDamage)
+    expect(withStar.overloadDamage).toBeGreaterThan(oneStack.overloadDamage)
+  })
 })
