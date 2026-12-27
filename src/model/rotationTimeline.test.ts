@@ -601,4 +601,29 @@ describe('rotation timeline', () => {
     })
     expect(normalizeRotation(['109002'], 'z a').actions[1]).toMatchObject({ stage: 1 })
   })
+
+  it('allows the six audited normal-attack cancellations into a next normal stage', () => {
+    const cases = [
+      ['101008', 'z a1', 55, 60],
+      ['103002', 'x a1', 82, 93],
+      ['108005', 'z a1', 120, 150],
+      ['199001', 'z a1', 55, 60],
+      ['199002', 'e a1', 65, 83],
+      ['199002', 'z a1', 55, 60],
+    ] as const
+    for (const [id, notation, interruptStart, fullStart] of cases) {
+      const result = computeRotationTimelines([id], notation)
+      expect(result.modes.full.actions[1].startFrame, `${id} full`).toBe(fullStart)
+      expect(result.modes.interrupt.actions[1], `${id} interrupt`).toMatchObject({
+        startFrame: interruptStart,
+        cancelled: true,
+      })
+      expect(result.modes.dodge.actions[1].startFrame, `${id} dodge`).toBe(
+        interruptStart,
+      )
+      expect(result.modes.interrupt.actions[1].savedFrames).toBe(
+        fullStart - interruptStart,
+      )
+    }
+  })
 })

@@ -413,6 +413,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 105,
       },
       z: {
+        a: 55,
         e: 47,
         r: 47,
         s: 47,
@@ -858,6 +859,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         z: 326,
       },
       x: {
+        a: 82,
         r: 82,
       },
       z: {
@@ -1749,6 +1751,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 61,
       },
       z: {
+        a: 120,
         e: 110,
         r: 110,
         s: 110,
@@ -2484,6 +2487,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 150,
       },
       z: {
+        a: 55,
         e: 40,
         r: 40,
         s: 40,
@@ -2602,6 +2606,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 29,
       },
       e: {
+        a: 65,
         z: 65,
         r: 65,
         s: 65,
@@ -2612,6 +2617,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 150,
       },
       z: {
+        a: 55,
         e: 40,
         r: 40,
         s: 40,

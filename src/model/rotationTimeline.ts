@@ -662,8 +662,7 @@ function layoutMode(
     if (
       previous &&
       previous.slotIndex === action.slotIndex &&
-      mode !== 'full' &&
-      action.kind !== 'a'
+      mode !== 'full'
     ) {
       if (!(action.kind === 's' && mode !== 'dodge')) {
         const earlyDodge =
