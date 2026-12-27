@@ -719,7 +719,7 @@ describe('rotation combat', () => {
     expect(xiaer.modes.full.actions[2]).toMatchObject({
       kind: 'a',
       stage: 5,
-      control: '10900205',
+      control: '10900204',
     })
     expect(xiaerZ).toMatchObject({
       form: '109002-heavy-second',

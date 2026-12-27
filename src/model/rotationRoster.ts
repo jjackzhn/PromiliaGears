@@ -2080,10 +2080,16 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         ready: 29,
       },
       {
-        control: "10900202",
+        control: "10900202#P0",
         duration: 183,
         lastHit: 19,
         ready: 27,
+      },
+      {
+        control: "10900202#P1",
+        duration: 237,
+        lastHit: 35,
+        ready: 50,
       },
       {
         control: "10900203",
@@ -2169,18 +2175,23 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 19,
       },
       a3: {
+        e: 35,
+        r: 35,
+        s: 35,
+      },
+      a4: {
         z: 41,
         e: 36,
         r: 36,
         s: 36,
       },
-      a4: {
+      a5: {
         z: 37,
         e: 37,
         r: 37,
         s: 37,
       },
-      a5: {
+      a6: {
         z: 52,
         e: 52,
         r: 52,

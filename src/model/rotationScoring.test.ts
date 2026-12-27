@@ -29,10 +29,13 @@ describe('custom rotation scoring', () => {
         expect(combo.multipliers.at(-1), `${character.id}:${combo.id}`).toBeGreaterThan(0)
       }
       if (character.id === '109002') {
-        // Actual audited stages: five playable stages summing to the
-        // combined 926.1% row (not an even 6-way split).
-        expect(combos.normal).toHaveLength(5)
+        // Six playable stages: the 10900202 control contributes its P0
+        // (2 hits, 48% at Lv11) and P1 (3 hits, 84% at Lv11) as separate
+        // stages. They sum to the combined 926.1% Lv12 row.
+        expect(combos.normal).toHaveLength(6)
         expect(combos.normal[0].multipliers.at(-1)).toBeCloseTo(52.5, 8)
+        expect(combos.normal[1].multipliers.at(-1)).toBeCloseTo(50.4, 8)
+        expect(combos.normal[2].multipliers.at(-1)).toBeCloseTo(88.2, 8)
       }
     }
   })

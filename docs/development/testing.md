@@ -77,7 +77,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 - 切换不打断的 `switchSafe` 重叠、切换冷却（24 帧）与闪避充能（3 次、60 帧冷却、72 帧链间隔）；`zs` 的闪避残留：`dodge` 216 帧而 `full/interrupt` 246 帧，`ezs` 为 256 对 286 帧。
 - 带 `^` 的示例：`breaks=[3]`，`full` 的破坏窗口 `[195,1022]`，`interrupt`/`dodge` 为 `[195,1117]`；无 `^` 时窗口为空。
 - 停时窗：源千代 `r` 两段共 152 帧、`x` 60 帧；诺诺 `r` 75 帧、`x` 32 帧；璐璐卡 `r` 162 帧；无停时动作的 `pausedFrames=0`。
-- 对 `dataset.characters` 的全部 24 名角色检查：`ROTATION_SUPPORTED_IDS` 与数据集角色集合一致；`aerxzs` 可规范化并生成三口径动作；普攻与重击伤害连招可准备（没有重击连招的 103002 以空 `heavy` 表示；全部角色使用 `rotationActionData` 的逐段实际普攻倍率，Σstage Lv12=合并值；109002 有五段、合计 926.1%，无第六段动作）；对每人以基础表达式 `aerxzs`（规范化为 `a1 e r x z s`）重放时 `full` 口径的循环总伤为有限正数。
+- 对 `dataset.characters` 的全部 24 名角色检查：`ROTATION_SUPPORTED_IDS` 与数据集角色集合一致；`aerxzs` 可规范化并生成三口径动作；普攻与重击伤害连招可准备（没有重击连招的 103002 以空 `heavy` 表示；全部角色使用 `rotationActionData` 的逐段实际普攻倍率，Σstage Lv12=合并值；109002 有六段（`10900202#P0` 与 `#P1` 分别为第 2、3 段）、合计 926.1%）；对每人以基础表达式 `aerxzs`（规范化为 `a1 e r x z s`）重放时 `full` 口径的循环总伤为有限正数。
 
 `rotationScoring.test.ts` 锁定自定义循环评分的构造与求解接通：
 

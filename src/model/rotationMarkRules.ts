@@ -1074,7 +1074,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '109001-M6', op: 'condition', action: 'z', elements: ['雷'], threshold: 1, status: 'unmodelled', reason: "能量回复未建模（重击每击回能，条件为持有雷印记）" },
   ],
   109002: [
-    { id: '109002-M1', op: 'gain', action: 'a6', elements: ['水'], amountMin: 1, amountMax: 1, status: 'partial', reason: "a6 规则已实现（+1 水并挂勇毅）；名册普攻只有 5 段，a6 不可输入" },
+    { id: '109002-M1', op: 'gain', action: 'a6', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "第六段 10900205（经 10900202#P1 连段）命中后 +1 水并挂 8 秒勇毅" },
     { id: '109002-M2', op: 'gain', action: 'r', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '109002-M3', op: 'condition', action: 'heavy-second', elements: ['水', '光'], threshold: 2, status: 'modelled', reason: "多元素 OR 由 marksMeetCondition 处理；630% 升级档由 fullDamage−markDamage 在 109002-heavy-second 形态（仅 e/r 后 8 秒内存在）内计算" },
   ],

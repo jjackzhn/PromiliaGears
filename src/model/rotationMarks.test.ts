@@ -83,19 +83,6 @@ function resourcesFor(id: string, notation: string, grade = 6) {
   return rotationActionResources(actions, [character(id)], [grade])
 }
 
-function resourcesFrom(id: string, actions: RotationTimedAction[], grade = 6) {
-  return rotationActionResources(actions, [character(id)], [grade])
-}
-
-function patchActions(
-  id: string,
-  notation: string,
-  patch: (actions: RotationTimedAction[]) => RotationTimedAction[],
-) {
-  const actions = computeRotationTimelines([id], notation).modes.full.actions
-  return resourcesFrom(id, patch(actions))
-}
-
 function partyResources(
   ids: string[],
   notation: string,
@@ -162,7 +149,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 83, partial: 9, unmodelled: 2, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 84, partial: 8, unmodelled: 2, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -807,7 +794,7 @@ describe('simple gain rules and remaining characters', () => {
     expect(r[1].overloadElement).toBeUndefined()
   })
 
-  it('109002 r gains 光 and e/r set the 勇毅 window; the a6 rule is ready', () => {
+  it('109002 r gains 光 and e/r set the 勇毅 window; the sixth normal stage grants 水 and 勇毅', () => {
     const r = resourcesFor('109002', 'r', 6)[0]
     expect(mark(r, '光')).toMatchObject({ before: 0, after: 1 })
     expect(r.states?.['勇毅']).toBe(480)
@@ -815,11 +802,10 @@ describe('simple gain rules and remaining characters', () => {
     const e = resourcesFor('109002', 'e', 6)[0]
     expect(e.states?.['勇毅']).toBe(480)
 
-    const a6 = patchActions('109002', 'a1 a2 a3 a4 a5', (actions) =>
-      actions.map((action, index) => (index === 4 ? { ...action, stage: 6 } : action)),
-    )
-    expect(mark(a6[4], '水')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(a6[4].states?.['勇毅']).toBe(480)
+    const a6 = resourcesFor('109002', 'a1 a2 a3 a4 a5 a6', 6)
+    expect(a6).toHaveLength(6)
+    expect(mark(a6[5], '水')).toMatchObject({ before: 0, after: 1, delta: 1 })
+    expect(a6[5].states?.['勇毅']).toBe(480)
   })
 
   it('101007 G6 adds a fourth 地 on r; 101008 gains 地 on e/r/x; 102001 gains 风', () => {

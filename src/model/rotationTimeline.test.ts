@@ -597,7 +597,7 @@ describe('rotation timeline', () => {
       kind: 'a',
       stage: 5,
       display: 'a5',
-      control: '10900205',
+      control: '10900204',
     })
     // 投枪 consumed 勇毅, so another z in the same 8 s window is base heavy.
     const xiaerConsumed = normalizeRotation(['109002'], 'e z z')
@@ -608,10 +608,10 @@ describe('rotation timeline', () => {
       ready: 156,
     })
     expect(xiaerConsumed.actions[2].form).toBeUndefined()
-    // The shortcut only changes one normal: the chain continues at a1.
+    // The shortcut only changes one normal: a5 is followed by the sixth stage.
     expect(normalizeRotation(['109002'], 'e z a a').actions[3]).toMatchObject({
       kind: 'a',
-      stage: 1,
+      stage: 6,
     })
     expect(() => normalizeRotation(['109002'], 'e z a1')).toThrow(/只能直接接 a5/)
     // Three normal cycles (516 game frames) pass the 8 s window after e (91).

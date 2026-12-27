@@ -56,7 +56,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "comboId": "101003-normal",
       "multipliersLv12": 798.0,
       "hitCount": 14,
-      "triggerInput": "a1..a5（连按普攻）",
+      "triggerInput": "a1..a6（连按普攻）",
       "precondition": null,
       "derivedFrom": null,
       "controlCandidates": [
@@ -3463,13 +3463,14 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "derivedFrom": null,
       "controlCandidates": [
         "10900201",
-        "10900202",
+        "10900202#P0",
+        "10900202#P1",
         "10900203",
         "10900204",
         "10900205"
       ],
       "controlConfidence": "high",
-      "gap": "无逐段 combo；5 段等分（近似），逐段实测倍率/命中数为未知；hitCount/hitParts 置空"
+      "gap": "六段实际倍率：10900202 的 P0（2 击：24%×2，Lv11）与 P1（3 击：28%×3，Lv11）由 EventBridge 连续攻击串联成第 2、3 段；逐段倍率已录入 rotationActionData，非均分近似"
     },
     {
       "id": "109002-heavy",
@@ -3486,7 +3487,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10900210"
       ],
       "controlConfidence": "high",
-      "gap": "normal 文本 6 段但 roster 只有 5 段（缺 10900206）；勇毅/第二型见 109002-heavy-second 形态"
+      "gap": "勇毅/第二型见 109002-heavy-second 形态；x / 重击第二型后的裸 a 按 nextNormalStage 5 进入第五段（10900204）"
     },
     {
       "id": "109002-e",
