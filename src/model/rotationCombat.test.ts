@@ -392,6 +392,16 @@ describe('rotation combat', () => {
     expect(comboOf('101003', hanyouZ1)).toBe('101003-heavy-1')
     expect(comboOf('101003', hanyouZ2)).toBe('101003-heavy-2')
     expect(hanyouZ2.damage).toBeGreaterThan(hanyouZ1.damage * 1.4)
+    // 101003 e applies 焰火 for 10 s; the next z also detonates it for 5×32%.
+    const hanyouPlain = computeRotationCombat(dataset, membersOf('101003'), 'z1')
+      .modes.full.actions[0]
+    const hanyouFire = computeRotationCombat(dataset, membersOf('101003'), 'e z1')
+      .modes.full.actions
+    expect(hanyouPlain.stateDamage).toBe(0)
+    expect(hanyouFire[0].states?.['焰火']).toBeGreaterThan(0)
+    expect(hanyouFire[1].stateDamage).toBeGreaterThan(0)
+    expect(hanyouFire[1].damage).toBeGreaterThan(hanyouPlain.damage)
+    expect(hanyouFire[1].notes).toContain('焰火引爆（5×32%）')
 
     // 108001 忒拉拉: e opens 炽腾 and z becomes the P1 derived heavy with a
     // synthetic 756% combo scaled from 108001-heavy.

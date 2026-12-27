@@ -138,6 +138,8 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   ghostDamage: number
   /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
   overloadDamage: number
+  /** Triggered state damage (currently 101003 焰火 detonation) included in `damage`. */
+  stateDamage: number
 }
 
 export interface RotationDamageModeResult {
@@ -1334,6 +1336,29 @@ function prepareDamageCombos(
     delete scaled.hitParts
     forms[formId] = scaled
   }
+  // 101003 寒悠悠「焰火」引爆不是一组独立的输入形态：e 后 10 秒内每次重击
+  // 命中都会额外造成 5×32% 火伤。这里准备一个合成 combo，在 actionDamage
+  // 中依据 state 以同等级的比例缩放（Lv12 160%）。
+  if (character.id === '101003') {
+    const base = combos.find((entry) => entry.id === '101003-heavy')
+    if (base) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (baseLv12 > 0) {
+        const scaled: CharacterCombo = {
+          ...base,
+          id: '101003-firework-detonation',
+          name: '焰火引爆（近似缩放）',
+          multipliers: base.multipliers.map(
+            (value) => Math.round(((value * 160) / baseLv12) * 100) / 100,
+          ),
+          hitCount: 5,
+          note: '5×32% 文本（Lv12 160%）按基础重击逐级比例缩放，属近似',
+        }
+        delete scaled.hitParts
+        forms['101003-firework-detonation'] = scaled
+      }
+    }
+  }
   return {
     normal,
     heavy,
@@ -1390,6 +1415,7 @@ function actionDamage(
   breakCoverage: number
   ghostDamage: number
   overloadDamage: number
+  stateDamage: number
 } {
   const member = context.members[memberIndex]
   const character = context.characters[memberIndex]
@@ -1428,7 +1454,7 @@ function actionDamage(
 
   const combo = comboForAction(action, damageCombos)
   if (!combo) {
-    return { damage: 0, breakCoverage, ghostDamage: 0, overloadDamage: 0 }
+    return { damage: 0, breakCoverage, ghostDamage: 0, overloadDamage: 0, stateDamage: 0 }
   }
   const skillLevel = comboSkillLevel(context.skillLevels[memberIndex], combo.category)
   const result = comboDamage(
@@ -1447,6 +1473,7 @@ function actionDamage(
     : result.baseDamage
   let ghostDamage = 0
   let overloadDamage = 0
+  let stateDamage = 0
 
   if (
     action.kind === 'a' &&
@@ -1508,12 +1535,31 @@ function actionDamage(
     ).markDamage
   }
 
+  if (action.kind === 'z' && (resource.states?.['焰火'] ?? 0) > 0) {
+    const firework = damageCombos.forms?.['101003-firework-detonation']
+    if (firework) {
+      const fireworkResult = comboDamage(
+        raw,
+        character,
+        level,
+        firework,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage = fireworkResult.baseDamage
+    }
+  }
+
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
   return {
-    damage: (mainDamage + ghostDamage + overloadDamage) * breakMultiplier,
+    damage: (mainDamage + ghostDamage + overloadDamage + stateDamage) * breakMultiplier,
     breakCoverage,
     ghostDamage: ghostDamage * breakMultiplier,
     overloadDamage: overloadDamage * breakMultiplier,
+    stateDamage: stateDamage * breakMultiplier,
   }
 }
 
@@ -1550,7 +1596,7 @@ export function computeRotationCombat(
     const eventsByOwner = eventsForMode(mode.actions, members.length, resources)
     const timed: RotationDamageAction[] = mode.actions.map((action, index) => {
       const resource = resources[index]
-      const { damage, breakCoverage, ghostDamage, overloadDamage } = actionDamage(
+      const { damage, breakCoverage, ghostDamage, overloadDamage, stateDamage } = actionDamage(
         context,
         action.slotIndex,
         action,
@@ -1566,6 +1612,7 @@ export function computeRotationCombat(
       if (resource.ghostCount > 0) {
         notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
       }
+      if (stateDamage > 0) notes.push('焰火引爆（5×32%）')
       if (resource.overloadCount > 0) {
         const parts =
           (resource.overloads ?? []).filter((entry) => entry.count > 0).length > 0
@@ -1599,6 +1646,7 @@ export function computeRotationCombat(
         breakCoverage,
         ghostDamage,
         overloadDamage,
+        stateDamage,
       }
     })
     modes[modeKey] = {

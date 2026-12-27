@@ -385,8 +385,10 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       action: 'e',
       apply: (ctx) => {
         ctx.gain('火', 1)
-        // 星鸣技 arms the next second-stage heavy for one extra 火印记.
+        // 星鸣技 arms the next second-stage heavy for one extra 火印记 and
+        // applies 焰火 for 10 seconds (heavy hits then detonate for 5x32%).
         ctx.setPending('z2-fire', 1)
+        ctx.setTimer('焰火', 10)
       },
     },
     {

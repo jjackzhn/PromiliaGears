@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 42,
-    "not_modeled": 27,
+    "modeled_approx": 43,
+    "not_modeled": 26,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -254,7 +254,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101003-firework-detonation",
       "name": "焰火引爆（5×32%）",
       "category": "buff_triggered_damage",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 160.0,
       "hitCount": 5,
@@ -263,7 +263,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "derivedFrom": "101003-星鸣技-10100312",
       "controlCandidates": [],
       "controlConfidence": "unknown",
-      "gap": "未建模：每次重击命中额外 5×32% 火伤并叠 1 层「灼灼」（全队超限强度 +8%，24s，至多 2 层）"
+      "gap": "e 后 10s「焰火」状态；每次 z 命中额外 5×32% 火伤（160% 对基础重击 189% 逐级缩放近似）；每次引爆叠 1 层「灼灼」（全队超限强度 +8%，24s，至多 2 层）未建模；无独立 skill_control。"
     }
   ],
   "101007": [
