@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 72, partial: 15, unmodelled: 7, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 73, partial: 14, unmodelled: 7, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])

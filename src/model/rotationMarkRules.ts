@@ -996,7 +996,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   109002: [
     { id: '109002-M1', op: 'gain', action: 'a6', elements: ['水'], amountMin: 1, amountMax: 1, status: 'partial', reason: "a6 规则已实现（+1 水并挂勇毅）；名册普攻只有 5 段，a6 不可输入" },
     { id: '109002-M2', op: 'gain', action: 'r', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '109002-M3', op: 'condition', action: 'heavy-second', elements: ['水', '光'], threshold: 2, status: 'partial', reason: "多元素 OR 由 marksMeetCondition 处理；630% 的 8 秒窗口未接入伤害" },
+    { id: '109002-M3', op: 'condition', action: 'heavy-second', elements: ['水', '光'], threshold: 2, status: 'modelled', reason: "多元素 OR 由 marksMeetCondition 处理；630% 升级档由 fullDamage−markDamage 在 109002-heavy-second 形态（仅 e/r 后 8 秒内存在）内计算" },
   ],
   111001: [
     { id: '111001-M1', op: 'gain', action: 'e', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled' },
