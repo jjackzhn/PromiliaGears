@@ -2067,7 +2067,9 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
           "10900121 P0 f108+37 bridge -> 10900143; 230f / 6 hit events max 24 / all-5 at 55; 265% text scaled from normal combo 1188.6% (synthetic, approx); next bare a forces a4; the e/window trigger (f40+37) is not modelled because it would reinterpret normal a after e",
       },
     ],
-  },  109002: {
+  },
+
+  109002: {
     id: "109002",
     name: "夏儿",
     normal: [
@@ -2655,7 +2657,9 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
           "11200203 a3 @89+12 allowSkill1 -> 11200210 P1/P3 then 11200249 P0: 269f / 6 hit events max 6 / all-5 at 34; 470% text scaled from base heavy 138.6% (synthetic, approx); heal 0.3% HP and perfect-guard source not modelled",
       },
     ],
-  },  199001: {
+  },
+
+  199001: {
     id: "199001",
     name: "星临者（女）",
     normal: [
@@ -2984,7 +2988,9 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
       },
 
     ],
-  },  199003: {
+  },
+
+  199003: {
     name: "诺诺",
     normal: [
       {
@@ -3106,7 +3112,10 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 96,
       },
     },
-    id: "199003",  },  199008: {
+    id: "199003",
+  },
+
+  199008: {
     id: "199008",
     name: "枫糖",
     normal: [
