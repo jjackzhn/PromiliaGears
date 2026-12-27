@@ -1,0 +1,487 @@
+import { describe, expect, it } from 'vitest'
+import datasetJson from '../../public/data/dataset.json'
+import {
+  ROTATION_SUPPORTED_IDS,
+  computeRotationTimelines,
+  normalizeRotation,
+} from './rotationTimeline'
+import { computeRotationCombat, rotationDamageCombos } from './rotationCombat'
+import { solveTeam } from './team'
+import type { Dataset, OptimizeRequest } from './types'
+
+const PARTY = ['104001', '199003', '108002']
+const SAMPLE = 'e|3ez|2eara|1raaaeszaaa'
+const dataset = datasetJson as unknown as Dataset
+const ALL_IDS = dataset.characters.map((character) => character.id)
+
+function request(characterId: string): OptimizeRequest {
+  return {
+    characterId,
+    grade: 6,
+    soulId: null,
+    level: 100,
+    mode: 'max',
+    includeConditionalBuffs: false,
+    fullCoverageBuffKeys: [],
+  }
+}
+
+describe('rotation timeline', () => {
+  it('normalizes the sample with stage numbers, auto star-carry skills and derived heavies', () => {
+    const normalized = normalizeRotation(PARTY, SAMPLE)
+    expect(normalized.normalized).toBe(
+      'e |3 e z x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+    )
+    expect(normalized.actions).toHaveLength(20)
+    expect(normalized.actions.filter((action) => action.autoX)).toHaveLength(3)
+    expect(normalized.actions.filter((action) => action.derived)).toHaveLength(2)
+    expect(normalized.notes.some((note) => note.includes('自动星携技'))).toBe(true)
+    expect(normalized.notes.some((note) => note.includes('a→z'))).toBe(true)
+    expect(normalized.actions[0]).toMatchObject({
+      charId: '104001',
+      kind: 'e',
+      duration: 195,
+      ready: 86,
+      lastHit: 86,
+      switchSafe: true,
+    })
+    // Nono's first a after e is converted into a max-charge derived heavy.
+    expect(normalized.actions[6]).toMatchObject({
+      charId: '199003',
+      kind: 'z',
+      derived: true,
+      duration: 231,
+      ready: 107,
+      lastHit: 96,
+      switchSafe: false,
+    })
+  })
+
+  it('computes the three requested timelines for the sample', () => {
+    const result = computeRotationTimelines(PARTY, SAMPLE)
+    expect(result.modes.full.totalFrames).toBe(1880)
+    expect(result.modes.interrupt.totalFrames).toBe(1809)
+    expect(result.modes.dodge.totalFrames).toBe(1809)
+    expect(result.modes.full.totalSeconds).toBeCloseTo(31.3333333333, 8)
+    expect(result.modes.interrupt.totalSeconds).toBeCloseTo(30.15, 8)
+    expect(result.modes.dodge.totalSeconds).toBeCloseTo(30.15, 8)
+    expect(result.modes.full.pausedFrames).toBe(319)
+    expect(result.modes.full.gameFrames).toBe(1561)
+    expect(result.modes.full.gameSeconds).toBeCloseTo(26.0166666667, 8)
+    expect(result.modes.full.timeStopWindows).toEqual([
+      { startFrame: 195, endFrame: 227 },
+      { startFrame: 568, endFrame: 643 },
+      { startFrame: 929, endFrame: 989 },
+      { startFrame: 1088, endFrame: 1183 },
+      { startFrame: 1234, endFrame: 1291 },
+    ])
+
+    // Yuan e says a switch does not interrupt it: Lulu e starts at 0 while
+    // Yuan's e still runs to frame 86 in the background.
+    expect(result.switches).toEqual([1, 3, 9])
+    expect(result.modes.full.actions[0]).toMatchObject({
+      display: 'e',
+      switchSafe: true,
+      startFrame: 0,
+      endFrame: 86,
+    })
+    expect(result.modes.full.actions[1]).toMatchObject({
+      display: 'e',
+      startFrame: 0,
+      endFrame: 55,
+    })
+
+    // Lulu's exit x is off-field: it is inserted but occupies zero frames.
+    expect(result.modes.full.actions[3]).toMatchObject({
+      kind: 'x',
+      autoX: true,
+      startFrame: 195,
+      endFrame: 195,
+    })
+    // Nono's auto entry x starts at 195 and, in the interrupt timeline, e can
+    // start at 313 after x and e's natural all-actions-allowed point.
+    expect(result.modes.interrupt.actions[4].startFrame).toBe(195)
+    expect(result.modes.interrupt.actions[5]).toMatchObject({
+      kind: 'e',
+      startFrame: 313,
+      endFrame: 461,
+    })
+    // e -> derived z uses its allowAttack window at 125, earlier than the
+    // natural all-actions-allowed point at 148.
+    expect(result.modes.interrupt.actions[6]).toMatchObject({
+      kind: 'z',
+      startFrame: 438,
+      endFrame: 545,
+      cancelled: true,
+      savedFrames: 23,
+    })
+    // Derived z -> r at 96, r -> next derived z at 217, z -> Yuan x at 107.
+    expect(result.modes.interrupt.actions[7]).toMatchObject({
+      startFrame: 534,
+      cancelled: true,
+      savedFrames: 11,
+    })
+    expect(result.modes.interrupt.actions[8]).toMatchObject({
+      startFrame: 751,
+      cancelled: true,
+      savedFrames: 37,
+    })
+    expect(result.modes.interrupt.actions[9].startFrame).toBe(858)
+    expect(result.modes.interrupt.actions[10].startFrame).toBe(1017)
+    expect(result.modes.interrupt.actions[11].startFrame).toBe(1313)
+    // a3 -> e at a3's last hit (36).
+    expect(result.modes.interrupt.actions[14].startFrame).toBe(1418)
+
+    // Full mode also stops at the natural all-actions-allowed point. In this
+    // sample s follows e, whose all-allowed point already includes allowDodge,
+    // so modes ② and ③ tie; mode ③'s extra dodge window is covered below.
+    expect(result.modes.full.actions[15].startFrame).toBe(1575)
+    expect(result.modes.interrupt.actions[15]).toMatchObject({
+      startFrame: 1504,
+      cancelled: false,
+    })
+    expect(result.modes.dodge.actions[15]).toMatchObject({
+      startFrame: 1504,
+      cancelled: false,
+    })
+    expect(result.modes.dodge.actions[16].startFrame).toBe(1534)
+    expect(result.modes.dodge.actions[16].cancelled).toBe(false)
+
+    // Nono z3 has an allowDodge window at 96, before its all-allowed point
+    // at 107: only mode ③ may start s 11 frames earlier.
+    const zDodge = computeRotationTimelines(PARTY, '|2z3s')
+    expect(zDodge.modes.full.actions[2].startFrame).toBe(225)
+    expect(zDodge.modes.interrupt.actions[2].startFrame).toBe(225)
+    expect(zDodge.modes.dodge.actions[2]).toMatchObject({
+      startFrame: 214,
+      cancelled: true,
+      savedFrames: 11,
+    })
+  })
+
+  it('keeps Yuan current normal-attack stage through dodge, but not for others', () => {
+    const yuan = normalizeRotation(['104001'], 'aasa')
+    expect(yuan.actions.map((action) => action.display)).toEqual([
+      'a1',
+      'a2',
+      's',
+      'a3',
+    ])
+    const nono = normalizeRotation(['199003'], 'aasa')
+    expect(nono.actions.map((action) => action.display)).toEqual([
+      'a1',
+      'a2',
+      's',
+      'a1',
+    ])
+    const lulu = normalizeRotation(['108002'], 'aasa')
+    expect(lulu.actions.map((action) => action.display)).toEqual([
+      'a1',
+      'a2',
+      's',
+      'a1',
+    ])
+  })
+
+  it('supports explicit stages and rejects impossible inputs', () => {
+    expect(
+      normalizeRotation(['104001'], 'a1a2z1a1').actions.map((action) => action.display),
+    ).toEqual(['a1', 'a2', 'z1', 'a1'])
+    expect(() => normalizeRotation(PARTY, '|4')).toThrow(/超出编队/)
+    expect(() => normalizeRotation(PARTY, '|3a2')).toThrow(/当前只能打出 a1/)
+    expect(() => normalizeRotation(PARTY, '|3a4')).toThrow(/没有 a4/)
+    expect(() => normalizeRotation(PARTY, 'z3')).toThrow(/没有 z3/) // Yuan max is 2
+    expect(() => normalizeRotation(PARTY, 'q')).toThrow(/没有奇波特技/)
+    expect(() => normalizeRotation(PARTY, 'e|')).toThrow(/必须紧跟单个数字/)
+    expect(() => normalizeRotation(PARTY, 'e|3e3')).toThrow(/不接受段数数字/)
+    expect(() => normalizeRotation(['104001', '999999'], 'e')).toThrow(
+      /暂不支持该角色（999999）/,
+    )
+    expect(() =>
+      normalizeRotation(['104001', '199003'], 'e|3'),
+    ).toThrow(/超出编队/)
+  })
+
+  it('only converts a to derived z directly after Nono e/r', () => {
+    const afterE = normalizeRotation(['199003'], 'ea')
+    expect(afterE.actions[1]).toMatchObject({ kind: 'z', derived: true, display: 'z' })
+    const afterR = normalizeRotation(['199003'], 'ra')
+    expect(afterR.actions[1]).toMatchObject({ kind: 'z', derived: true })
+    // A dodge between the skill and attack breaks the immediate conversion.
+    const afterDodge = normalizeRotation(['199003'], 'esa')
+    expect(afterDodge.actions[2]).toMatchObject({ kind: 'a', stage: 1 })
+    expect(() => normalizeRotation(['199003'], 'ea1')).toThrow(/只能转化为 z/)
+  })
+
+  it('overlaps a switch after a switch-safe skill and keeps other switches sequential', () => {
+    // Nono e is switch-safe: Lulu z starts at Nono e's startFrame (118)
+    // while Nono e still finishes at 266 in the background.
+    const safe = computeRotationTimelines(PARTY, '|2e|3z')
+    expect(safe.normalized).toBe('|2 x e |3 z')
+    expect(safe.switches).toEqual([0, 2])
+    expect(safe.modes.full.totalFrames).toBe(323)
+    expect(safe.modes.full.actions[1]).toMatchObject({
+      charId: '199003',
+      kind: 'e',
+      switchSafe: true,
+      startFrame: 118,
+      endFrame: 266,
+    })
+    expect(safe.modes.full.actions[2]).toMatchObject({
+      charId: '108002',
+      kind: 'z',
+      startFrame: 118,
+      endFrame: 323,
+    })
+
+    // Lulu e is switch-safe too. Start on Lulu (no initial switch) so its e →
+    // switch occurs before any switch CD is running; its exit x and Nono's
+    // entry x both start at the switch frame (0), so the loop occupies 118 f.
+    const lulu = computeRotationTimelines(['108002', '199003'], 'e|2')
+    expect(lulu.normalized).toBe('e x |2 x')
+    expect(lulu.switches).toEqual([1])
+    expect(lulu.modes.full.totalFrames).toBe(118)
+    expect(
+      lulu.modes.full.actions.map((action) => [
+        action.display,
+        action.startFrame,
+        action.endFrame,
+      ]),
+    ).toEqual([
+      ['e', 0, 55],
+      ['x', 0, 0],
+      ['x', 0, 118],
+    ])
+
+    // Nono r is NOT switch-safe. Lulu z starts after r finishes (372 in full;
+    // r itself can still be cancelled by x to 104 in interrupt, then z starts
+    // at 358). The stale r→z cancel window at 217 must not leak across slots.
+    const unsafe = computeRotationTimelines(PARTY, '|2r|3z')
+    expect(unsafe.normalized).toBe('|2 x r |3 z')
+    expect(unsafe.modes.full.actions[2].startFrame).toBe(372)
+    expect(unsafe.modes.interrupt.actions[1]).toMatchObject({
+      startFrame: 104,
+      cancelled: true,
+    })
+    expect(unsafe.modes.interrupt.actions[2]).toMatchObject({
+      startFrame: 358,
+      cancelled: false,
+    })
+
+    // Nono's first auto x starts at 0. 1645 frames later (after three e-r-z
+    // cycles) we switch to Yuan and back, so the second auto x is inserted.
+    const cd = normalizeRotation(PARTY, '|2erzerzerz|1|2')
+    expect(cd.normalized).toBe('|2 x e r z e r z e r z |1 x |2 x')
+    expect(
+      cd.actions.filter((action) => action.autoX && action.charId === '199003'),
+    ).toHaveLength(2)
+  })
+
+  it('validates the switch cooldown and the three-charge dodge cooldown', () => {
+    expect(() => normalizeRotation(PARTY, '|3|1')).toThrow(/切换冷却中/)
+    expect(() => normalizeRotation(PARTY, '|3e|2')).toThrow(/切换冷却中/)
+
+    // After a 30-frame dodge the 24-frame switch cooldown has elapsed.
+    const afterDodge = computeRotationTimelines(PARTY, '|3s|1')
+    expect(afterDodge.normalized).toBe('|3 s x |1 x')
+    expect(afterDodge.switches).toEqual([0, 1])
+
+    // Three dodges at 0/30/60 frames are allowed; a fourth at 90 is not
+    // because the 60-frame cooldown set at frame 60 ends at frame 120.
+    const three = computeRotationTimelines(['104001'], 'sss')
+    expect(three.modes.full.totalFrames).toBe(90)
+    expect(three.modes.dodge.actions.map((action) => action.startFrame)).toEqual([
+      0, 30, 60,
+    ])
+    expect(() => normalizeRotation(['104001'], 'ssss')).toThrow(/闪避冷却中/)
+    // e runs from 90 to 176, by which time the cooldown has ended.
+    expect(computeRotationTimelines(['104001'], 'ssses').modes.full.totalFrames).toBe(206)
+  })
+
+  it('keeps Yuan heavy damage when dodging after the independent-skill window', () => {
+    // 10400110 (z2): the independent-skill copy starts at frame 135.  The
+    // final six keyframes (180..215) have independentUse=1, so dodging from
+    // 135 onward cancels only the main skill; all heavy hits still land.
+    const z2 = computeRotationTimelines(['104001'], 'zs')
+    expect(z2.modes.full.totalFrames).toBe(246)
+    expect(z2.modes.interrupt.totalFrames).toBe(246)
+    expect(z2.modes.dodge.totalFrames).toBe(216)
+    expect(z2.modes.dodge.actions[0]).toMatchObject({
+      control: '10400110',
+      startFrame: 0,
+      endFrame: 216,
+      dodgeCancelFrom: 135,
+    })
+    expect(z2.modes.dodge.actions[1]).toMatchObject({
+      startFrame: 135,
+      endFrame: 165,
+      cancelled: true,
+      savedFrames: 81,
+    })
+
+    // 104001103 (fast z2 after e): the independent copy starts at 78 and the
+    // final six hits are at 118..153.
+    const fast = computeRotationTimelines(['104001'], 'ezs')
+    expect(fast.modes.full.actions[1].control).toBe('104001103')
+    expect(fast.modes.full.totalFrames).toBe(286)
+    expect(fast.modes.interrupt.totalFrames).toBe(286)
+    expect(fast.modes.dodge.totalFrames).toBe(256)
+    expect(fast.modes.dodge.actions[2]).toMatchObject({
+      startFrame: 164,
+      endFrame: 194,
+      cancelled: true,
+      savedFrames: 92,
+    })
+
+    // z1 (104001101) has no independent copy and no early dodge-cancel point.
+    const z1 = computeRotationTimelines(['104001'], 'z1s')
+    expect(z1.modes.dodge.totalFrames).toBe(z1.modes.full.totalFrames)
+    expect(z1.modes.dodge.actions[1].startFrame).toBe(60)
+    expect(z1.modes.dodge.actions[1].cancelled).toBe(false)
+  })
+
+  it('marks an 11-second stance-break window at each ^ marker', () => {
+    const without = computeRotationTimelines(PARTY, SAMPLE)
+    expect(without.breaks).toEqual([])
+    expect(without.modes.full.breakWindows).toEqual([])
+
+    const withBreak = computeRotationTimelines(PARTY, 'e|3ez^|2eara|1raaaeszaaa')
+    expect(withBreak.normalized).toBe(
+      'e |3 e z ^ x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+    )
+    expect(withBreak.breaks).toEqual([3])
+    expect(withBreak.modes.full.breakStarts).toEqual([195])
+    expect(withBreak.modes.full.breakWindows).toEqual([
+      // 11s of game time (660 frames) plus the 32+75+60 frozen frames
+      // inside the window: wall frames 195..1022.
+      { startFrame: 195, endFrame: 1022 },
+    ])
+    expect(withBreak.modes.interrupt.breakWindows).toEqual([
+      { startFrame: 195, endFrame: 1117 },
+    ])
+
+    const trailing = computeRotationTimelines(['104001'], 'e^')
+    expect(trailing.normalized).toBe('e ^')
+    expect(trailing.breaks).toEqual([1])
+    expect(trailing.modes.full.breakStarts).toEqual([86])
+  })
+
+  it('freezes the local clock during CullEntityTimeScale windows', () => {
+    const yuanR = computeRotationTimelines(['104001'], 'r')
+    expect(yuanR.modes.full.timeStopWindows).toEqual([
+      { startFrame: 0, endFrame: 95 },
+      { startFrame: 146, endFrame: 203 },
+    ])
+    expect(yuanR.modes.full.pausedFrames).toBe(152)
+    expect(yuanR.modes.full.gameFrames).toBe(144)
+
+    const nonoR = computeRotationTimelines(['199003'], 'r')
+    expect(nonoR.modes.full.pausedFrames).toBe(75)
+    expect(nonoR.modes.full.gameFrames).toBe(179)
+    const nonoX = computeRotationTimelines(['199003'], 'x')
+    expect(nonoX.modes.full.pausedFrames).toBe(32)
+    expect(nonoX.modes.full.gameFrames).toBe(86)
+
+    const luluR = computeRotationTimelines(['108002'], 'r')
+    expect(luluR.modes.full.pausedFrames).toBe(162)
+    expect(luluR.modes.full.gameFrames).toBe(71)
+    const yuanX = computeRotationTimelines(['104001'], 'x')
+    expect(yuanX.modes.full.pausedFrames).toBe(60)
+    expect(yuanX.modes.full.gameFrames).toBe(99)
+
+    const yuanE = computeRotationTimelines(['104001'], 'e')
+    expect(yuanE.modes.full.pausedFrames).toBe(0)
+    expect(yuanE.modes.full.gameFrames).toBe(86)
+  })
+
+  it('covers every dataset character', () => {
+    expect(ALL_IDS).toHaveLength(24)
+    expect([...ROTATION_SUPPORTED_IDS].sort()).toEqual([...ALL_IDS].sort())
+    for (const id of ALL_IDS) {
+      expect(() => normalizeRotation([id], 'aerxzs')).not.toThrow()
+    }
+  })
+
+  it('normalizes and lays out a basic action sequence for every character', () => {
+    for (const id of ALL_IDS) {
+      const normalized = normalizeRotation([id], 'aerxzs')
+      expect(normalized.actions.map((action) => action.kind)).toEqual([
+        'a',
+        'e',
+        'r',
+        'x',
+        'z',
+        's',
+      ])
+      for (const action of normalized.actions) {
+        expect(action.duration).toBeGreaterThanOrEqual(0)
+        expect(action.ready).toBeGreaterThanOrEqual(0)
+        expect(action.ready).toBeLessThanOrEqual(action.duration)
+        expect(action.lastHit).toBeGreaterThanOrEqual(0)
+        expect(action.lastHit).toBeLessThanOrEqual(action.duration)
+        expect(action.control).not.toBe('')
+      }
+      const timeline = computeRotationTimelines([id], 'aerxzs')
+      for (const mode of ['full', 'interrupt', 'dodge'] as const) {
+        expect(timeline.modes[mode].actions).toHaveLength(6)
+        expect(timeline.modes[mode].totalFrames).toBeGreaterThan(0)
+        expect(timeline.modes[mode].gameFrames).toBeGreaterThanOrEqual(0)
+      }
+    }
+  })
+
+  it('prepares actual per-stage normal combos for every character', () => {
+    for (const id of ALL_IDS) {
+      const character = dataset.characters.find((entry) => entry.id === id)!
+      const combos = rotationDamageCombos(character)
+      expect(combos.normal.length).toBeGreaterThanOrEqual(1)
+      const hasHeavyCombo = (character.combos ?? []).some(
+        (combo) =>
+          combo.id === `${id}-heavy` || combo.id.startsWith(`${id}-heavy-`),
+      )
+      if (hasHeavyCombo) {
+        expect(combos.heavy.length).toBeGreaterThanOrEqual(1)
+      } else {
+        // 103002 ships no heavy combo in the public dataset.
+        expect(combos.heavy).toEqual([])
+      }
+      if (id !== '104001' && id !== '199003' && id !== '108002') {
+        // Non-original characters ship one combined `id-normal` row, but the
+        // rotation-specific action data supplies actual per-stage multipliers
+        // (from the audited hit breakdown, never an even split).
+        const combined = character.combos?.find((combo) => combo.id === `${id}-normal`)
+        expect(combined).toBeDefined()
+        expect(combos.normal.length).toBeGreaterThan(1)
+        const represented = combos.normal.reduce(
+          (sum, combo) => sum + (combo.multipliers.at(-1) ?? 0),
+          0,
+        )
+        expect(represented).toBeCloseTo(
+          combined?.multipliers.at(-1) ?? 0,
+          8,
+        )
+        for (let stage = 0; stage < combos.normal.length; stage += 1) {
+          expect(combos.normal[stage].id).toBe(`${id}-normal-${stage + 1}`)
+        }
+      }
+    }
+  })
+
+  it('yields positive full-mode damage for a basic loop for every character', () => {
+    for (const id of ALL_IDS) {
+      const solved = solveTeam(dataset, [request(id)])
+      const result = computeRotationCombat(
+        dataset,
+        solved.solutions[0].members,
+        'aerxzs',
+      )
+      expect(result.normalized).toBe('a1 e r x z s')
+      expect(result.modes.full.actions).toHaveLength(6)
+      expect(result.modes.full.totalDamage).toBeGreaterThan(0)
+      for (const action of result.modes.full.actions) {
+        expect(Number.isFinite(action.damage)).toBe(true)
+        expect(action.damage).toBeGreaterThanOrEqual(0)
+      }
+    }
+  }, 120_000)
+})

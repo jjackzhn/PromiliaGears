@@ -1,0 +1,1401 @@
+import type {
+  Candidate,
+  Character,
+  CharacterCombo,
+  Dataset,
+  Effect,
+  SkillLevels,
+  TeamSolutionMember,
+} from './types'
+import { classifyEffectTags } from './buffTags'
+import {
+  comboSkillLevel,
+  characterElements,
+  combinedEntryLevels,
+  entryLevelStats,
+  equipmentMainStats,
+  fixedStats,
+  skillLevelsAtRank,
+  sumEntryStats,
+} from './loadout'
+import {
+  addEffects,
+  addOutOfCombatMap,
+  ALL_ELEMENT_INDEX,
+  BREAK_DAMAGE_MULTIPLIER,
+  comboDamage,
+  effectStatKey,
+  ELEMENT_IDS,
+  EXTRA,
+  finalStats,
+  IDX,
+  MULT_INDEX,
+  newStats,
+  N_TOTAL,
+} from './stats'
+import { supportOps } from './team'
+import {
+  computeRotationTimelines,
+  ROTATION_BREAK_WINDOW_FRAMES,
+  ROTATION_FPS,
+  type RotationActionKind,
+  type RotationNormalizedAction,
+  type RotationTimelineMode,
+  type RotationTimedAction,
+} from './rotationTimeline'
+import {
+  ROTATION_ACTUAL_HEAVY_STAGES,
+  ROTATION_ACTUAL_NORMAL,
+} from './rotationActionData'
+import {
+  ROTATION_MARK_GAINS,
+  ROTATION_MARK_SPENDS,
+  rotationMarkElements,
+} from './rotationMarkRules'
+
+interface RawDelta {
+  index: number
+  delta: number
+}
+
+type TriggerKind =
+  | RotationActionKind
+  | 'switch'
+  | 'emberGain'
+  | 'emberSpend'
+  | 'overload'
+
+interface TriggerSpec {
+  kind: TriggerKind
+  minStage?: number
+  maxStage?: number
+}
+
+type TimingRule =
+  | { type: 'always' }
+  | { type: 'breakOnly' }
+  | { type: 'triggered'; triggers: TriggerSpec[]; durationFrames: number }
+
+interface DynamicBuff {
+  ownerIndex: number
+  source: string
+  label: string
+  deltas: RawDelta[]
+  maxStacks: number
+  rule: TimingRule
+}
+
+interface TriggerEvent {
+  frame: number
+  slotIndex: number
+  kind: TriggerKind
+  stage?: number
+  /** Number of stack grants represented by this event (e.g. embers spent). */
+  weight?: number
+}
+
+export interface RotationMarkHeld {
+  element: string
+  before: number
+  after: number
+  delta: number
+}
+
+export interface RotationActionResources {
+  marks: RotationMarkHeld[]
+  emberBefore: number
+  emberAfter: number
+  emberSpent: number
+  emberGained: number
+  ghostCount: number
+  overloadCount: number
+  overloadElement?: string
+}
+
+export interface RotationDamageAction extends RotationTimedAction, RotationActionResources {
+  /** Base combo damage under the actual action-sequence buff state. */
+  damage: number
+  /** 0..1 share of this action's damage window inside the break window. */
+  breakCoverage: number
+  /** Ghost-hand contribution already included in `damage` (break multiplier applied). */
+  ghostDamage: number
+  /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
+  overloadDamage: number
+}
+
+export interface RotationDamageModeResult {
+  mode: RotationTimelineMode
+  actions: RotationDamageAction[]
+  totalFrames: number
+  totalSeconds: number
+  timeStopWindows: Array<{ startFrame: number; endFrame: number }>
+  gameTimeAt: number[]
+  gameFrames: number
+  gameSeconds: number
+  pausedFrames: number
+  totalDamage: number
+  breakStarts: number[]
+  breakWindows: Array<{ startFrame: number; endFrame: number }>
+}
+
+export interface RotationCombatResult {
+  normalized: string
+  notes: string[]
+  breaks: number[]
+  modes: Record<RotationTimelineMode, RotationDamageModeResult>
+}
+
+const STAGE_NUMBER: Record<string, number> = {
+  一: 1,
+  二: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+}
+
+const ANY_DAMAGE_TRIGGERS: TriggerSpec[] = [
+  { kind: 'a' },
+  { kind: 'z' },
+  { kind: 'e' },
+  { kind: 'r' },
+  { kind: 'x' },
+]
+
+function normalizeTriggers(specs: TriggerSpec[]): TriggerSpec[] {
+  const seen = new Set<string>()
+  const out: TriggerSpec[] = []
+  for (const spec of specs) {
+    const key = `${spec.kind}:${spec.minStage ?? ''}:${spec.maxStage ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(spec)
+  }
+  return out
+}
+
+function parseStage(text: string, pattern: RegExp): number | undefined {
+  const matched = pattern.exec(text)
+  if (!matched) return undefined
+  const value = STAGE_NUMBER[matched[1]]
+  return value
+}
+
+/**
+ * A deliberately conservative trigger parser for the three rotation
+ * characters and their usual equipment/soul/set pools.  It only needs to map
+ * "which action can trigger this timed buff" and "how long it lasts"; it is
+ * not a full game-script interpreter.
+ */
+function inferTriggers(text: string, owner: Character): TriggerSpec[] {
+  void owner
+  if (!text) return []
+  const body = text.replace(/星鸣技冷却时间减少\d+秒/g, '')
+  const triggers: TriggerSpec[] = []
+  const add = (kind: TriggerSpec['kind'], minStage?: number, maxStage?: number) => {
+    if (minStage === undefined && maxStage === undefined) {
+      triggers.push({ kind })
+    } else {
+      triggers.push({
+        kind,
+        minStage: minStage ?? 1,
+        maxStage: maxStage ?? 99,
+      })
+    }
+  }
+
+  const heavyStage = parseStage(body, /重击(?:第)?([一二三四五])段/)
+  const normalStage = parseStage(body, /普攻(?:第)?([一二三四五])段/)
+  if (body.includes('重击')) add('z', heavyStage, heavyStage)
+  if (body.includes('普攻')) add('a', normalStage, normalStage)
+  if (body.includes('星鸣技')) add('e')
+  if (body.includes('星决技')) add('r')
+  if (body.includes('星携技')) add('x')
+  if (body.includes('离场')) add('x')
+  if (body.includes('闪避')) add('s')
+  if (/入场|登场|切入/.test(body)) add('switch')
+  if (body.includes('治疗')) add('x')
+
+  // Status names that are not literal skill names.
+  if (body.includes('业火')) {
+    if (/消耗[^。；，]*业火/.test(body)) add('emberSpend')
+    if (/获得[^。；，]*业火/.test(body)) add('emberGain')
+  }
+  if (body.includes('智慧之灵')) add('e')
+  if (body.includes('勇气之灵')) add('r')
+  if (body.includes('活力之灵')) add('x')
+  if (body.includes('超限伤害')) {
+    add('overload')
+  }
+  if (triggers.length === 0 && /暴击|造成[^。；]*伤害|命中|攻击/.test(body)) {
+    triggers.push(...ANY_DAMAGE_TRIGGERS)
+  }
+  return normalizeTriggers(triggers)
+}
+
+function durationFramesOf(text: string): number {
+  const matched = text.match(/持续(\d+(?:\.\d+)?)秒/)
+  if (matched) return Math.max(1, Math.round(Number(matched[1]) * ROTATION_FPS))
+  return Number.POSITIVE_INFINITY
+}
+
+function effectDeltas(effect: Effect): RawDelta[] {
+  const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+  const value = effect.value * stacks
+  if (!Number.isFinite(value) || value === 0) return []
+  switch (effect.kind) {
+    case 'stat': {
+      const stat = effectStatKey(effect)
+      const index = stat ? IDX[stat] : undefined
+      return index === undefined ? [] : [{ index, delta: value }]
+    }
+    case 'allElement': {
+      const deltas: RawDelta[] = []
+      for (let id = 51; id <= 60; id += 1) deltas.push({ index: IDX[String(id)], delta: value })
+      deltas.push({ index: ALL_ELEMENT_INDEX, delta: value })
+      return deltas
+    }
+    case 'overloadDmg':
+      return [{ index: EXTRA.overloadDmg, delta: value }]
+    case 'enemyDef':
+      return [{ index: EXTRA.enemyDef, delta: value }]
+    case 'vuln':
+      return [{ index: EXTRA.vuln, delta: value }]
+    case 'elementVuln': {
+      const id = effect.element ? ELEMENT_IDS[effect.element] : undefined
+      return id ? [{ index: IDX[id], delta: value }] : []
+    }
+    case 'mult': {
+      const index = effect.skill ? MULT_INDEX[effect.skill] : undefined
+      return index === undefined ? [] : [{ index, delta: value }]
+    }
+    default:
+      return []
+  }
+}
+
+function addVector(target: Float64Array, source: Float64Array): void {
+  for (let i = 0; i < N_TOTAL; i += 1) target[i] += source[i]
+}
+
+function addDeltas(target: Float64Array, deltas: RawDelta[], fraction = 1): void {
+  if (fraction === 0) return
+  for (const delta of deltas) target[delta.index] += delta.delta * fraction
+}
+
+function subtractDeltas(target: Float64Array, deltas: RawDelta[]): void {
+  for (const delta of deltas) target[delta.index] -= delta.delta
+}
+
+function soulFor(dataset: Dataset, candidate: Candidate) {
+  if (!candidate.soulId) return null
+  return dataset.souls.find((entry) => entry.id === candidate.soulId) ?? null
+}
+
+function soulGradeFor(
+  soul: NonNullable<ReturnType<typeof soulFor>>,
+  candidate: Candidate,
+) {
+  const fallback = soul.rarity >= 5 ? 0 : 4
+  const wanted = Math.max(0, Math.min(4, Math.round(candidate.soulStar ?? fallback)))
+  return soul.grades.find((entry) => entry.grade === wanted) ?? null
+}
+
+function skillLevelsFor(character: Character, member: TeamSolutionMember): SkillLevels {
+  return (
+    member.candidate.skillLevels ??
+    skillLevelsAtRank(character, member.request.level, member.request.rankLimit ?? 12)
+  )
+}
+
+function buildFullSelfRaw(
+  dataset: Dataset,
+  character: Character,
+  member: TeamSolutionMember,
+): Float64Array {
+  const { candidate, request } = member
+  const soul = soulFor(dataset, candidate)
+  const level = Math.max(1, Math.min(100, Math.round(request.level)))
+  const grade = Math.max(0, Math.min(6, Math.round(request.grade)))
+  const raw = fixedStats(
+    character,
+    soul,
+    grade,
+    level,
+    'max',
+    candidate.soulStar ?? request.soulStar,
+    request.rankLimit ?? 12,
+    false,
+    undefined,
+  )
+  const allowed = characterElements(character)
+
+  for (const { item } of candidate.items) {
+    addVector(raw, equipmentMainStats(item))
+  }
+
+  const levels = combinedEntryLevels(
+    dataset,
+    candidate.items.map(({ item }) => item),
+  ).levels
+  const entryStats = entryLevelStats(dataset, 'max', character, false, undefined)
+  addVector(raw, sumEntryStats(entryStats, levels))
+
+  const staticOutPct = new Set(['1001', '1003', '1005'])
+  const setRaw = newStats()
+  for (const bonus of candidate.setBonuses) {
+    const set = dataset.sets.find((entry) => entry.id === bonus.setId)
+    if (!set) continue
+    for (const bundle of set.effects) {
+      if (bundle.pieces > bonus.pieces) continue
+      for (const effect of bundle.effects) {
+        if (
+          effect.kind === 'stat' &&
+          effect.stat &&
+          staticOutPct.has(effect.stat) &&
+          effect.condition === 'self' &&
+          !effect.triggered
+        ) {
+          const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+          addOutOfCombatMap(setRaw, { [effect.stat]: effect.value * stacks })
+        } else {
+          addEffects(setRaw, [effect], 'max', allowed, false)
+        }
+      }
+    }
+  }
+  addVector(raw, setRaw)
+  return raw
+}
+
+/**
+ * All self/character-source Effect objects that contribute to the full raw
+ * vector.  This mirrors the traversal in characterStats/soulStats/optimize.
+ */
+function gatherSelfEffects(
+  dataset: Dataset,
+  character: Character,
+  member: TeamSolutionMember,
+): Effect[] {
+  const { candidate, request } = member
+  const effects: Effect[] = []
+  const grade = Math.max(0, Math.min(6, Math.round(request.grade)))
+  const skillLevels = skillLevelsFor(character, member)
+
+  for (const gradeEntry of character.grades) {
+    if (gradeEntry.grade > grade) break
+    effects.push(...gradeEntry.effects)
+  }
+  for (const passive of character.passives) effects.push(...passive.effects)
+  for (let index = 0; index < character.skills.length; index += 1) {
+    const skill = character.skills[index]
+    if (skill.type !== 'active') continue
+    const activeEffects = skill.effects ?? []
+    if (activeEffects.length === 0) continue
+    // Match skillEffectsAtLevel: the raw data is per-skill-level; the
+    // existing helper computes the level-specific value.
+    for (const effect of skillEffectsAtLevelFor(skill, index, skillLevels)) {
+      effects.push(effect)
+    }
+  }
+  const soul = soulFor(dataset, candidate)
+  if (soul) {
+    const soulGrade = soulGradeFor(soul, candidate)
+    if (soulGrade) effects.push(...soulGrade.effects)
+  }
+  for (const entry of candidate.entries) {
+    const table = dataset.entryTables.find((item) => item.id === entry.id)
+    const levelEntry = table?.levels[entry.level - 1]
+    if (levelEntry) effects.push(...levelEntry.effects)
+  }
+  const staticOutPct = new Set(['1001', '1003', '1005'])
+  for (const bonus of candidate.setBonuses) {
+    const set = dataset.sets.find((item) => item.id === bonus.setId)
+    if (!set) continue
+    for (const bundle of set.effects) {
+      if (bundle.pieces > bonus.pieces) continue
+      for (const effect of bundle.effects) {
+        if (
+          effect.kind === 'stat' &&
+          effect.stat &&
+          staticOutPct.has(effect.stat) &&
+          effect.condition === 'self' &&
+          !effect.triggered
+        ) {
+          continue
+        }
+        effects.push(effect)
+      }
+    }
+  }
+  return effects
+}
+
+// Kept separate so the import surface stays obvious and the helper has the
+// same per-level semantics as loadout.skillEffectsAtLevel.
+import { skillEffectsAtLevel as skillEffectsAtLevelFor } from './loadout'
+
+function effectIsIncluded(effect: Effect, allowed: Set<string>): boolean {
+  if (effect.condition !== 'self' && effect.condition !== 'break') return false
+  if (effect.requiredElements?.length) {
+    if (!effect.requiredElements.some((element) => allowed.has(element))) return false
+  }
+  const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+  return Number.isFinite(effect.value * stacks) && effect.value * stacks !== 0
+}
+
+function isAlwaysOnlyEffect(effect: Effect, character: Character): boolean {
+  const tags = classifyEffectTags(effect, character)
+  return tags.length > 0 && tags.every((tag) => tag.kind === 'always')
+}
+
+interface ParsedEffectKey {
+  text: string
+  stacks: number
+}
+
+function parseEffectKey(key: string | undefined): ParsedEffectKey | null {
+  if (!key) return null
+  const parts = key.split('|')
+  if (parts.length < 8) return null
+  const stacks = Number(parts[6])
+  return { text: parts.slice(7).join('|'), stacks: Number.isFinite(stacks) && stacks > 0 ? stacks : 1 }
+}
+
+function profileBuffRule(
+  owner: Character,
+  index: number,
+  source: string,
+  delta: number,
+): { rules: Array<{ delta: number; rule: TimingRule }> } | null {
+  if (owner.id !== '108002') return null
+  const triggered = (triggers: TriggerSpec[], seconds: number, value = delta) => ({
+    delta: value,
+    rule: {
+      type: 'triggered' as const,
+      triggers: normalizeTriggers(triggers),
+      durationFrames: Math.max(1, Math.round(seconds * ROTATION_FPS)),
+    },
+  })
+
+  if (index === IDX['7'] && source.includes('智慧之灵 + 星决·万灵的誓约')) {
+    // The aggregate op is 10% + HP-scaled up to 10% (智慧之灵, e) plus
+    // 20% from 星决·万灵的誓约 (r).  Split it so the two sources keep their
+    // own trigger windows instead of assuming both are always up.
+    const base = Math.max(0, delta - 20)
+    const rules: Array<{ delta: number; rule: TimingRule }> = []
+    if (base > 0) rules.push(triggered([{ kind: 'e' }], 24, base))
+    rules.push(triggered([{ kind: 'r' }], 24, 20))
+    return { rules }
+  }
+  if (index === IDX['8'] && source.includes('萨满的祈愿')) {
+    return { rules: [triggered([{ kind: 'x' }], 24)] }
+  }
+  if (index === IDX['8'] && source.includes('祖灵啊，请回应我')) {
+    return { rules: [triggered([{ kind: 'e' }], 24)] }
+  }
+  if (index === EXTRA.enemyDef && source.includes('直到一切安宁')) {
+    return { rules: [triggered([{ kind: 'r' }], 6)] }
+  }
+  if (index === EXTRA.enemyDef && source.includes('流水之灵')) {
+    return { rules: [triggered([{ kind: 'z', minStage: 2, maxStage: 99 }], 24)] }
+  }
+  return null
+}
+
+interface CombatContext {
+  members: TeamSolutionMember[]
+  characters: Character[]
+  skillLevels: SkillLevels[]
+  allowed: Set<string>[]
+  baseRaw: Float64Array[]
+  buffsByTarget: DynamicBuff[][]
+  breakBuffsByTarget: DynamicBuff[][]
+  staticTeamDeltasByTarget: RawDelta[][]
+}
+
+function buildContext(
+  dataset: Dataset,
+  members: TeamSolutionMember[],
+): CombatContext {
+  const characters = members.map(
+    (member) => dataset.characters.find((entry) => entry.id === member.characterId) as Character,
+  )
+  const allowed = characters.map((character) => characterElements(character))
+  const skillLevels = characters.map((character, index) =>
+    skillLevelsFor(character, members[index]),
+  )
+
+  const fullSelfRaw = members.map((member, index) =>
+    buildFullSelfRaw(dataset, characters[index], member),
+  )
+  const baseRaw = fullSelfRaw.map((raw) => Float64Array.from(raw))
+  const buffsByTarget: DynamicBuff[][] = members.map(() => [])
+  const breakBuffsByTarget: DynamicBuff[][] = members.map(() => [])
+  const staticTeamDeltasByTarget: RawDelta[][] = members.map(() => [])
+
+  for (let index = 0; index < members.length; index += 1) {
+    const character = characters[index]
+    const effects = gatherSelfEffects(dataset, character, members[index])
+    for (let effectIndex = 0; effectIndex < effects.length; effectIndex += 1) {
+      const effect = effects[effectIndex]
+      if (!effectIsIncluded(effect, allowed[index])) continue
+      const deltas = effectDeltas(effect)
+      if (deltas.length === 0) continue
+      const stacks = effect.stacks && effect.stacks > 0 ? effect.stacks : 1
+      if (effect.condition === 'break') {
+        breakBuffsByTarget[index].push({
+          ownerIndex: index,
+          source: 'self',
+          label: effect.kind,
+          deltas,
+          maxStacks: 1,
+          rule: { type: 'breakOnly' },
+        })
+        continue
+      }
+      if (!effect.triggered) continue
+      if (isAlwaysOnlyEffect(effect, character)) continue
+      const text = effect.text ?? ''
+      const triggers = inferTriggers(text, character)
+      const rule: TimingRule = {
+        type: 'triggered',
+        triggers: triggers.length ? triggers : ANY_DAMAGE_TRIGGERS,
+        durationFrames: durationFramesOf(text),
+      }
+      // Treat it as dynamic: remove the full-stack contribution from base
+      // and re-add the actual active part per action below.
+      subtractDeltas(baseRaw[index], deltas)
+      buffsByTarget[index].push({
+        ownerIndex: index,
+        source: 'self',
+        label: effect.kind,
+        deltas,
+        maxStacks: stacks,
+        rule,
+      })
+    }
+  }
+
+  // Team-level ops (hand-written support profiles, skill/soul/set team
+  // effects).  supportOps returns all ops; unlike the normal solver we do not
+  // apply the "计入条件buff" policy here, because the rotation computes the
+  // actual uptime from the action sequence.
+  const rawOpsByMember = members.map((member, index) => {
+    const character = characters[index]
+    const candidate = member.candidate
+    return supportOps(dataset, character, finalStats(fullSelfRaw[index]), {
+      grade: member.request.grade,
+      soulId: candidate.soulId ?? member.request.soulId,
+      soulStar: candidate.soulStar ?? member.request.soulStar,
+      sets: candidate.equippedSets,
+      skillLevels: candidate.skillLevels,
+    })
+  })
+  // One copy of a named 4pc set per party, same as the normal team model.
+  const seenSetIds = new Set<string>()
+  for (let owner = 0; owner < rawOpsByMember.length; owner += 1) {
+    rawOpsByMember[owner] = rawOpsByMember[owner].filter((op) => {
+      if (!op.setId) return true
+      if (seenSetIds.has(op.setId)) return false
+      seenSetIds.add(op.setId)
+      return true
+    })
+  }
+
+  const isSupport = (character: Character) =>
+    character.profession === '增幅' || character.profession === '赋予'
+  const mainFrom = characters.findIndex((character) => !isSupport(character))
+  const mainIndex = mainFrom < 0 ? 0 : mainFrom
+
+  for (let target = 0; target < members.length; target += 1) {
+    for (let owner = 0; owner < members.length; owner += 1) {
+      const ownerCharacter = characters[owner]
+      for (const op of rawOpsByMember[owner]) {
+        if (owner === target && op.selfApplied) continue
+        if (owner !== target && op.selfOnly) continue
+        if (op.mainOnly && target !== mainIndex) continue
+        const delta = op.requiresBreak ? (op.fullDelta ?? op.delta) : op.delta
+        if (!Number.isFinite(delta) || delta === 0) continue
+        const deltas: RawDelta[] = [{ index: op.index, delta }]
+        const label = op.label ?? ''
+        const source = op.source ?? ''
+        if (op.requiresBreak) {
+          breakBuffsByTarget[target].push({
+            ownerIndex: owner,
+            source,
+            label,
+            deltas,
+            maxStacks: 1,
+            rule: { type: 'breakOnly' },
+          })
+          continue
+        }
+        const tags = op.tags ?? []
+        if (tags.length > 0 && tags.every((tag) => tag.kind === 'always')) {
+          staticTeamDeltasByTarget[target].push(...deltas)
+          continue
+        }
+
+        if (op.conditionalKey?.startsWith('profile:')) {
+          const split = profileBuffRule(ownerCharacter, op.index, source, delta)
+          if (split) {
+            for (const entry of split.rules) {
+              buffsByTarget[target].push({
+                ownerIndex: owner,
+                source,
+                label,
+                deltas: [{ index: op.index, delta: entry.delta }],
+                maxStacks: 1,
+                rule: entry.rule,
+              })
+            }
+            continue
+          }
+        }
+
+        const parsed = parseEffectKey(op.conditionalKey)
+        const text = parsed?.text ?? ''
+        const triggers = inferTriggers(text, ownerCharacter)
+        buffsByTarget[target].push({
+          ownerIndex: owner,
+          source,
+          label,
+          deltas,
+          maxStacks: parsed?.stacks ?? 1,
+          rule: {
+            type: 'triggered',
+            triggers: triggers.length ? triggers : ANY_DAMAGE_TRIGGERS,
+            durationFrames: durationFramesOf(text),
+          },
+        })
+      }
+    }
+  }
+
+  return {
+    members,
+    characters,
+    skillLevels,
+    allowed,
+    baseRaw,
+    buffsByTarget,
+    breakBuffsByTarget,
+    staticTeamDeltasByTarget,
+  }
+}
+
+function triggerMatches(spec: TriggerSpec, event: TriggerEvent): boolean {
+  if (spec.kind !== event.kind) return false
+  if (spec.kind === 'a' || spec.kind === 'z') {
+    const stage = event.stage ?? 1
+    if (spec.minStage !== undefined && stage < spec.minStage) return false
+    if (spec.maxStage !== undefined && stage > spec.maxStage) return false
+  }
+  return true
+}
+
+function overlapFrames(
+  windows: Array<{ startFrame: number; endFrame: number }>,
+  start: number,
+  endExclusive: number,
+): number {
+  let total = 0
+  for (const window of windows) {
+    const a = Math.max(start, window.startFrame)
+    const b = Math.min(endExclusive, window.endFrame)
+    if (b > a) total += b - a
+  }
+  return total
+}
+
+function buffCoverage(
+  buff: DynamicBuff,
+  action: RotationTimedAction,
+  eventsByOwner: TriggerEvent[][],
+  breakWindows: Array<{ startFrame: number; endFrame: number }>,
+  gameTimeAt: number[],
+): number {
+  const start = action.startFrame
+  // `ready` can be earlier than the raw animation frame count.  Clamp the
+  // action's damage/coverage window to its effective end so a fallback hit
+  // frame or a zero-duration off-field exit x cannot bleed into later actions.
+  const endExclusive = Math.min(action.lastHitFrame + 1, action.endFrame)
+  const n = endExclusive - start
+  if (n <= 0) return 0
+  if (buff.rule.type === 'always') return 1
+  if (buff.rule.type === 'breakOnly') {
+    // The last hit of a fallback action is its end frame, which is also the
+    // start of the next action.  Treat the action interval as half-open so a
+    // break window starting there never credits the previous action by 1 frame.
+    const breakEnd = endExclusive
+    const breakSpan = breakEnd - start
+    if (breakSpan <= 0) return 0
+    return Math.min(
+      1,
+      Math.max(0, overlapFrames(breakWindows, start, breakEnd) / breakSpan),
+    )
+  }
+  const rule = buff.rule
+  const triggerEvents = eventsByOwner[buff.ownerIndex].filter((event) =>
+    rule.triggers.some((spec) => triggerMatches(spec, event)),
+  )
+  if (triggerEvents.length === 0) return 0
+
+  const duration = rule.durationFrames
+  const gameFrame = (frame: number) =>
+    gameTimeAt[Math.min(Math.max(frame, 0), gameTimeAt.length - 1)]
+  if (buff.maxStacks > 1) {
+    let sum = 0
+    for (let frame = start; frame < endExclusive; frame += 1) {
+      let stacks = 0
+      const now = gameFrame(frame)
+      for (const event of triggerEvents) {
+        if (event.frame <= frame && now < gameFrame(event.frame) + duration) {
+          stacks += event.weight ?? 1
+        }
+      }
+      sum += Math.min(buff.maxStacks, stacks)
+    }
+    return sum / (n * buff.maxStacks)
+  }
+  let activeFrames = 0
+  for (let frame = start; frame < endExclusive; frame += 1) {
+    const now = gameFrame(frame)
+    if (
+      triggerEvents.some(
+        (event) => event.frame <= frame && now < gameFrame(event.frame) + duration,
+      )
+    ) {
+      activeFrames += 1
+    }
+  }
+  return activeFrames / n
+}
+
+const MARK_ELEMENTS: Record<string, string[]> = {
+  '104001': ['暗'],
+  '199003': ['地'],
+  '108002': ['水', '冰'],
+}
+
+function allMarkElements(characterId: string): string[] {
+  return [
+    ...new Set([
+      ...(MARK_ELEMENTS[characterId] ?? []),
+      ...rotationMarkElements(characterId),
+    ]),
+  ]
+}
+
+function matchesMarkGainRule(
+  action: RotationNormalizedAction,
+  rule: { action: string },
+): boolean {
+  const match = /^([a-z])(\d*)$/.exec(rule.action)
+  if (!match) return false
+  const [, kind, stage] = match
+  if (kind !== action.kind) return false
+  return stage === '' || action.stage === Number(stage)
+}
+
+const MAX_HEAVY_STAGE: Record<string, number> = {
+  '104001': 2,
+  '199003': 3,
+  '108002': 3,
+}
+
+const GHOST_COPIES: Record<number, number> = {
+  3: 4,
+  4: 1,
+  5: 1,
+}
+
+const EMBER_MAX = 6
+
+function simulateResourcesWithGrades(
+  actions: RotationNormalizedAction[],
+  characters: Character[],
+  grades: number[],
+): RotationActionResources[] {
+  const states = characters.map((character) => {
+    const marks: Record<string, number> = {}
+    for (const element of allMarkElements(character.id)) marks[element] = 0
+    return { marks, ember: 0 }
+  })
+  return actions.map((action) => {
+    const character = characters[action.slotIndex]
+    const state = states[action.slotIndex]
+    const grade = Math.max(
+      0,
+      Math.min(6, Math.round(grades[action.slotIndex] ?? 0)),
+    )
+    const before = { ...state.marks }
+    const emberBefore = state.ember
+    let emberSpent = 0
+    let emberGained = 0
+    let ghostCount = 0
+    let overloadCount = 0
+    let overloadElement: string | undefined
+    const held = (element: string) => state.marks[element] ?? 0
+    const gainEmber = (amount: number) => {
+      const next = Math.min(EMBER_MAX, state.ember + amount)
+      emberGained += next - state.ember
+      state.ember = next
+    }
+    const spendEmber = (amount: number) => {
+      const spent = Math.min(state.ember, amount)
+      state.ember -= spent
+      emberSpent += spent
+      return spent
+    }
+    const gainMark = (element: string, amount: number) => {
+      state.marks[element] = (state.marks[element] ?? 0) + amount
+    }
+    if (character.id === '104001') {
+      if (action.kind === 'a' && action.stage === 3) {
+        ghostCount = spendEmber(4)
+      } else if (
+        action.kind === 'a' &&
+        (action.stage === 4 || action.stage === 5)
+      ) {
+        ghostCount = spendEmber(1)
+      }
+      if (
+        action.kind === 'a' &&
+        action.stage === 5 &&
+        ghostCount > 0 &&
+        grade >= 2
+      ) {
+        gainEmber(2)
+      } else if (action.kind === 'e') {
+        gainEmber(3)
+        gainMark('暗', 1)
+      } else if (action.kind === 'r') {
+        if (grade >= 6) {
+          emberSpent += state.ember
+          state.ember = 0
+        }
+        gainEmber(4)
+        gainMark('暗', 2)
+        if (grade >= 6) gainEmber(6)
+      } else if (action.kind === 'x') {
+        gainEmber(grade >= 1 ? 3 : 2)
+      } else if (
+        action.kind === 'z' &&
+        action.stage === MAX_HEAVY_STAGE['104001']
+      ) {
+        gainEmber(3)
+        if (grade >= 2) {
+          gainMark('暗', 1)
+          gainEmber(1)
+        }
+      }
+    } else if (character.id === '199003') {
+      if (action.kind === 'e') {
+        gainMark('地', 1)
+      } else if (action.kind === 'x' && grade >= 2) {
+        gainMark('地', 2)
+      } else if (action.kind === 'z' && action.stage === 3 && held('地') > 0) {
+        state.marks['地'] -= 1
+        overloadCount = 1
+        overloadElement = '地'
+      } else if (action.kind === 'r') {
+        const consumed = Math.min(held('地'), 3)
+        if (consumed > 0) {
+          state.marks['地'] -= consumed
+          overloadCount = consumed
+          overloadElement = '地'
+        }
+      }
+    } else if (character.id === '108002') {
+      if (action.kind === 'z' && (action.stage ?? 1) >= 2) {
+        gainMark('水', 1)
+      } else if (action.kind === 'r') {
+        const element = held('水') > 0 ? '水' : held('冰') > 0 ? '冰' : undefined
+        if (element) {
+          state.marks[element] -= 1
+          overloadCount = 1
+          overloadElement = element
+        }
+        gainMark('冰', 1)
+      }
+    } else {
+      for (const rule of ROTATION_MARK_GAINS[character.id] ?? []) {
+        if (rule.minGrade !== undefined && grade < rule.minGrade) continue
+        if (!matchesMarkGainRule(action, rule)) continue
+        for (const [element, amount] of Object.entries(rule.gain)) {
+          gainMark(element, amount)
+        }
+      }
+      const spent: Array<{ element: string; count: number }> = []
+      const spend = (element: string, amount: number) => {
+        const take = Math.min(held(element), amount)
+        if (take <= 0) return 0
+        state.marks[element] -= take
+        spent.push({ element, count: take })
+        return take
+      }
+      for (const rule of ROTATION_MARK_SPENDS[character.id] ?? []) {
+        if (rule.minGrade !== undefined && grade < rule.minGrade) continue
+        if (!matchesMarkGainRule(action, rule)) continue
+        const spentBefore = spent.length
+        if (rule.mode === 'each') {
+          for (const element of rule.elements) spend(element, rule.maxPerElement)
+        } else if (rule.mode === 'fixed-or') {
+          const element = rule.elements.find(
+            (candidate) => held(candidate) >= rule.maxPerElement,
+          )
+          if (element) spend(element, rule.maxPerElement)
+        } else {
+          for (const element of rule.elements) {
+            if (held(element) > 0) {
+              spend(element, rule.maxPerElement)
+              break
+            }
+          }
+        }
+        const ruleSpent = spent.slice(spentBefore)
+        if (ruleSpent.length === 0 || rule.overload === 'none') continue
+        const marks = ruleSpent.reduce((sum, entry) => sum + entry.count, 0)
+        if (rule.overload === 'per-mark') {
+          overloadCount += marks
+        } else {
+          overloadCount += ruleSpent.length
+        }
+        overloadElement = ruleSpent[0].element
+      }
+    }
+    // A mark column shows the full held state, not only elements whose count
+    // changed on this action. Keep every tracked element so unchanged marks
+    // remain visible through long stretches without a gain or spend.
+    const markElements = [
+      ...new Set([
+        ...allMarkElements(character.id),
+        ...Object.keys(before),
+        ...Object.keys(state.marks),
+      ]),
+    ]
+    return {
+      marks: markElements.map((element) => {
+        const beforeValue = before[element] ?? 0
+        const afterValue = state.marks[element] ?? 0
+        return {
+          element,
+          before: beforeValue,
+          after: afterValue,
+          delta: afterValue - beforeValue,
+        }
+      }),
+      emberBefore,
+      emberAfter: state.ember,
+      emberSpent,
+      emberGained,
+      ghostCount,
+      overloadCount,
+      overloadElement,
+    }
+  })
+}
+
+/** Resource simulation for callers that already hold the per-member grades. */
+export function rotationActionResources(
+  actions: RotationNormalizedAction[],
+  characters: Character[],
+  grades: number[],
+): RotationActionResources[] {
+  return simulateResourcesWithGrades(actions, characters, grades)
+}
+
+function simulateResources(
+  actions: RotationTimedAction[],
+  characters: Character[],
+  members: TeamSolutionMember[],
+): RotationActionResources[] {
+  return simulateResourcesWithGrades(
+    actions,
+    characters,
+    members.map((member) => member.request.grade),
+  )
+}
+
+function eventsForMode(
+  actions: RotationTimedAction[],
+  memberCount: number,
+  resources: RotationActionResources[],
+): TriggerEvent[][] {
+  const byOwner: TriggerEvent[][] = Array.from({ length: memberCount }, () => [])
+  let previousSlot = -1
+  for (let index = 0; index < actions.length; index += 1) {
+    const action = actions[index]
+    const resource = resources[index]
+    if (action.slotIndex !== previousSlot) {
+      byOwner[action.slotIndex].push({
+        frame: action.startFrame,
+        slotIndex: action.slotIndex,
+        kind: 'switch',
+      })
+      previousSlot = action.slotIndex
+    }
+    byOwner[action.slotIndex].push({
+      frame: action.lastHitFrame + 1,
+      slotIndex: action.slotIndex,
+      kind: action.kind,
+      stage: action.stage,
+    })
+    const frame = action.lastHitFrame + 1
+    if (resource.emberGained > 0) {
+      byOwner[action.slotIndex].push({
+        frame,
+        slotIndex: action.slotIndex,
+        kind: 'emberGain',
+        weight: 1,
+      })
+    }
+    if (resource.emberSpent > 0) {
+      byOwner[action.slotIndex].push({
+        frame,
+        slotIndex: action.slotIndex,
+        kind: 'emberSpend',
+        weight: resource.emberSpent,
+      })
+    }
+    if (resource.overloadCount > 0) {
+      byOwner[action.slotIndex].push({
+        frame,
+        slotIndex: action.slotIndex,
+        kind: 'overload',
+        weight: 1,
+      })
+    }
+  }
+  return byOwner
+}
+
+export interface RotationDamageCombos {
+  normal: CharacterCombo[]
+  heavy: CharacterCombo[]
+  e?: CharacterCombo
+  r?: CharacterCombo
+  x?: CharacterCombo
+  ghost: CharacterCombo[]
+}
+
+type DamageCombos = RotationDamageCombos
+
+function prepareDamageCombos(
+  character: Character,
+): DamageCombos {
+  const combos = character.combos ?? []
+  const normal: CharacterCombo[] = []
+  const actualNormal = ROTATION_ACTUAL_NORMAL[character.id]
+  if (actualNormal?.length) {
+    const combined = combos.find((combo) => combo.id === `${character.id}-normal`)
+    for (let stage = 0; stage < actualNormal.length; stage += 1) {
+      const existing = combos.find(
+        (combo) => combo.id === `${character.id}-normal-${stage + 1}`,
+      )
+      const base = existing ?? combined
+      if (!base) continue
+      const data = actualNormal[stage]
+      normal.push({
+        ...base,
+        id: `${character.id}-normal-${stage + 1}`,
+        multipliers: data.multipliers,
+        hitCount: data.hitCount,
+        hitParts: existing?.hitParts,
+      })
+    }
+  } else {
+    for (let stage = 1; stage <= 5; stage += 1) {
+      const combo = combos.find(
+        (entry) => entry.id === `${character.id}-normal-${stage}`,
+      )
+      if (!combo) break
+      normal.push(combo)
+    }
+  }
+  let heavyBase = combos.find((combo) => combo.id === `${character.id}-heavy`)
+  if (!heavyBase) {
+    // Some characters expose named heavy variants instead of a bare `-heavy`
+    // entry (e.g. 107003-heavy-基础 / -第二型 / -第三型).
+    heavyBase =
+      combos.find((combo) => combo.id === `${character.id}-heavy-基础`) ??
+      combos.find((combo) => combo.id.startsWith(`${character.id}-heavy`))
+  }
+  const actualHeavy = ROTATION_ACTUAL_HEAVY_STAGES[character.id]
+  const heavy = heavyBase
+    ? actualHeavy?.length
+      ? actualHeavy.map((form, index) => ({
+          ...heavyBase,
+          id: `${heavyBase.id}-${index + 1}`,
+          multipliers: form.multipliers,
+          hitCount: form.hitCount,
+          hitParts: undefined,
+        }))
+      : [heavyBase]
+    : []
+  const ghost: CharacterCombo[] = []
+  for (const stage of [3, 4, 5]) {
+    const combo = combos.find(
+      (entry) => entry.id === `${character.id}-normal-ghost${stage}`,
+    )
+    if (combo) ghost[stage - 3] = combo
+  }
+  return {
+    normal,
+    heavy,
+    e: combos.find((combo) => combo.category === '星鸣技'),
+    r: combos.find((combo) => combo.category === '星决技'),
+    x: combos.find((combo) => combo.category === '星携技'),
+    ghost,
+  }
+}
+
+/** Prepared per-action combos for one character (for external rotation scoring). */
+export function rotationDamageCombos(character: Character): RotationDamageCombos {
+  return prepareDamageCombos(character)
+}
+
+/** Map a normalized rotation action onto its prepared damage combo. */
+export function comboForAction(
+  action: RotationTimedAction,
+  damageCombos: DamageCombos,
+): CharacterCombo | undefined {
+  if (action.kind === 'a') return damageCombos.normal[(action.stage ?? 1) - 1]
+  if (action.kind === 'z') return damageCombos.heavy[(action.stage ?? 1) - 1]
+  if (action.kind === 'e') return damageCombos.e
+  if (action.kind === 'r') return damageCombos.r
+  if (action.kind === 'x') return damageCombos.x
+  return undefined
+}
+
+export function marksMeetCondition(combo: CharacterCombo, marks: RotationMarkHeld[]): boolean {
+  return (combo.conditionals ?? []).some((conditional) => {
+    // Multi-element mark conditionals in the dataset are OR conditions
+    // ("2 地 or 2 光"), never a combined count of 1 地 + 1 光.
+    return conditional.elements.some((element) =>
+      marks.some((entry) => entry.element === element && entry.before >= conditional.marks),
+    )
+  })
+}
+
+function actionDamage(
+  context: CombatContext,
+  memberIndex: number,
+  action: RotationTimedAction,
+  resource: RotationActionResources,
+  mode: {
+    eventsByOwner: TriggerEvent[][]
+    breakWindows: Array<{ startFrame: number; endFrame: number }>
+    gameTimeAt: number[]
+  },
+  damageCombos: DamageCombos,
+): {
+  damage: number
+  breakCoverage: number
+  ghostDamage: number
+  overloadDamage: number
+} {
+  const member = context.members[memberIndex]
+  const character = context.characters[memberIndex]
+  const level = Math.max(1, Math.min(100, Math.round(member.request.level)))
+  const targetLevel = Math.max(1, Math.round(member.request.targetLevel ?? level))
+  const grade = Math.max(0, Math.min(6, Math.round(member.request.grade)))
+  const breakEnd = Math.min(action.lastHitFrame + 1, action.endFrame)
+  const breakSpan = breakEnd - action.startFrame
+  const breakCoverage =
+    breakSpan > 0
+      ? Math.min(
+          1,
+          Math.max(
+            0,
+            overlapFrames(mode.breakWindows, action.startFrame, breakEnd) / breakSpan,
+          ),
+        )
+      : 0
+
+  const raw = Float64Array.from(context.baseRaw[memberIndex])
+  addDeltas(raw, context.staticTeamDeltasByTarget[memberIndex])
+  const allBuffs = context.buffsByTarget[memberIndex]
+  for (const buff of allBuffs) {
+    const coverage = buffCoverage(
+      buff,
+      action,
+      mode.eventsByOwner,
+      mode.breakWindows,
+      mode.gameTimeAt,
+    )
+    if (coverage > 0) addDeltas(raw, buff.deltas, coverage)
+  }
+  for (const buff of context.breakBuffsByTarget[memberIndex]) {
+    if (breakCoverage > 0) addDeltas(raw, buff.deltas, breakCoverage)
+  }
+
+  const combo = comboForAction(action, damageCombos)
+  if (!combo) {
+    return { damage: 0, breakCoverage, ghostDamage: 0, overloadDamage: 0 }
+  }
+  const skillLevel = comboSkillLevel(context.skillLevels[memberIndex], combo.category)
+  const result = comboDamage(
+    raw,
+    character,
+    level,
+    combo,
+    skillLevel,
+    [],
+    targetLevel,
+    false,
+    grade,
+  )
+  const mainDamage = marksMeetCondition(combo, resource.marks)
+    ? result.fullDamage - result.markDamage
+    : result.baseDamage
+  let ghostDamage = 0
+  let overloadDamage = 0
+
+  if (
+    action.kind === 'a' &&
+    resource.ghostCount > 0 &&
+    action.stage !== undefined &&
+    action.stage >= 3 &&
+    action.stage <= 5
+  ) {
+    const ghostCombo = damageCombos.ghost[action.stage - 3]
+    if (ghostCombo) {
+      const ghostResult = comboDamage(
+        raw,
+        character,
+        level,
+        ghostCombo,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      const ghostBase = marksMeetCondition(ghostCombo, resource.marks)
+        ? ghostResult.fullDamage - ghostResult.markDamage
+        : ghostResult.baseDamage
+      ghostDamage =
+        ghostBase * (resource.ghostCount / (GHOST_COPIES[action.stage] ?? 1))
+    }
+  }
+
+  if (resource.overloadCount > 0 && resource.overloadElement) {
+    const overloadCombo: CharacterCombo = {
+      ...combo,
+      markPlans: [
+        [{ element: resource.overloadElement, count: resource.overloadCount }],
+      ],
+      markDealsDamage: true,
+      markCost: resource.overloadCount,
+      markMax: resource.overloadCount,
+    }
+    overloadDamage = comboDamage(
+      raw,
+      character,
+      level,
+      overloadCombo,
+      skillLevel,
+      [],
+      targetLevel,
+      false,
+      grade,
+    ).markDamage
+  }
+
+  const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
+  return {
+    damage: (mainDamage + ghostDamage + overloadDamage) * breakMultiplier,
+    breakCoverage,
+    ghostDamage: ghostDamage * breakMultiplier,
+    overloadDamage: overloadDamage * breakMultiplier,
+  }
+}
+
+/**
+ * Compute the per-action and total damage for a concrete team solution and
+ * rotation expression.  The cycle is evaluated with the solution's chosen
+ * builds; timed buffs are replayed from the action sequence instead of using
+ * the full-coverage assumptions of the optimizer.
+ */
+export function computeRotationCombat(
+  dataset: Dataset,
+  members: TeamSolutionMember[],
+  notation: string,
+): RotationCombatResult {
+  const party = members.map((member) => member.characterId)
+  const timeline = computeRotationTimelines(party, notation)
+  const context = buildContext(dataset, members)
+  const damageCombos = members.map((_, index) =>
+    prepareDamageCombos(context.characters[index]),
+  )
+
+  const modes = {} as Record<RotationTimelineMode, RotationDamageModeResult>
+  for (const modeKey of ['full', 'interrupt', 'dodge'] as const) {
+    const mode = timeline.modes[modeKey]
+    const resources = simulateResources(
+      mode.actions,
+      context.characters,
+      context.members,
+    )
+    const eventsByOwner = eventsForMode(mode.actions, members.length, resources)
+    const timed: RotationDamageAction[] = mode.actions.map((action, index) => {
+      const resource = resources[index]
+      const { damage, breakCoverage, ghostDamage, overloadDamage } = actionDamage(
+        context,
+        action.slotIndex,
+        action,
+        resource,
+        {
+          eventsByOwner,
+          breakWindows: mode.breakWindows,
+          gameTimeAt: mode.gameTimeAt,
+        },
+        damageCombos[action.slotIndex],
+      )
+      const notes =
+        resource.ghostCount > 0
+          ? [
+              ...action.notes,
+              `鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`,
+            ]
+          : action.notes
+      return {
+        ...action,
+        ...resource,
+        notes,
+        damage,
+        breakCoverage,
+        ghostDamage,
+        overloadDamage,
+      }
+    })
+    modes[modeKey] = {
+      mode: modeKey,
+      actions: timed,
+      totalFrames: mode.totalFrames,
+      totalSeconds: mode.totalSeconds,
+      timeStopWindows: mode.timeStopWindows,
+      gameTimeAt: mode.gameTimeAt,
+      gameFrames: mode.gameFrames,
+      gameSeconds: mode.gameSeconds,
+      pausedFrames: mode.pausedFrames,
+      totalDamage: timed.reduce((sum, action) => sum + action.damage, 0),
+      breakStarts: mode.breakStarts,
+      breakWindows: mode.breakWindows,
+    }
+  }
+
+  return {
+    normalized: timeline.normalized,
+    notes: timeline.notes,
+    breaks: timeline.breaks,
+    modes,
+  }
+}
+
+// Referenced above only for documentation: rotation break windows use the
+// same 11-second rule as the rest of the damage model.
+export const ROTATION_COMBAT_BREAK_FRAMES = ROTATION_BREAK_WINDOW_FRAMES

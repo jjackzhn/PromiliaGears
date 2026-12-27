@@ -1,0 +1,267 @@
+import { describe, expect, it } from 'vitest'
+import datasetJson from '../../public/data/dataset.json'
+import type { Dataset, OptimizeRequest } from './types'
+import { solveTeam } from './team'
+import {
+  computeRotationCombat,
+  marksMeetCondition,
+  rotationActionResources,
+} from './rotationCombat'
+import { computeRotationTimelines } from './rotationTimeline'
+
+const dataset = datasetJson as unknown as Dataset
+const SAMPLE = 'e|3ez|2eara|1raaaeszaaa'
+
+function request(characterId: string): OptimizeRequest {
+  return {
+    characterId,
+    grade: 6,
+    soulId: null,
+    level: 100,
+    mode: 'max',
+    includeConditionalBuffs: false,
+    fullCoverageBuffKeys: [],
+  }
+}
+
+describe('rotation combat', () => {
+  it('tracks simple mark gains for non-original characters and keeps held marks visible', () => {
+    const resourcesFor = (id: string, notation: string) => {
+      const character = dataset.characters.find((entry) => entry.id === id)!
+      const actions = computeRotationTimelines([id], notation).modes.full.actions
+      return rotationActionResources(actions, [character], [6])
+    }
+
+    const hanyouyou = resourcesFor('101003', 'e s e')
+    expect(hanyouyou[0].marks).toEqual([{ element: '火', before: 0, after: 1, delta: 1 }])
+    expect(hanyouyou[1].marks).toEqual([{ element: '火', before: 1, after: 1, delta: 0 }])
+    expect(hanyouyou[2].marks).toEqual([{ element: '火', before: 1, after: 2, delta: 1 }])
+
+    const jisebeilu = resourcesFor('112001', 'e')
+    expect(jisebeilu[0].marks).toEqual([
+      { element: '雷', before: 0, after: 1, delta: 1 },
+      { element: '暗', before: 0, after: 1, delta: 1 },
+    ])
+
+    const xiaoyu = resourcesFor('101010', 'a1 a2 a3 a4 a5')
+    expect(xiaoyu[4].marks).toContainEqual({
+      element: '风',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
+
+    const ruby = resourcesFor('103002', 'z e')
+    expect(ruby[0].marks).toContainEqual({ element: '火', before: 0, after: 1, delta: 1 })
+    expect(ruby[1].marks).toContainEqual({ element: '火', before: 1, after: 0, delta: -1 })
+    expect(ruby[1]).toMatchObject({ overloadCount: 1, overloadElement: '火' })
+
+    const misa = resourcesFor('107002', 'r')
+    expect(misa[0].marks).toContainEqual({ element: '木', before: 0, after: 0, delta: 0 })
+    expect(misa[0].marks).toContainEqual({ element: '风', before: 0, after: 1, delta: 1 })
+    expect(misa[0]).toMatchObject({ overloadCount: 1, overloadElement: '木' })
+
+    const anis = resourcesFor('112002', 'e r')
+    expect(anis[0].marks).toContainEqual({ element: '光', before: 0, after: 1, delta: 1 })
+    expect(anis[1].marks).toContainEqual({ element: '光', before: 1, after: 0, delta: -1 })
+    expect(anis[1].overloadCount).toBe(0)
+  })
+
+  it('treats multi-element mark conditions as per-element OR conditions', () => {
+    const combo = dataset.characters
+      .find((entry) => entry.id === '109002')!
+      .combos.find((entry) => entry.id === '109002-heavy-second')!
+    const mark = (element: string, before: number) => ({
+      element,
+      before,
+      after: before,
+      delta: 0,
+    })
+    expect(
+      marksMeetCondition(combo, [mark('水', 1), mark('光', 1)]),
+    ).toBe(false)
+    expect(marksMeetCondition(combo, [mark('水', 2), mark('光', 1)])).toBe(true)
+    expect(marksMeetCondition(combo, [mark('水', 0), mark('光', 2)])).toBe(true)
+  })
+
+  it('computes per-action damage and totals for the chosen builds', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const solution = solved.solutions[0]
+    const result = computeRotationCombat(dataset, solution.members, SAMPLE)
+
+    expect(result.normalized).toBe(
+      'e |3 e z x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+    )
+    expect(result.breaks).toEqual([])
+    expect(result.modes.full.actions).toHaveLength(20)
+    expect(result.modes.full.totalFrames).toBe(1880)
+    expect(result.modes.interrupt.totalFrames).toBe(1809)
+    expect(result.modes.dodge.totalFrames).toBe(1809)
+    expect(result.modes.full.pausedFrames).toBe(319)
+    expect(result.modes.full.gameFrames).toBe(1561)
+    expect(result.modes.full.actions.every((action) => action.breakCoverage === 0)).toBe(true)
+
+    for (const key of ['full', 'interrupt', 'dodge'] as const) {
+      const mode = result.modes[key]
+      const actionTotal = mode.actions.reduce((sum, action) => sum + action.damage, 0)
+      expect(mode.totalDamage).toBeCloseTo(actionTotal, 8)
+      expect(mode.actions.every((action) => Number.isFinite(action.damage))).toBe(true)
+      expect(mode.totalDamage).toBeGreaterThan(0)
+    }
+
+    // Dynamic buff coverage makes the timed result depend on the action order
+    // rather than assuming the full-coverage optimizer panel at every hit.
+    expect(Math.round(result.modes.full.totalDamage)).toBe(1524425)
+    expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1626878)
+    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1626878)
+
+    const actions = result.modes.full.actions
+    expect(actions[0].marks).toEqual([{ element: '暗', before: 0, after: 1, delta: 1 }])
+    expect(actions[2].marks).toEqual([
+      { element: '水', before: 0, after: 1, delta: 1 },
+      { element: '冰', before: 0, after: 0, delta: 0 },
+    ])
+    expect(actions[4].marks).toEqual([{ element: '地', before: 0, after: 2, delta: 2 }])
+    expect(actions[6]).toMatchObject({
+      overloadCount: 1,
+      overloadElement: '地',
+    })
+    expect(actions[7]).toMatchObject({
+      overloadCount: 2,
+      overloadElement: '地',
+    })
+    expect(actions[7].marks).toEqual([{ element: '地', before: 2, after: 0, delta: -2 }])
+    expect(actions[10]).toMatchObject({
+      emberBefore: 6,
+      emberAfter: 6,
+      emberSpent: 6,
+    })
+    expect(actions[10].marks).toEqual([{ element: '暗', before: 1, after: 3, delta: 2 }])
+    expect(actions[13]).toMatchObject({
+      ghostCount: 4,
+      emberBefore: 6,
+      emberAfter: 2,
+      emberSpent: 4,
+    })
+    expect(actions[13].ghostDamage).toBeGreaterThan(0)
+    expect(actions[13].notes).toContain('鬼手协同 ×4，消耗业火 4 层')
+    expect(actions[19]).toMatchObject({ ghostCount: 4, emberSpent: 4 })
+    expect(actions[19].ghostDamage).toBeGreaterThan(0)
+  }, 120_000)
+
+  it('applies an 11-second break window when ^ is present and nothing when absent', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const members = solved.solutions[0].members
+    const plain = computeRotationCombat(dataset, members, SAMPLE)
+    const withBreak = computeRotationCombat(dataset, members, 'e|3ez^|2eara|1raaaeszaaa')
+
+    expect(withBreak.normalized).toBe(
+      'e |3 e z ^ x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+    )
+    expect(withBreak.breaks).toEqual([3])
+    expect(withBreak.modes.full.breakWindows).toEqual([
+      { startFrame: 195, endFrame: 1022 },
+    ])
+    expect(withBreak.modes.full.actions[3].breakCoverage).toBe(0)
+    expect(withBreak.modes.full.actions[4].breakCoverage).toBe(1)
+    expect(withBreak.modes.full.actions[8].breakCoverage).toBe(1)
+    expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.5849, 3)
+    expect(withBreak.modes.full.actions[10].breakCoverage).toBe(0)
+    expect(withBreak.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
+    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1629075)
+    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(1781878)
+  }, 120_000)
+
+  it('tracks Yuan embers and partial ghost-hand copies', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const members = solved.solutions[0].members
+    const result = computeRotationCombat(dataset, members, 'eaaaa')
+    expect(result.normalized).toBe('e a1 a2 a3 a4')
+    const actions = result.modes.full.actions
+    expect(actions[0]).toMatchObject({ emberBefore: 0, emberAfter: 3 })
+    expect(actions[3]).toMatchObject({
+      display: 'a3',
+      ghostCount: 3,
+      emberBefore: 3,
+      emberAfter: 0,
+      emberSpent: 3,
+    })
+    expect(actions[3].ghostDamage).toBeGreaterThan(0)
+    expect(actions[3].notes).toContain('鬼手协同 ×3，消耗业火 3 层')
+    expect(actions[4]).toMatchObject({ display: 'a4', ghostCount: 0, emberSpent: 0 })
+    expect(actions[4].ghostDamage).toBe(0)
+  }, 120_000)
+
+  it('tracks Lulu water/ice marks and overload choices', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const members = solved.solutions[0].members
+    const result = computeRotationCombat(dataset, members, '|3z2 r')
+    const actions = result.modes.full.actions
+    expect(actions[0].marks).toEqual([
+      { element: '水', before: 0, after: 1, delta: 1 },
+      { element: '冰', before: 0, after: 0, delta: 0 },
+    ])
+    expect(actions[1]).toMatchObject({ overloadCount: 1, overloadElement: '水' })
+    expect(actions[1].overloadDamage).toBeGreaterThan(0)
+    expect(actions[1].marks).toEqual([
+      { element: '水', before: 1, after: 0, delta: -1 },
+      { element: '冰', before: 0, after: 1, delta: 1 },
+    ])
+
+    const iceOnly = computeRotationCombat(dataset, members, '|3r r')
+    expect(iceOnly.modes.full.actions[0]).toMatchObject({ overloadCount: 0 })
+    expect(iceOnly.modes.full.actions[0].marks).toEqual([
+      { element: '水', before: 0, after: 0, delta: 0 },
+      { element: '冰', before: 0, after: 1, delta: 1 },
+    ])
+    expect(iceOnly.modes.full.actions[1]).toMatchObject({
+      overloadCount: 1,
+      overloadElement: '冰',
+    })
+  }, 120_000)
+
+  it('keeps Yuan heavy damage when dodging after the independent-skill window', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const members = solved.solutions[0].members
+
+    // 10400110 (z2): the independent copy starts at frame 135 and delivers the
+    // final six hits even though the main skill was dodged at that frame.
+    const z2 = computeRotationCombat(dataset, members, 'z s')
+    expect(z2.normalized).toBe('z s')
+    expect(z2.modes.full.totalFrames).toBe(246)
+    expect(z2.modes.interrupt.totalFrames).toBe(246)
+    expect(z2.modes.dodge.totalFrames).toBe(216)
+    expect(z2.modes.dodge.actions[1]).toMatchObject({
+      kind: 's',
+      startFrame: 135,
+      endFrame: 165,
+      cancelled: true,
+      savedFrames: 81,
+    })
+    expect(Math.round(z2.modes.full.totalDamage)).toBe(53962)
+    expect(z2.modes.dodge.actions[0].damage).toBeCloseTo(
+      z2.modes.full.actions[0].damage,
+      6,
+    )
+    expect(z2.modes.dodge.totalDamage).toBeCloseTo(z2.modes.full.totalDamage, 6)
+
+    // 104001103 (fast z2 after e): the independent copy starts at 78.
+    const fast = computeRotationCombat(dataset, members, 'e z s')
+    expect(fast.modes.full.totalFrames).toBe(286)
+    expect(fast.modes.interrupt.totalFrames).toBe(286)
+    expect(fast.modes.dodge.totalFrames).toBe(256)
+    expect(fast.modes.dodge.actions[2]).toMatchObject({
+      kind: 's',
+      startFrame: 164,
+      endFrame: 194,
+      cancelled: true,
+      savedFrames: 92,
+    })
+    expect(Math.round(fast.modes.full.totalDamage)).toBe(94879)
+    expect(fast.modes.dodge.actions[1].damage).toBeCloseTo(
+      fast.modes.full.actions[1].damage,
+      6,
+    )
+    expect(fast.modes.dodge.totalDamage).toBeCloseTo(fast.modes.full.totalDamage, 6)
+  }, 120_000)
+})

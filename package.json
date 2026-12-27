@@ -11,6 +11,8 @@
         "preview": "vite preview",
         "test": "vitest run",
         "typecheck": "tsc -b --noEmit",
+        "docs:lint": "markdownlint-cli2",
+        "docs:check": "node tools/check-docs.mjs && markdownlint-cli2",
         "data": "python tools/build_dataset.py"
     },
     "dependencies": {
@@ -22,6 +24,7 @@
         "@types/react": "^19.1.10",
         "@types/react-dom": "^19.1.7",
         "@vitejs/plugin-react": "^6.3.1",
+        "markdownlint-cli2": "^0.25.0",
         "typescript": "^7.0.2",
         "vite": "8.4.2",
         "vitest": "^5.1.2"

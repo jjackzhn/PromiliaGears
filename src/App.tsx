@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import { MarqueeText } from './MarqueeText'
+import RotationTimelinePanel from './RotationTimelinePanel'
 import { hasDefaultNonFullCoverageTag } from './model/buffTags'
 import {
   comboMultiplierDisplay,
@@ -581,6 +582,8 @@ interface ResultCardProps {
   teamBuffs?: TeamBuffView[]
   providedBuffs?: TeamBuffView[]
   breakBurst?: boolean
+  customRotationActive?: boolean
+  onOpenRotation?: () => void
   expanded: boolean
   onToggle: () => void
   onEntryHover: (entry: AffixHoverPayload, event: ReactMouseEvent<HTMLElement>) => void
@@ -599,6 +602,8 @@ function ResultCard({
   teamBuffs = [],
   providedBuffs = [],
   breakBurst = false,
+  customRotationActive = false,
+  onOpenRotation,
   expanded,
   onToggle,
   onEntryHover,
@@ -739,10 +744,25 @@ function ResultCard({
             </div>
           ) : null}
         </div>
-        <div className="score-block">
-          <div className="score-value">{formatInt(displayScore)}</div>
-          <div className="score-caption">
-            {scoreCaption} · {relative.toFixed(2)}%
+        <div className="result-head-actions">
+          {onOpenRotation ? (
+            <button
+              type="button"
+              className="rotation-open"
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation()
+                onOpenRotation()
+              }}
+            >
+              试算自定义循环
+            </button>
+          ) : null}
+          <div className="score-block">
+            <div className="score-value">{formatInt(displayScore)}</div>
+            <div className="score-caption">
+              {scoreCaption} · {relative.toFixed(2)}%
+            </div>
           </div>
         </div>
       </header>
@@ -1004,7 +1024,10 @@ function ResultCard({
               </tbody>
             </table>
             <p className="formula-note">
-              统一按 3000% 名义倍率归一化；超限伤害按消耗印记次数单独计入，暴击率与暴伤按期望折算。
+              {customRotationActive
+                ? '按自定义循环推导的动作倍率分布计分（倍率为该来源在循环内的倍率合计，含定弦加成）；'
+                : '默认按 3000% 名义倍率归一化；'}
+              超限伤害按消耗印记次数单独计入，暴击率与暴伤按期望折算。
             </p>
           </div>
           <div className="details-panel">
@@ -1147,6 +1170,7 @@ export default function App() {
   const [pickerSlot, setPickerSlot] = useState<number | null>(null)
   const [teamResult, setTeamResult] = useState<TeamSolveResponse | null>(null)
   const [activeSolution, setActiveSolution] = useState(0)
+  const [rotationSolution, setRotationSolution] = useState<number | null>(null)
   const [solving, setSolving] = useState(false)
   const [progress, setProgress] = useState(0)
   const [progressSlot, setProgressSlot] = useState(0)
@@ -1154,6 +1178,7 @@ export default function App() {
   const [mode, setMode] = useState<OptimizeMode>('max')
   const [breakBurst, setBreakBurst] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [customRotation, setCustomRotation] = useState('')
   const [dirty, setDirty] = useState(false)
   const [affixTip, setAffixTip] = useState<AffixTooltipState | null>(null)
   const [skillTip, setSkillTip] = useState<SkillTooltipState | null>(null)
@@ -1279,7 +1304,7 @@ export default function App() {
   }, [])
 
   const runSolve = useCallback(
-    (requests: OptimizeRequest[], slots: number[]) => {
+    (requests: OptimizeRequest[], slots: number[], customRotation?: string) => {
       let worker = workerRef.current
       if (busyRef.current && worker) {
         worker.onmessage = null
@@ -1305,7 +1330,7 @@ export default function App() {
       setError(null)
       setProgress(0)
       setProgressSlot(0)
-      worker.postMessage({ members: requests, seq })
+      worker.postMessage({ members: requests, seq, customRotation })
     },
     [spawnWorker],
   )
@@ -1409,9 +1434,23 @@ export default function App() {
 
   const markDirty = () => {
     setDirty(true)
+    setRotationSolution(null)
     // Changing an input while the worker is running makes the in-flight
     // result stale; terminate the worker so the obsolete search stops.
     if (busyRef.current) cancelInFlight()
+  }
+
+  const updateCustomRotation = (value: string) => {
+    setCustomRotation(value)
+    if (value.trim() === customRotation.trim()) return
+    setTeam((previous) =>
+      previous.map((slot) =>
+        slot.result ? { ...slot, result: null } : slot,
+      ),
+    )
+    setTeamResult(null)
+    setActiveSolution(0)
+    markDirty()
   }
 
   const setActive = (patch: Partial<TeamSlotState>) => {
@@ -1468,6 +1507,7 @@ export default function App() {
     setActiveSlot(slotIndex)
     setPickerSlot(null)
     setTeamResult(null)
+    setRotationSolution(null)
     setActiveSolution(0)
     setDirty(true)
   }
@@ -1493,6 +1533,7 @@ export default function App() {
   }
 
   const solve = () => {
+    setRotationSolution(null)
     const requests: OptimizeRequest[] = []
     const slots: number[] = []
     team.forEach((slot, index) => {
@@ -1514,7 +1555,7 @@ export default function App() {
       })
     })
     if (!requests.length) return
-    runSolve(requests, slots)
+    runSolve(requests, slots, customRotation.trim() || undefined)
   }
 
   const solutions = teamResult?.solutions ?? []
@@ -2037,6 +2078,22 @@ export default function App() {
                     </small>
                   </span>
                 </button>
+                <div className="custom-rotation-field">
+                  <label htmlFor="custom-rotation-input">自定义循环</label>
+                  <textarea
+                    id="custom-rotation-input"
+                    className="custom-rotation-input"
+                    value={customRotation}
+                    onChange={(event) => updateCustomRotation(event.target.value)}
+                    rows={2}
+                    maxLength={512}
+                    spellCheck={false}
+                    placeholder="留空使用默认 3000% 名义倍率；例如 e|3ez|2eara|1raaaeszaaa"
+                  />
+                  <p className="field-hint">
+                    填写后，配装按该循环推导的每动作倍率分布评分；「试算自定义循环」弹窗会预填同一表达式。留空时沿用默认 3000% 名义循环。其余角色只计基础倍率与定弦加成，专属资源与特殊形态未纳入。
+                  </p>
+                </div>
                 <hr className="settings-divider" aria-hidden="true" />
                 <div className="settings-group-label">
                   <span>当前角色设置</span>
@@ -2281,6 +2338,8 @@ export default function App() {
                     teamBuffs={member?.teamBuffs ?? []}
                     providedBuffs={member?.providedBuffs ?? []}
                     breakBurst={breakBurst}
+                    customRotationActive={Boolean(customRotation.trim())}
+                    onOpenRotation={() => setRotationSolution(index)}
                     expanded={expanded.has(index)}
                     onToggle={() => {
                       setActiveSolution(index)
@@ -2311,6 +2370,7 @@ export default function App() {
                   dataset={dataset!}
                   scoreCaption="伤害指数"
                   breakBurst={breakBurst}
+                  customRotationActive={Boolean(customRotation.trim())}
                   expanded={expanded.has(index)}
                   onToggle={() =>
                     setExpanded((previous) => {
@@ -2356,7 +2416,7 @@ export default function App() {
               <div>
                 <h3>队伍与循环</h3>
                 <p>
-                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按“阈值上限 → 装备/套装拐力 → 充能 → 个人输出”排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。每个角色仍按归一化到 3000% 的技能伤害份额表结算，整队再按总伤害取前 5 套方案；切换角色只改变当前方案中展示的配装，不改变方案排序。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。
+                  最多 3 人编队，按“辅助先、输出后”的坐标下降互相计拐：辅助的装备按“阈值上限 → 装备/套装拐力 → 充能 → 个人输出”排序，输出再吃辅助的增益；辅助自身携带的灵子、套装团队效果也计入队伍收益，结果卡把自身装备与队友拐力分列。默认按归一化到 3000% 的技能伤害份额表结算；在“详细设置”填写自定义循环时，改用该循环推导的每动作倍率份额参与排序（动态增益覆盖仍在排轴窗口中重算）。整队按总伤害取前 5 套方案；切换角色只改变当前方案中展示的配装，不改变方案排序。辅助增益按技能文本校准到满层/满星近似，元素拐默认队里有对应元素 C；装备充能数值只做近平局裁决。破坏角色暂按纯输出计算，架势击破后续再接。
                 </p>
               </div>
             </div>
@@ -2400,6 +2460,15 @@ export default function App() {
         >
           <SkillTooltip combo={skillTip.combo} maxHeight={skillTipMaxHeight} />
         </div>
+      ) : null}
+      {rotationSolution !== null && teamResult?.solutions[rotationSolution] && dataset ? (
+<RotationTimelinePanel
+  key={rotationSolution}
+  dataset={dataset}
+  solution={teamResult.solutions[rotationSolution]}
+  initialNotation={customRotation.trim()}
+  onClose={() => setRotationSolution(null)}
+/>
       ) : null}
     </div>
   )

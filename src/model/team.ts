@@ -29,6 +29,7 @@ import {
   type ConditionalBuffPolicy,
 } from './conditionalBuffs'
 import { optimize } from './optimize'
+import { buildCustomRotationCharacters } from './rotationScoring'
 import { comboSkillLevel, skillEffectsAtLevel, skillLevelsAtRank } from './loadout'
 import {
   ALL_ELEMENT_INDEX,
@@ -1080,7 +1081,11 @@ function mainCharacterId(members: TeamMemberBuild[]): string {
   return (members.find((member) => !isSupport(member.character)) ?? members[0])?.character.id ?? ''
 }
 
-export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number {
+export function teamDamage(
+  members: TeamMemberBuild[],
+  dataset: Dataset,
+  scoringCharacters?: Character[],
+): number {
   const opsByMember = dedupeSetOps(members.map((member) => opsFor(member, dataset)))
   const main = mainCharacterId(members)
   const targetLevel = Math.max(
@@ -1099,7 +1104,7 @@ export function teamDamage(members: TeamMemberBuild[], dataset: Dataset): number
     )
     total += scoreFast(
       raw,
-      member.character,
+      scoringCharacters?.[index] ?? member.character,
       member.request.level,
       targetLevel,
       breakBurst,
@@ -1113,6 +1118,7 @@ function materializeSolution(
   dataset: Dataset,
   builds: TeamMemberBuild[],
   candidates: Candidate[],
+  scoringCharacters?: Character[],
 ): TeamSolution {
   const selected = builds.map((build, index) => ({
     ...build,
@@ -1126,6 +1132,7 @@ function materializeSolution(
   )
   const members: TeamSolutionMember[] = selected.map((build, index) => {
     const breakBurst = Boolean(build.request.breakBurst)
+    const scoringCharacter = scoringCharacters?.[index] ?? build.character
     const isMain = build.character.id === main
     const targetOps = opsForTarget(opsByMember, index)
     const baseRaw = rawOf(build.candidate)
@@ -1138,7 +1145,7 @@ function materializeSolution(
     const buffedRaw = applyOps(baseRaw, targetOps, isMain, breakBurst)
     const damage = damageOf(
       buffedRaw,
-      build.character,
+      scoringCharacter,
       build.request.level,
       targetLevel,
       breakBurst,
@@ -1204,7 +1211,7 @@ function materializeSolution(
       candidate,
       buffedDamage: scoreFast(
         buffedRaw,
-        build.character,
+        scoringCharacter,
         build.request.level,
         targetLevel,
         breakBurst,
@@ -1230,6 +1237,7 @@ function enumerateSolutions(
   results: OptimizeResponse[],
   limit = 5,
   includeFourPieceCoverage = true,
+  scoringCharacters?: Character[],
 ): TeamSolution[] {
   const pools = builds.map((build, index) => {
     const result = results[index]
@@ -1251,7 +1259,10 @@ function enumerateSolutions(
         ...build,
         candidate: picked[index],
       }))
-      ranked.push({ candidates: [...picked], damage: teamDamage(selected, dataset) })
+      ranked.push({
+        candidates: [...picked],
+        damage: teamDamage(selected, dataset, scoringCharacters),
+      })
       return
     }
     for (const candidate of pools[depth]) {
@@ -1262,7 +1273,9 @@ function enumerateSolutions(
   }
   walk(0, [])
   ranked.sort((left, right) => right.damage - left.damage)
-  return ranked.slice(0, limit).map((entry) => materializeSolution(dataset, builds, entry.candidates))
+  return ranked
+    .slice(0, limit)
+    .map((entry) => materializeSolution(dataset, builds, entry.candidates, scoringCharacters))
 }
 
 function makeScorer(
@@ -1270,6 +1283,7 @@ function makeScorer(
   fixed: TeamMemberBuild[],
   character: Character,
   request: OptimizeRequest,
+  scoring?: { character: Character; fixed: Character[] },
 ): (stats: Float64Array, setCounts: ArrayLike<number>) => number {
   const fixedOpsByMember = dedupeSetOps(
     fixed.map((member) => opsFor(member, dataset)),
@@ -1283,6 +1297,8 @@ function makeScorer(
   )
   const fixedRaw = fixed.map((member) => rawOf(member.candidate))
   const fixedCharacters = fixed.map((member) => member.character)
+  const scoringCharacter = scoring?.character ?? character
+  const scoringFixed = scoring?.fixed ?? fixedCharacters
   const characterId = character.id
   const candidateBreak = Boolean(request.breakBurst)
   const candidateSkillLevels = skillLevelsAtRank(
@@ -1332,7 +1348,7 @@ function makeScorer(
       )
       total += scoreFast(
         raw,
-        fixedCharacters[i],
+        scoringFixed[i] ?? fixedCharacters[i],
         fixed[i].request.level,
         targetLevel,
         fixedBreak,
@@ -1350,7 +1366,7 @@ function makeScorer(
         characterId === main,
         candidateBreak,
       ),
-      character,
+      scoringCharacter,
       level,
       targetLevel,
       candidateBreak,
@@ -1416,8 +1432,13 @@ export function solveTeam(
   dataset: Dataset,
   requests: OptimizeRequest[],
   onProgress?: (slot: number, done: number, total: number) => void,
+  customRotation?: string,
 ): TeamSolveResponse {
   const started = performance.now()
+  const scoringCharacters =
+    customRotation && customRotation.trim()
+      ? buildCustomRotationCharacters(dataset, requests, customRotation.trim())
+      : undefined
   // The account-level target is the highest level among the selected party.
   // Every member is scored against this same target, even when their own
   // character level is lower.
@@ -1449,6 +1470,8 @@ export function solveTeam(
       dataset,
       member.request,
       (done, total) => onProgress?.(0, done, total),
+      undefined,
+      scoringCharacters?.[0],
     )
     const candidate = firstCandidate(result, member.character)
     const build: TeamMemberBuild = {
@@ -1456,7 +1479,14 @@ export function solveTeam(
       character: member.character,
       candidate,
     }
-    const solutions = enumerateSolutions(dataset, [build], [result], 5, false)
+    const solutions = enumerateSolutions(
+      dataset,
+      [build],
+      [result],
+      5,
+      false,
+      scoringCharacters,
+    )
     return {
       solutions,
       members: [
@@ -1465,7 +1495,7 @@ export function solveTeam(
           result,
           buffedDamage: scoreFast(
             rawOf(candidate),
-            member.character,
+            scoringCharacters?.[0] ?? member.character,
             member.request.level,
             member.request.targetLevel ?? member.request.level,
             breakBurst,
@@ -1490,7 +1520,7 @@ export function solveTeam(
         solutions[0]?.damage ??
         scoreFast(
           rawOf(candidate),
-          member.character,
+          scoringCharacters?.[0] ?? member.character,
           member.request.level,
           member.request.targetLevel ?? member.request.level,
           breakBurst,
@@ -1506,6 +1536,8 @@ export function solveTeam(
       dataset,
       member.request,
       (done, total) => onProgress?.(i, done, total),
+      undefined,
+      scoringCharacters?.[i],
     )
     results[i] = result
     builds[i] = {
@@ -1521,12 +1553,24 @@ export function solveTeam(
 
   for (const { member, index } of order) {
     const fixed = builds.filter((_, position) => position !== index)
-    const scorer = makeScorer(dataset, fixed, member.character, member.request)
+    const scorer = makeScorer(
+      dataset,
+      fixed,
+      member.character,
+      member.request,
+      scoringCharacters
+        ? {
+            character: scoringCharacters[index],
+            fixed: scoringCharacters.filter((_, position) => position !== index),
+          }
+        : undefined,
+    )
     const result = optimize(
       dataset,
       member.request,
       (done, total) => onProgress?.(index, done, total),
       scorer,
+      scoringCharacters?.[index],
     )
     results[index] = result
     builds[index] = {
@@ -1536,8 +1580,16 @@ export function solveTeam(
     }
   }
 
-  const solutions = enumerateSolutions(dataset, builds, results)
-  const total = solutions[0]?.damage ?? teamDamage(builds, dataset)
+  const solutions = enumerateSolutions(
+    dataset,
+    builds,
+    results,
+    5,
+    true,
+    scoringCharacters,
+  )
+  const total =
+    solutions[0]?.damage ?? teamDamage(builds, dataset, scoringCharacters)
   const opsByMember = dedupeSetOps(builds.map((build) => opsFor(build, dataset)))
   const main = mainCharacterId(builds)
   const teamMembers: TeamMemberResult[] = builds.map((build, index) => ({
@@ -1550,7 +1602,7 @@ export function solveTeam(
         build.character.id === main,
         Boolean(build.request.breakBurst),
       ),
-      build.character,
+      scoringCharacters?.[index] ?? build.character,
       build.request.level,
       build.request.targetLevel ?? build.request.level,
       Boolean(build.request.breakBurst),
@@ -1600,7 +1652,7 @@ export function solveTeam(
       const comboRaw = applyOps(selfComboRaw, targetOps, isMain, breakBurst, true)
       const damage = damageOf(
         buffedRaw,
-        build.character,
+        scoringCharacters?.[index] ?? build.character,
         build.request.level,
         targetLevel,
         breakBurst,

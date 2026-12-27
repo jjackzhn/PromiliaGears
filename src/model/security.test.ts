@@ -116,6 +116,16 @@ describe('worker request validation', () => {
     const message = validateSolveMessage({ members: [request, request, request], seq: 7 })
     expect('members' in message && message.members).toHaveLength(3)
     expect(message.seq).toBe(7)
+    const withRotation = validateSolveMessage({
+      members: [request],
+      customRotation: 'e|2e',
+    })
+    expect('members' in withRotation && withRotation.customRotation).toBe('e|2e')
+    const longest = validateSolveMessage({
+      members: [request],
+      customRotation: 'e'.repeat(512),
+    })
+    expect('members' in longest && longest.customRotation).toHaveLength(512)
     expect(validateOptimizeRequest({ ...request, forceFourPiece: true }).forceFourPiece).toBe(true)
   })
 
@@ -165,5 +175,14 @@ describe('worker request validation', () => {
     expect(() =>
       validateSolveMessage({ members: [request, { ...request, grade: -1 }, request] }),
     ).toThrow(/message\.members\[1\]/)
+    expect(() =>
+      validateSolveMessage({ members: [request], customRotation: '' }),
+    ).toThrow(/customRotation/)
+    expect(() =>
+      validateSolveMessage({ members: [request], customRotation: 'e'.repeat(513) }),
+    ).toThrow(/customRotation/)
+    expect(() =>
+      validateSolveMessage({ members: [request], customRotation: 1 }),
+    ).toThrow(/customRotation/)
   })
 })

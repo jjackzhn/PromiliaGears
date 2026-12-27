@@ -20,15 +20,20 @@ worker.onmessage = async (event: MessageEvent<unknown>) => {
     const message = validateSolveMessage(event.data)
     const dataset = await datasetPromise
     if ('members' in message) {
-      const result = solveTeam(dataset, message.members, (slot, done, total) => {
-        worker.postMessage({
-          type: 'team-progress',
-          slot,
-          done,
-          total,
-          seq: message.seq,
-        })
-      })
+      const result = solveTeam(
+        dataset,
+        message.members,
+        (slot, done, total) => {
+          worker.postMessage({
+            type: 'team-progress',
+            slot,
+            done,
+            total,
+            seq: message.seq,
+          })
+        },
+        message.customRotation,
+      )
       worker.postMessage({ type: 'team-result', result, seq: message.seq })
       return
     }

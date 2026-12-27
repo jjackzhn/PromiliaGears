@@ -469,10 +469,12 @@ export function optimize(
   request: OptimizeRequest,
   onProgress?: (done: number, total: number) => void,
   scoreStats?: ScoreStats,
+  scoreCharacter?: Character,
 ): OptimizeResponse {
   const started = performance.now()
   const character = dataset.characters.find((item) => item.id === request.characterId)
   if (!character) throw new Error(`未知角色：${request.characterId}`)
+  const scoringCharacter = scoreCharacter ?? character
   const level = Math.max(1, Math.min(100, Math.round(request.level)))
   const targetLevel = Math.max(1, Math.round(request.targetLevel ?? level))
   const grade = Math.max(0, Math.min(6, Math.round(request.grade)))
@@ -694,7 +696,7 @@ export function optimize(
       }
       const score = scoreStats
         ? scoreStats(combined, counts)
-        : scoreFast(combined, character, level, targetLevel, breakBurst, grade)
+        : scoreFast(combined, scoringCharacter, level, targetLevel, breakBurst, grade)
 
       for (let s = 0; s < counts.length; s += 1) {
         if (counts[s] < 4) continue
@@ -763,7 +765,7 @@ export function optimize(
       .join('|')
     const stats = seed.stats
     const teamScore = scoreStats?.display?.(stats, itemCounts)
-    const damage = damageOf(stats, character, level, targetLevel, breakBurst, grade)
+    const damage = damageOf(stats, scoringCharacter, level, targetLevel, breakBurst, grade)
     const buffs = collectBuffs(
       dataset,
       character,

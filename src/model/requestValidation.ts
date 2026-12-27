@@ -125,6 +125,9 @@ export function validateSolveMessage(value: unknown): OptimizeRequest | TeamSolv
     )
     const seq = optionalFinite(source.seq, 'message.seq', 0, Number.MAX_SAFE_INTEGER, true)
     const result: TeamSolveRequest = { members }
+    if (source.customRotation !== undefined) {
+      result.customRotation = text(source.customRotation, 'message.customRotation', 1, 512)
+    }
     if (seq !== undefined) result.seq = seq
     return result
   }

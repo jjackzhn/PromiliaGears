@@ -546,6 +546,12 @@ export interface OptimizeResponse {
 
 export interface TeamSolveRequest {
   members: OptimizeRequest[]
+  /**
+   * Optional cycle notation used to replace the default static share table
+   * while ranking team loadouts. The same expression prefills the rotation
+   * timeline panel.
+   */
+  customRotation?: string
   seq?: number
 }
 
