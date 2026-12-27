@@ -751,6 +751,22 @@ describe('rotation timeline', () => {
         ready: 90,
       })
       expect(normalizeRotation([id], 'z').actions[0].form).toBeUndefined()
+
+      // A bare a after the derived heavy is the 32% thrust; after thrust the
+      // next bare a is forced to a3.
+      const thrust = normalizeRotation([id], 'a1 a2 a3 a4 z a').actions[5]
+      expect(thrust, id).toMatchObject({
+        kind: 'a',
+        form: `${id}-thrust`,
+        control: `${id}21`,
+        duration: 78,
+        lastHit: 11,
+        ready: 24,
+      })
+      expect(
+        normalizeRotation([id], 'a1 a2 a3 a4 z a a').actions[6],
+        id,
+      ).toMatchObject({ kind: 'a', stage: 3 })
     }
   })
 

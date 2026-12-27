@@ -535,6 +535,26 @@ export function normalizeRotation(
         formRuntime.shortcutStage = null
         continue
       }
+      // Normal-attack derived forms (e.g. 199001/199002 thrust after their
+      // derived heavy). They replace the next normal stage and may force a
+      // later chain start via shortcutStage (thrust -> a3).
+      const normalForm = selectRotationForm(data, 'a', formRuntime)
+      if (normalForm) {
+        const maxStage = normalForm.stages.length
+        const stage = atom.digit ?? maxStage
+        if (stage < 1 || stage > maxStage) {
+          fail(
+            `第 ${atom.pos} 位：${data.name}的${normalForm.name}只有 ${maxStage} 段，无法打出 a${atom.digit}`,
+          )
+        }
+        append('a', {
+          stage,
+          form: normalForm,
+          display: atom.digit === undefined ? 'a' : `a${stage}`,
+          notes: [normalForm.name],
+        })
+        continue
+      }
       const nextStage = chain >= data.normal.length ? 1 : chain + 1
       if (atom.digit !== undefined) {
         if (atom.digit < 1 || atom.digit > data.normal.length) {

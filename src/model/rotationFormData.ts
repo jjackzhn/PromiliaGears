@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 38,
-    "not_modeled": 31,
+    "modeled_approx": 40,
+    "not_modeled": 29,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -4372,7 +4372,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "199001-thrust",
       "name": "突刺 32%",
       "category": "derived_thrust",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 32.0,
       "hitCount": null,
@@ -4383,7 +4383,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "19900121"
       ],
       "controlConfidence": "low",
-      "gap": "无 combo；突刺 32% 未建模；突刺后 → 普攻第三段 未建模"
+      "gap": "派生重击后 a 使用 19900121（78/11/24，2 命中）；32% 文本对基础重击 84% 逐级等比缩放（近似）；e 后按攻击的突刺未建模；突刺后裸 a 强制到 a3。"
     },
     {
       "id": "199001-thrust-to-a3",
@@ -4574,7 +4574,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "199002-thrust",
       "name": "突刺 32%",
       "category": "derived_thrust",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 32.0,
       "hitCount": null,
@@ -4585,7 +4585,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "19900221"
       ],
       "controlConfidence": "low",
-      "gap": "无 combo；突刺 32% 未建模；突刺后 → 普攻第三段 未建模"
+      "gap": "派生重击后 a 使用 19900221（78/11/24，2 命中）；32% 文本对基础重击 84% 逐级等比缩放（近似）；e 后按攻击的突刺未建模；突刺后裸 a 强制到 a3。"
     },
     {
       "id": "199002-thrust-to-a3",

@@ -469,6 +469,17 @@ describe('rotation combat', () => {
       const base = computeRotationCombat(dataset, membersOf(id), 'z').modes.full
         .actions[0]
       expect(derived.damage).toBeGreaterThan(base.damage * 1.5)
+
+      const thrust = computeRotationCombat(dataset, membersOf(id), 'a1 a2 a3 a4 z a')
+        .modes.full.actions[5]
+      expect(thrust, id).toMatchObject({
+        kind: 'a',
+        form: `${id}-thrust`,
+        control: `${id}21`,
+        duration: 78,
+      })
+      expect(comboOf(id, thrust)).toBe(`${id}-thrust`)
+      expect(thrust.damage).toBeGreaterThan(0)
     }
 
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.

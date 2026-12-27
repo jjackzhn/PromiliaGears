@@ -2687,6 +2687,25 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         evidence:
           "19900110 P1 (sid 19900141): 220f, 18 hit events max 73 / all-5 at 90; 265% text scaled from base heavy 84% (synthetic, approx); thrust 32% not modelled",
       },
+      {
+        id: "199001-thrust",
+        name: "突刺（派生重击后 a，近似）",
+        kind: "a",
+        comboId: "199001-thrust",
+        stages: [
+          {
+            control: "19900121",
+            duration: 78,
+            lastHit: 11,
+            ready: 24,
+          },
+        ],
+        when: { after: ["z:199001-heavy-derived"] },
+        nextNormalStage: 3,
+        evidence:
+          "19900121 P0: 78f, 2 hit events max 11, all-5 at 24; reachable after the derived heavy per text (e -> thrust not modelled); next bare a is forced to a3",
+      },
+
     ],
   },
   199002: {
@@ -2836,6 +2855,25 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         evidence:
           "19900210 P1 (sid 19900241): 213f, 18 hit events max 72 / all-5 at 90; 265% text scaled from base heavy 84% (synthetic, approx); thrust 32% not modelled",
       },
+      {
+        id: "199002-thrust",
+        name: "突刺（派生重击后 a，近似）",
+        kind: "a",
+        comboId: "199002-thrust",
+        stages: [
+          {
+            control: "19900221",
+            duration: 78,
+            lastHit: 11,
+            ready: 24,
+          },
+        ],
+        when: { after: ["z:199002-heavy-derived"] },
+        nextNormalStage: 3,
+        evidence:
+          "19900221 P0: 78f, 2 hit events max 11, all-5 at 24; reachable after the derived heavy per text (e -> thrust not modelled); next bare a is forced to a3",
+      },
+
     ],
   },  199003: {
     name: "诺诺",
