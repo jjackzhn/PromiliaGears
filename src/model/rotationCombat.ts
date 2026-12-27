@@ -897,6 +897,11 @@ function simulateResourcesWithGrades(
   const team: RotationMarkTeamState = {}
   const times = rotationResourceActionTimes(actions)
   const combosBySlot = new Map<number, RotationDamageCombos>()
+  // A star-skill-enhanced heavy attack only counts as "e 后派生重击" while
+  // the Lulu fast-heavy state was opened by her e (not by a3). Like the
+  // timeline's fast-heavy flag, it survives a dodge and is cleared by any
+  // other non-dodge action of the same character.
+  const luluAfterE = new Map<number, boolean>()
   const hitCountFor = (action: RotationNormalizedAction): number => {
     let combos = combosBySlot.get(action.slotIndex)
     if (!combos) {
@@ -996,12 +1001,17 @@ function simulateResourcesWithGrades(
         const consumed = Math.min(held('地'), 3)
         if (consumed > 0) {
           state.marks['地'] -= consumed
-          addOverload('地', consumed, consumed)
+          // 「消耗至多3枚地印记造成1次超限伤害」：多花的印记不会换来多次超限。
+          addOverload('地', 1, consumed)
         }
       }
     } else if (character.id === '108002') {
       if (action.kind === 'z' && (action.stage ?? 1) >= 2) {
         gainMark('水', 1)
+        // 三段蓄力的第 5 段再次命中：同一次 z3 共获得 2 枚水印记（M1 + M2）。
+        if (action.stage === 3) gainMark('水', 1)
+        // e 后派生重击蓄力至二段以上额外 +1 水（M3），与基础 z≥2 叠加。
+        if (luluAfterE.get(action.slotIndex)) gainMark('水', 1)
       } else if (action.kind === 'r') {
         const element = held('水') > 0 ? '水' : held('冰') > 0 ? '冰' : undefined
         if (element) {
@@ -1010,6 +1020,8 @@ function simulateResourcesWithGrades(
         }
         gainMark('冰', 1)
       }
+      if (action.kind === 'e') luluAfterE.set(action.slotIndex, true)
+      else if (action.kind !== 's') luluAfterE.set(action.slotIndex, false)
     } else {
       applyRotationMarkRules({
         characterId: character.id,

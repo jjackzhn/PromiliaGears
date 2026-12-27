@@ -162,14 +162,10 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 68, partial: 17, unmodelled: 9, bespoke: 11 })
-    // The bespoke simulator has no coverage gaps for 104001/199003; 108002's
-    // z3 extra water and derived-heavy events are recorded as unmodelled.
+    expect(totals).toEqual({ modelled: 70, partial: 17, unmodelled: 7, bespoke: 11 })
     expect(
-      ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled').map(
-        (event) => event.id,
-      ),
-    ).toEqual(['108002-M2', '108002-M3'])
+      ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
+    ).toEqual([])
   })
 
   it('defines rules and tracked elements for exactly the 21 generic characters', () => {

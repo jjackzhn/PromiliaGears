@@ -962,8 +962,8 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   ],
   108002: [
     { id: '108002-M1', op: 'gain', action: 'z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
-    { id: '108002-M2', op: 'gain', action: 'z3', elements: ['水'], amountMin: 1, amountMax: 1, status: 'unmodelled', reason: "z3 第 5 段额外 +1 水：现有硬编码 z≥2 段只 +1 水，未改动（保持原行为）" },
-    { id: '108002-M3', op: 'gain', action: 'e后派生重击 z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'unmodelled', reason: "e 后派生重击 +1 水：时间轴无派生重击，硬编码未覆盖" },
+    { id: '108002-M2', op: 'gain', action: 'z3', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "rotationCombat 108002 分支：z3 同时触发 M1 与 M2，共 +2 水" },
+    { id: '108002-M3', op: 'gain', action: 'e后派生重击 z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "rotationCombat 108002 分支：e 打开的 fast-heavy 状态中 z≥2 额外 +1 水（跨闪避保持，a3 来源不触发）" },
     { id: '108002-M4', op: 'spend', action: 'r', elements: ['水', '冰'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
     { id: '108002-M5', op: 'gain', action: 'r', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
   ],
@@ -1020,7 +1020,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '199003-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
     { id: '199003-M2', op: 'spend', action: 'z3', elements: ['地'], elementMode: 'single', amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
     { id: '199003-M3', op: 'gain', action: 'x', elements: ['地'], amountMin: 2, amountMax: 2, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
-    { id: '199003-M4', op: 'spend', action: 'r', elements: ['地'], elementMode: 'single', amountMin: 1, amountMax: 3, optional: true, maxTriggers: 1, status: 'bespoke', reason: "由硬编码覆盖：按消耗枚数计入 overloadCount（文本称只造成 1 次超限）；按指示保留原行为" },
+    { id: '199003-M4', op: 'spend', action: 'r', elements: ['地'], elementMode: 'single', amountMin: 1, amountMax: 3, optional: true, maxTriggers: 1, status: 'bespoke', reason: "由硬编码覆盖：r 消耗至多 3 枚地印记但只造成 1 次超限（overloads marks 记消耗枚数）" },
   ],
   199008: [
     { id: '199008-M1', op: 'gain', action: 'e(一段)', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },

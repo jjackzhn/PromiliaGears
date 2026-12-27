@@ -113,14 +113,14 @@ describe('rotation combat', () => {
 
     // Dynamic buff coverage makes the timed result depend on the action order
     // rather than assuming the full-coverage optimizer panel at every hit.
-    expect(Math.round(result.modes.full.totalDamage)).toBe(1524425)
-    expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1626878)
-    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1626878)
+    expect(Math.round(result.modes.full.totalDamage)).toBe(1519211)
+    expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1621667)
+    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1621667)
 
     const actions = result.modes.full.actions
     expect(actions[0].marks).toEqual([{ element: '暗', before: 0, after: 1, delta: 1 }])
     expect(actions[2].marks).toEqual([
-      { element: '水', before: 0, after: 1, delta: 1 },
+      { element: '水', before: 0, after: 3, delta: 3 },
       { element: '冰', before: 0, after: 0, delta: 0 },
     ])
     expect(actions[4].marks).toEqual([{ element: '地', before: 0, after: 2, delta: 2 }])
@@ -129,9 +129,10 @@ describe('rotation combat', () => {
       overloadElement: '地',
     })
     expect(actions[7]).toMatchObject({
-      overloadCount: 2,
+      overloadCount: 1,
       overloadElement: '地',
     })
+    expect(actions[7].overloads).toEqual([{ element: '地', count: 1, marks: 2 }])
     expect(actions[7].marks).toEqual([{ element: '地', before: 2, after: 0, delta: -2 }])
     expect(actions[10]).toMatchObject({
       emberBefore: 6,
@@ -170,8 +171,8 @@ describe('rotation combat', () => {
     expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.5849, 3)
     expect(withBreak.modes.full.actions[10].breakCoverage).toBe(0)
     expect(withBreak.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
-    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1629075)
-    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(1781878)
+    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1621254)
+    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(1774063)
   }, 120_000)
 
   it('tracks Yuan embers and partial ghost-hand copies', () => {
@@ -220,6 +221,44 @@ describe('rotation combat', () => {
       overloadCount: 1,
       overloadElement: '冰',
     })
+
+    // z3 satisfies both M1 and M2 (+2 水), and a z3 within e's fast-heavy
+    // state satisfies M3 as well (+1 水): e z3 => 3 水.
+    const z3 = computeRotationCombat(dataset, members, '|3z3')
+    expect(z3.modes.full.actions[0].marks).toEqual([
+      { element: '水', before: 0, after: 2, delta: 2 },
+      { element: '冰', before: 0, after: 0, delta: 0 },
+    ])
+    const ez3 = computeRotationCombat(dataset, members, '|3e z3')
+    expect(ez3.modes.full.actions[1].marks).toEqual([
+      { element: '水', before: 0, after: 3, delta: 3 },
+      { element: '冰', before: 0, after: 0, delta: 0 },
+    ])
+    // A dodge does not clear the fast-heavy state or its extra mark.
+    const esz3 = computeRotationCombat(dataset, members, '|3e s z3')
+    expect(esz3.modes.full.actions[2].marks).toEqual([
+      { element: '水', before: 0, after: 3, delta: 3 },
+      { element: '冰', before: 0, after: 0, delta: 0 },
+    ])
+  }, 120_000)
+
+  it('gives Nono a single overload when her star skill spends several marks', () => {
+    const solved = solveTeam(dataset, ['199003'].map(request))
+    const members = solved.solutions[0].members
+    const resources = rotationActionResources(
+      computeRotationTimelines(['199003'], 'e e r').modes.full.actions,
+      [dataset.characters.find((character) => character.id === '199003')!],
+      [6],
+    )
+    expect(resources[2].marks).toEqual([
+      { element: '地', before: 2, after: 0, delta: -2 },
+    ])
+    expect(resources[2].overloadCount).toBe(1)
+    expect(resources[2].overloads).toEqual([{ element: '地', count: 1, marks: 2 }])
+
+    const result = computeRotationCombat(dataset, members, 'e e r')
+    expect(result.modes.full.actions[2].overloadCount).toBe(1)
+    expect(result.modes.full.actions[2].notes).toContain('超限：地 ×1（消耗 2 枚）')
   }, 120_000)
 
   it('keeps Yuan heavy damage when dodging after the independent-skill window', () => {

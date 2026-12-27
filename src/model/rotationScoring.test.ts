@@ -66,8 +66,8 @@ describe('custom rotation scoring', () => {
     const rotation = characters[0].rotation
     const overload = rotation.components.find((component) => component.category === '超限')
 
-    expect(overload?.overloadMarks).toBe(2)
-    expect(rotation.marks).toBe(2)
+    expect(overload?.overloadMarks).toBe(1)
+    expect(rotation.marks).toBe(1)
     expect(overload?.elements).toEqual([['地', 1]])
   })
 
