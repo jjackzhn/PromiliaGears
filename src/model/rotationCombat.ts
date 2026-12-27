@@ -1306,6 +1306,12 @@ function prepareDamageCombos(
       hitCount: 6,
       name: '派生追击（近似缩放）',
     },
+    '112002-heavy-type2': {
+      baseId: '112002-heavy',
+      lv12: 470,
+      hitCount: 6,
+      name: '重击·第二型（近似缩放）',
+    },
   }
   for (const [formId, spec] of Object.entries(scaledForms)) {
     if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {

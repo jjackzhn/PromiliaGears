@@ -497,6 +497,21 @@ describe('rotation combat', () => {
     expect(comboOf('109001', moChase)).toBe('109001-chase')
     expect(moChase.damage).toBeGreaterThan(0)
 
+    // 112002 艾妮丝: a3 → z is heavy type2, scaled from 138.6% to 470%.
+    const aniseZ = computeRotationCombat(dataset, membersOf('112002'), 'a1 a2 a3 z')
+      .modes.full.actions[3]
+    expect(aniseZ).toMatchObject({
+      form: '112002-heavy-type2',
+      control: '11200249#P0',
+      duration: 269,
+      lastHit: 6,
+      ready: 34,
+    })
+    expect(comboOf('112002', aniseZ)).toBe('112002-heavy-type2')
+    const aniseBase = computeRotationCombat(dataset, membersOf('112002'), 'z')
+      .modes.full.actions[0]
+    expect(aniseZ.damage).toBeGreaterThan(aniseBase.damage * 1.5)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

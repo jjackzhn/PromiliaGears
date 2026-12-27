@@ -784,6 +784,17 @@ describe('rotation timeline', () => {
       kind: 'a',
       stage: 4,
     })
+
+    // 112002 艾妮丝: a3 → z uses heavy type2 (11200249 P0).
+    const anise = normalizeRotation(['112002'], 'a1 a2 a3 z').actions[3]
+    expect(anise).toMatchObject({
+      form: '112002-heavy-type2',
+      control: '11200249#P0',
+      duration: 269,
+      lastHit: 6,
+      ready: 34,
+    })
+    expect(normalizeRotation(['112002'], 'z').actions[0].form).toBeUndefined()
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

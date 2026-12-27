@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 41,
-    "not_modeled": 28,
+    "modeled_approx": 42,
+    "not_modeled": 27,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -4184,7 +4184,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "112002-heavy-type2",
       "name": "重击·第二型 470%",
       "category": "heavy_type2",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 470.0,
       "hitCount": null,
@@ -4196,7 +4196,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "11200249"
       ],
       "controlConfidence": "medium",
-      "gap": "无 combo；派生重击第二型 470%、治疗 0.3% HP、a3 后长按保持窗口 均未建模"
+      "gap": "自动派生：a3 后 z 使用 11200249 P0（269/6/34，6 命中）；470% 文本对基础重击 138.6% 逐级等比缩放（近似）；治疗 0.3% HP、精准防御来源未建模。"
     }
   ],
   "199001": [

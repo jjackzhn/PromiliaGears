@@ -2564,8 +2564,26 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
     heavyFastAfterKinds: [],
     heavyFastAfterAStages: [],
     cancels: {},
-  },
-  199001: {
+    forms: [
+      {
+        id: "112002-heavy-type2",
+        name: "重击·第二型（a3 后，P0 近似）",
+        kind: "z",
+        comboId: "112002-heavy-type2",
+        stages: [
+          {
+            control: "11200249#P0",
+            duration: 269,
+            lastHit: 6,
+            ready: 34,
+          },
+        ],
+        when: { after: ["a3"] },
+        evidence:
+          "11200203 a3 @89+12 allowSkill1 -> 11200210 P1/P3 then 11200249 P0: 269f / 6 hit events max 6 / all-5 at 34; 470% text scaled from base heavy 138.6% (synthetic, approx); heal 0.3% HP and perfect-guard source not modelled",
+      },
+    ],
+  },  199001: {
     id: "199001",
     name: "星临者（女）",
     normal: [
