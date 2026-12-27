@@ -92,15 +92,15 @@ describe('rotation combat', () => {
     const result = computeRotationCombat(dataset, solution.members, SAMPLE)
 
     expect(result.normalized).toBe(
-      'e |3 e z x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+      'e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5',
     )
     expect(result.breaks).toEqual([])
     expect(result.modes.full.actions).toHaveLength(20)
-    expect(result.modes.full.totalFrames).toBe(1880)
-    expect(result.modes.interrupt.totalFrames).toBe(1809)
-    expect(result.modes.dodge.totalFrames).toBe(1809)
+    expect(result.modes.full.totalFrames).toBe(2062)
+    expect(result.modes.interrupt.totalFrames).toBe(1991)
+    expect(result.modes.dodge.totalFrames).toBe(1991)
     expect(result.modes.full.pausedFrames).toBe(319)
-    expect(result.modes.full.gameFrames).toBe(1561)
+    expect(result.modes.full.gameFrames).toBe(1743)
     expect(result.modes.full.actions.every((action) => action.breakCoverage === 0)).toBe(true)
 
     for (const key of ['full', 'interrupt', 'dodge'] as const) {
@@ -113,9 +113,9 @@ describe('rotation combat', () => {
 
     // Dynamic buff coverage makes the timed result depend on the action order
     // rather than assuming the full-coverage optimizer panel at every hit.
-    expect(Math.round(result.modes.full.totalDamage)).toBe(1519211)
-    expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1621667)
-    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1621667)
+    expect(Math.round(result.modes.full.totalDamage)).toBe(1828169)
+    expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1904389)
+    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1904389)
 
     const actions = result.modes.full.actions
     expect(actions[0].marks).toEqual([{ element: '暗', before: 0, after: 1, delta: 1 }])
@@ -140,15 +140,17 @@ describe('rotation combat', () => {
       emberSpent: 6,
     })
     expect(actions[10].marks).toEqual([{ element: '暗', before: 1, after: 3, delta: 2 }])
-    expect(actions[13]).toMatchObject({
+    expect(actions[11]).toMatchObject({
       ghostCount: 4,
       emberBefore: 6,
       emberAfter: 2,
       emberSpent: 4,
     })
-    expect(actions[13].ghostDamage).toBeGreaterThan(0)
-    expect(actions[13].notes).toContain('鬼手协同 ×4，消耗业火 4 层')
-    expect(actions[19]).toMatchObject({ ghostCount: 4, emberSpent: 4 })
+    expect(actions[11].ghostDamage).toBeGreaterThan(0)
+    expect(actions[11].notes).toContain('鬼手协同 ×4，消耗业火 4 层')
+    expect(actions[17]).toMatchObject({ ghostCount: 4, emberSpent: 4 })
+    expect(actions[17].ghostDamage).toBeGreaterThan(0)
+    expect(actions[19]).toMatchObject({ ghostCount: 1, emberSpent: 1 })
     expect(actions[19].ghostDamage).toBeGreaterThan(0)
   }, 120_000)
 
@@ -159,7 +161,7 @@ describe('rotation combat', () => {
     const withBreak = computeRotationCombat(dataset, members, 'e|3ez^|2eara|1raaaeszaaa')
 
     expect(withBreak.normalized).toBe(
-      'e |3 e z ^ x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3',
+      'e |3 e z ^ x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5',
     )
     expect(withBreak.breaks).toEqual([3])
     expect(withBreak.modes.full.breakWindows).toEqual([
@@ -171,28 +173,30 @@ describe('rotation combat', () => {
     expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.5849, 3)
     expect(withBreak.modes.full.actions[10].breakCoverage).toBe(0)
     expect(withBreak.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
-    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1621254)
-    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(1774063)
+    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1930212)
+    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(2056785)
   }, 120_000)
 
   it('tracks Yuan embers and partial ghost-hand copies', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
     const result = computeRotationCombat(dataset, members, 'eaaaa')
-    expect(result.normalized).toBe('e a1 a2 a3 a4')
+    expect(result.normalized).toBe('e a3 a4 a5 a1')
     const actions = result.modes.full.actions
     expect(actions[0]).toMatchObject({ emberBefore: 0, emberAfter: 3 })
-    expect(actions[3]).toMatchObject({
+    expect(actions[1]).toMatchObject({
       display: 'a3',
       ghostCount: 3,
       emberBefore: 3,
       emberAfter: 0,
       emberSpent: 3,
     })
-    expect(actions[3].ghostDamage).toBeGreaterThan(0)
-    expect(actions[3].notes).toContain('鬼手协同 ×3，消耗业火 3 层')
-    expect(actions[4]).toMatchObject({ display: 'a4', ghostCount: 0, emberSpent: 0 })
-    expect(actions[4].ghostDamage).toBe(0)
+    expect(actions[1].ghostDamage).toBeGreaterThan(0)
+    expect(actions[1].notes).toContain('鬼手协同 ×3，消耗业火 3 层')
+    expect(actions[2]).toMatchObject({ display: 'a4', ghostCount: 0, emberSpent: 0 })
+    expect(actions[2].ghostDamage).toBe(0)
+    expect(actions[3]).toMatchObject({ display: 'a5', ghostCount: 0, emberSpent: 0 })
+    expect(actions[4]).toMatchObject({ display: 'a1', ghostCount: 0, emberSpent: 0 })
   }, 120_000)
 
   it('tracks Lulu water/ice marks and overload choices', () => {

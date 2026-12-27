@@ -183,6 +183,29 @@ describe('rotation timeline', () => {
     ])
   })
 
+  it('starts Yuan normal chains at a3 after grade-gated e / full heavy / r', () => {
+    const displays = (notation: string, grades: number[]) =>
+      normalizeRotation(['104001'], notation, grades).actions.map((action) => action.display)
+
+    expect(displays('e a', [0])).toEqual(['e', 'a1'])
+    expect(displays('e a', [1])).toEqual(['e', 'a3'])
+    expect(displays('e a3', [1])).toEqual(['e', 'a3'])
+    expect(() => normalizeRotation(['104001'], 'e a1', [1])).toThrow(/当前只能打出 a3/)
+    expect(displays('e s a', [1])).toEqual(['e', 's', 'a3'])
+
+    expect(displays('z a', [1])).toEqual(['z', 'a1'])
+    expect(displays('z a', [2])).toEqual(['z', 'a3'])
+    expect(displays('z1 a', [2])).toEqual(['z1', 'a1'])
+
+    expect(displays('r a', [5])).toEqual(['r', 'a1'])
+    expect(displays('r a', [6])).toEqual(['r', 'a3'])
+    expect(displays('r s a', [6])).toEqual(['r', 's', 'a3'])
+
+    // A later non-a action re-opens or clears the start-at-a3 state normally.
+    expect(displays('e z a', [1])).toEqual(['e', 'z', 'a1'])
+    expect(displays('e z a', [2])).toEqual(['e', 'z', 'a3'])
+  })
+
   it('supports explicit stages and rejects impossible inputs', () => {
     expect(
       normalizeRotation(['104001'], 'a1a2z1a1').actions.map((action) => action.display),

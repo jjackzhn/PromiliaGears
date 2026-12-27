@@ -315,7 +315,11 @@ function validateTimelineCooldowns(
   }
 }
 
-export function normalizeRotation(party: string[], notation: string): NormalizedRotation {
+export function normalizeRotation(
+  party: string[],
+  notation: string,
+  grades: number[] = [],
+): NormalizedRotation {
   if (party.length < 1 || party.length > 3) {
     fail('循环排轴需要 1–3 名角色')
   }
@@ -422,7 +426,19 @@ export function normalizeRotation(party: string[], notation: string): Normalized
     } else if (form?.keepsChain) {
       // Enhanced heavy (佩佩) does not reset the normal-attack stage count.
     } else {
-      chain = 0
+      // 源千代: at G1 an e hit makes the following normal start at a3; at G2
+      // a full two-stage heavy does the same; at G6 so does r.  These are
+      // grade-gated chain starts from the character's grade text, not extra
+      // free-form inputs.
+      const grade = grades[current] ?? 0
+      const fullHeavy = kind === 'z' && (options.stage ?? 0) === data.z.length
+      chain =
+        data.id === '104001' &&
+        ((kind === 'e' && grade >= 1) ||
+          (kind === 'r' && grade >= 6) ||
+          (fullHeavy && grade >= 2))
+          ? 2
+          : 0
     }
     if (kind === 'x') {
       // Cooldown starts when the skill is cast (at the action's start).
@@ -782,8 +798,9 @@ function layoutMode(
 export function computeRotationTimelines(
   party: string[],
   notation: string,
+  grades: number[] = [],
 ): RotationTimelineResult {
-  const normalized = normalizeRotation(party, notation)
+  const normalized = normalizeRotation(party, notation, grades)
   return {
     normalized: normalized.normalized,
     notes: normalized.notes,

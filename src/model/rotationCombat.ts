@@ -1421,7 +1421,11 @@ export function computeRotationCombat(
   notation: string,
 ): RotationCombatResult {
   const party = members.map((member) => member.characterId)
-  const timeline = computeRotationTimelines(party, notation)
+  const timeline = computeRotationTimelines(
+    party,
+    notation,
+    members.map((member) => member.request.grade),
+  )
   const context = buildContext(dataset, members)
   const damageCombos = members.map((_, index) =>
     prepareDamageCombos(context.characters[index]),

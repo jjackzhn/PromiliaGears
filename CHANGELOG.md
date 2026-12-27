@@ -16,6 +16,7 @@
 - 全角色印记/超限引擎：21 名非原始角色改为事件式规则，覆盖 105 条审计事件（modelled 73 / partial 14 / unmodelled 7 / bespoke 11），支持状态/计时、定弦门槛、获得-消耗顺序、返还、至多 N、多元素超限与 199001/199002 的「上次」印记；`RotationActionResources.overloads` 记录多元素/多段超限。
 - 循环排轴伤害帧与取消关系更新：合并关键帧及伤害起始帧后更新 13 个 lastHit、4 个 ready、9 条取消窗；62/193 个非原始动作仍无帧证据，继续回退 `ready`。
 - 接入 6 条 `allowAttack` 普攻提前接续窗（101008 z→a、103002 x→a、108005 z→a、199001 z→a、199002 e→a / z→a），并同步废除「后续为 a 时永不取消」的旧限制。
+- 源千代普攻起手按定弦门槛：定弦 ≥1 的 e、定弦 ≥2 的满蓄 z2、定弦 ≥6 的 r 之后，紧接普攻从 a3 起（s 保留该起点）；同步更新 6 弦示例的规范化、总帧数与战斗回归值。
 - 自动接入 101008 强化重击（阴阳聚气）、107003 重击第二型、109002 重击第二型投枪，并在投枪后让裸 `a` 接 `a5`；`RotationFormData` 账本更新为 96 modeled / 31 approx / 40 not_modeled / 127 manual_only。
 - 自动接入 107003 重击第三型（a3/a4→z；控制 P2 无伤害事件，lastHit 以 ready 255 兜底，记为近似）；形态账本更新为 96 modeled / 31 approx / 40 not_modeled / 127 manual_only，未引用连招仅剩 `103002-normal-enhanced`。
 

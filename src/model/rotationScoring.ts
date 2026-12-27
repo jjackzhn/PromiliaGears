@@ -250,9 +250,9 @@ export function buildCustomRotationCharacters(
     return character
   })
   const party = characters.map((character) => character.id)
-  const normalized = normalizeRotation(party, notation)
-  const combos = characters.map((character) => rotationDamageCombos(character))
   const grades = requests.map((request) => roundGrade(request.grade))
+  const normalized = normalizeRotation(party, notation, grades)
+  const combos = characters.map((character) => rotationDamageCombos(character))
   const resources = rotationActionResources(normalized.actions, characters, grades)
   return characters.map((character, index) => {
     const rotation = buildRotation(
