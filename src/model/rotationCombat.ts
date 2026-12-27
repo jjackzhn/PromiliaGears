@@ -1246,6 +1246,24 @@ function prepareDamageCombos(
       hitCount: 32,
       name: '重击·派生（炽腾，近似缩放）',
     },
+    '101010-heavy-enhanced': {
+      baseId: '101010-heavy',
+      lv12: 284,
+      hitCount: 7,
+      name: '重击·强化（近似缩放）',
+    },
+    '101010-heavy-special': {
+      baseId: '101010-heavy',
+      lv12: 336,
+      hitCount: 7,
+      name: '重击·特殊（近似缩放）',
+    },
+    '101010-heavy-special-enhanced': {
+      baseId: '101010-heavy',
+      lv12: 454,
+      hitCount: 7,
+      name: '重击·强化特殊（近似缩放）',
+    },
   }
   for (const [formId, spec] of Object.entries(scaledForms)) {
     if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {

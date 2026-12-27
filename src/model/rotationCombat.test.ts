@@ -410,6 +410,26 @@ describe('rotation combat', () => {
     expect(comboOf('108001', terlalaBase)).toBe('108001-heavy')
     expect(terlalaZ.damage).toBeGreaterThan(terlalaBase.damage * 1.5)
 
+    // 101010 涂山小玉: special heavy and the 与君结缘 variants use synthetic
+    // 336% / 454% / 284% combos scaled from the 304.5% base heavy.
+    const xiaoyuSpecial = computeRotationCombat(dataset, membersOf('101010'), 'e z')
+      .modes.full.actions[1]
+    expect(xiaoyuSpecial).toMatchObject({
+      form: '101010-heavy-special',
+      control: '10101042#P0',
+      duration: 280,
+    })
+    expect(comboOf('101010', xiaoyuSpecial)).toBe('101010-heavy-special')
+    const xiaoyuEnhanced = computeRotationCombat(dataset, membersOf('101010'), 'r z')
+      .modes.full.actions[1]
+    expect(xiaoyuEnhanced).toMatchObject({ form: '101010-heavy-special-enhanced' })
+    expect(comboOf('101010', xiaoyuEnhanced)).toBe('101010-heavy-special-enhanced')
+    const xiaoyuBase = computeRotationCombat(dataset, membersOf('101010'), 'z')
+      .modes.full.actions[0]
+    expect(comboOf('101010', xiaoyuBase)).toBe('101010-heavy')
+    expect(xiaoyuSpecial.damage).toBeGreaterThan(xiaoyuBase.damage)
+    expect(xiaoyuEnhanced.damage).toBeGreaterThan(xiaoyuSpecial.damage)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

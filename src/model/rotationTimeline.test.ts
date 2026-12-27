@@ -688,6 +688,31 @@ describe('rotation timeline', () => {
     })
     expect(normalizeRotation(['108001'], 'z').actions[0].form).toBeUndefined()
     expect(normalizeRotation(['108001'], 'e z z').actions[2].form).toBeUndefined()
+
+    // 101010 涂山小玉: a5/e → special heavy; while 与君结缘 (r) is active
+    // those become the enhanced special, while a plain z becomes enhanced
+    // heavy. The special forms force the next bare a to a3.
+    const xiaoyuSpecial = normalizeRotation(['101010'], 'e z')
+    expect(xiaoyuSpecial.actions[1]).toMatchObject({
+      form: '101010-heavy-special',
+      control: '10101042#P0',
+      duration: 280,
+      lastHit: 120,
+      ready: 120,
+    })
+    expect(normalizeRotation(['101010'], 'z').actions[0].form).toBeUndefined()
+    expect(normalizeRotation(['101010'], 'r z').actions[1]).toMatchObject({
+      form: '101010-heavy-special-enhanced',
+      control: '10101042#P0',
+    })
+    expect(normalizeRotation(['101010'], 'r z z').actions[2]).toMatchObject({
+      form: '101010-heavy-enhanced',
+      control: '10101010#P0',
+    })
+    expect(normalizeRotation(['101010'], 'e z a').actions[2]).toMatchObject({
+      kind: 'a',
+      stage: 3,
+    })
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

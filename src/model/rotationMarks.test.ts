@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 77, partial: 11, unmodelled: 6, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 79, partial: 11, unmodelled: 4, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -733,6 +733,19 @@ describe('simple gain rules and remaining characters', () => {
 
     const withoutDerived = resourcesFor('101007', 'z e', 6)
     expect(mark(withoutDerived[1], '地')).toMatchObject({ before: 0, after: 1 })
+  })
+
+  it('101010 special / enhanced special heavy spend one 风 for one overload', () => {
+    const special = resourcesFor('101010', 'a1 a2 a3 a4 a5 e z', 6)
+    expect(special).toHaveLength(7)
+    expect(mark(special[6], '风')).toMatchObject({ before: 1, after: 0, delta: -1 })
+    expect(special[6].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
+    expect(special[6].overloadCount).toBe(1)
+
+    const enhanced = resourcesFor('101010', 'r a1 a2 a3 a4 a5 z', 6)
+    expect(enhanced).toHaveLength(7)
+    expect(mark(enhanced[6], '风')).toMatchObject({ before: 1, after: 0, delta: -1 })
+    expect(enhanced[6].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
   })
 
   it('111001 r requires 2 风 or 2 雷 of a single element', () => {

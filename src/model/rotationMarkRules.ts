@@ -421,9 +421,12 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
     { action: 'a5', apply: (ctx) => ctx.gain('风', 1) },
     {
       action: 'z',
+      when: (ctx) => !ctx.action.form?.startsWith('101010-heavy-'),
       apply: (ctx) => {
         // 每击命中 +5 缘结值；G1 每击再 +3。满 100 立刻获得 10 秒
-        // 「与君结缘」并 +2 风（触发时清零缘结值）。
+        // 「与君结缘」并 +2 风（触发时清零缘结值）。强化/特殊重击不吃
+        // 这段重击回能规则（文本：强化重击不再获得缘结值；特殊重击另有
+        // 至多 40 点的独立规则，尚未纳入事件账本）。
         for (let hit = 0; hit < ctx.hits; hit += 1) {
           if (ctx.isActive('与君结缘')) continue
           const next = ctx.count('缘结值') + 5 + (ctx.grade >= 1 ? 3 : 0)
@@ -460,6 +463,22 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       action: 'x',
       apply: (ctx) => {
         if (ctx.grade >= 2) ctx.gain('风', 1)
+        const count = ctx.spend('风', 1)
+        if (count > 0) ctx.overload('风', count, count)
+      },
+    },
+    {
+      action: 'z',
+      form: '101010-heavy-special',
+      apply: (ctx) => {
+        const count = ctx.spend('风', 1)
+        if (count > 0) ctx.overload('风', count, count)
+      },
+    },
+    {
+      action: 'z',
+      form: '101010-heavy-special-enhanced',
+      apply: (ctx) => {
         const count = ctx.spend('风', 1)
         if (count > 0) ctx.overload('风', count, count)
       },
@@ -921,8 +940,8 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   101010: [
     { id: '101010-M1', op: 'gain', action: 'a5', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '101010-M2', op: 'gain', action: 'z*', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled', reason: "缘结值满 100 触发与君结缘时 +2 风；r 刷新不再重复 +2（触发点存疑，取此口径）" },
-    { id: '101010-M3', op: 'spend', action: 'z_special', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'unmodelled', reason: "特殊重击未进入时间轴（无对应 combo/动作）" },
-    { id: '101010-M4', op: 'spend', action: 'z_special+', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'unmodelled', reason: "强化特殊重击未进入时间轴（无对应 combo/动作）" },
+    { id: '101010-M3', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "特殊重击（a5/e 后 z → 101010-heavy-special）耗 1 风 → 1 次超限；时序 10101042 P0 为近似，G6 的 2 印消耗仍见 M5" },
+    { id: '101010-M4', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "强化特殊重击（与君结缘下 a5/e/r 后 z → 101010-heavy-special-enhanced）耗 1 风 → 1 次超限；时序沿用 P0 近似" },
     { id: '101010-M5', op: 'spend', action: 'z_special*', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 2, optional: true, status: 'unmodelled', reason: "G6 特殊/强化特殊重击的 2 风消耗与返还：特殊重击未进入时间轴" },
     { id: '101010-M6', op: 'spend', action: 'e', elements: ['光'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
     { id: '101010-M7', op: 'spend', action: 'r', elements: ['风', '光'], elementMode: 'each', amountMin: 1, amountMax: 6, optional: true, status: 'modelled' },

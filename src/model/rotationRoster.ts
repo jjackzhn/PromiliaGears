@@ -592,6 +592,69 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 63,
       },
     },
+    forms: [
+      {
+        id: "101010-heavy-special-enhanced",
+        name: "强化特殊重击（与君结缘，近似）",
+        kind: "z",
+        comboId: "101010-heavy-special-enhanced",
+        stages: [
+          {
+            control: "10101042#P0",
+            duration: 280,
+            lastHit: 120,
+            ready: 120,
+          },
+        ],
+        when: { state: "101010-yuanjie", after: ["a5", "e", "r"] },
+        nextNormalStage: 3,
+        evidence:
+          "10101005/10101012/10101013 bridge to 10101042; P0 280f, no hit events so lastHit falls back to ready 120 (all-5 @120); 454% text scaled from base heavy 304.5% (synthetic, approx); next a forced to a3",
+      },
+      {
+        id: "101010-heavy-special",
+        name: "特殊重击（a5 / e 后，近似）",
+        kind: "z",
+        comboId: "101010-heavy-special",
+        stages: [
+          {
+            control: "10101042#P0",
+            duration: 280,
+            lastHit: 120,
+            ready: 120,
+          },
+        ],
+        when: { after: ["a5", "e"] },
+        nextNormalStage: 3,
+        evidence:
+          "10101005/10101012 allowSkill1 -> 10101042 P0; 280f, no hits so lastHit = ready 120; 336% text scaled from base heavy 304.5% (synthetic, approx); next a forced to a3",
+      },
+      {
+        id: "101010-heavy-enhanced",
+        name: "强化重击（与君结缘，近似）",
+        kind: "z",
+        comboId: "101010-heavy-enhanced",
+        stages: [
+          {
+            control: "10101010#P0",
+            duration: 310,
+            lastHit: 75,
+            ready: 75,
+          },
+        ],
+        when: { state: "101010-yuanjie" },
+        evidence:
+          "10101010 P0 timing reused for the enhanced heavy (284% text; no separate control evidence); synthetic combo scaled from base heavy 304.5% (approx)",
+      },
+    ],
+    states: [
+      {
+        id: "101010-yuanjie",
+        grants: ["r"],
+        frames: 600,
+        anchor: "ready",
+      },
+    ],
   },
   101014: {
     id: "101014",

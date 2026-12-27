@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 31,
-    "not_modeled": 38,
+    "modeled_approx": 34,
+    "not_modeled": 35,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -884,7 +884,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101010-heavy-enhanced",
       "name": "强化重击 284%",
       "category": "heavy_enhanced",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 284.0,
       "hitCount": null,
@@ -895,13 +895,13 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10101010"
       ],
       "controlConfidence": "low",
-      "gap": "无 combo；文本 284% ≠ 基础重击 304.5%"
+      "gap": "自动派生：与君结缘状态内 z 使用 10101010 P0 时序（310/75/75）；284% 文本对基础重击 304.5% 逐级等比缩放（近似）；状态仅由 r 计时建模，缘结值满 100 自动触发未进入时间轴状态。"
     },
     {
       "id": "101010-heavy-special",
       "name": "特殊重击 336%",
       "category": "heavy_special",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 336.0,
       "hitCount": null,
@@ -914,13 +914,13 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10101012"
       ],
       "controlConfidence": "medium",
-      "gap": "无 combo；a5/e 后窗口未建模；「长按攻击键可派生特殊重击」"
+      "gap": "自动派生：a5/e 后 z 使用 10101042 P0（280 帧，无命中事件，lastHit=ready=120）；336% 文本缩放（近似）；随后裸 a 强制到 a3。"
     },
     {
       "id": "101010-heavy-special-enhanced",
       "name": "强化特殊重击 454%",
       "category": "heavy_special_enhanced",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 454.0,
       "hitCount": null,
@@ -931,7 +931,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10101042"
       ],
       "controlConfidence": "medium",
-      "gap": "无 combo；与君结缘强化状态未建模；可派生普攻第三段"
+      "gap": "自动派生：与君结缘状态内 a5/e/r 后 z 使用 10101042 P0（280/120/120）；454% 文本缩放（近似）；随后裸 a 强制到 a3；G6 特殊重击 2 印消耗未建模。"
     },
     {
       "id": "101010-special-to-a3",
