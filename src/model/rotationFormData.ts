@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 36,
-    "not_modeled": 33,
+    "modeled_approx": 38,
+    "not_modeled": 31,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -4355,7 +4355,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "199001-heavy-derived",
       "name": "派生重击 265%",
       "category": "derived_heavy",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 265.0,
       "hitCount": null,
@@ -4366,7 +4366,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "19900110"
       ],
       "controlConfidence": "medium",
-      "gap": "无 combo；派生重击 265% 与辉映（防御穿透 +10% 24s）未建模"
+      "gap": "自动派生：a4/a5 后 z 使用 19900141 P1（220/73/90，18 命中）；265% 文本对基础重击 84% 逐级等比缩放（近似）；突刺 32% 与辉映未建模。"
     },
     {
       "id": "199001-thrust",
@@ -4557,7 +4557,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "199002-heavy-derived",
       "name": "派生重击 265%",
       "category": "derived_heavy",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 265.0,
       "hitCount": null,
@@ -4568,7 +4568,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "19900210"
       ],
       "controlConfidence": "medium",
-      "gap": "无 combo；派生重击 265% 与辉映（防御穿透 +10% 24s）未建模"
+      "gap": "自动派生：a4/a5 后 z 使用 19900241 P1（213/72/90，18 命中）；265% 文本对基础重击 84% 逐级等比缩放（近似）；突刺 32% 与辉映未建模。"
     },
     {
       "id": "199002-thrust",

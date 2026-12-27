@@ -2669,6 +2669,25 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 40,
       },
     },
+    forms: [
+      {
+        id: "199001-heavy-derived",
+        name: "重击·派生（a4/a5 后，P1 近似）",
+        kind: "z",
+        comboId: "199001-heavy-derived",
+        stages: [
+          {
+            control: "19900141#P1",
+            duration: 220,
+            lastHit: 73,
+            ready: 90,
+          },
+        ],
+        when: { after: ["a4", "a5"] },
+        evidence:
+          "19900110 P1 (sid 19900141): 220f, 18 hit events max 73 / all-5 at 90; 265% text scaled from base heavy 84% (synthetic, approx); thrust 32% not modelled",
+      },
+    ],
   },
   199002: {
     id: "199002",
@@ -2799,8 +2818,26 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 40,
       },
     },
-  },
-  199003: {
+    forms: [
+      {
+        id: "199002-heavy-derived",
+        name: "重击·派生（a4/a5 后，P1 近似）",
+        kind: "z",
+        comboId: "199002-heavy-derived",
+        stages: [
+          {
+            control: "19900241#P1",
+            duration: 213,
+            lastHit: 72,
+            ready: 90,
+          },
+        ],
+        when: { after: ["a4", "a5"] },
+        evidence:
+          "19900210 P1 (sid 19900241): 213f, 18 hit events max 72 / all-5 at 90; 265% text scaled from base heavy 84% (synthetic, approx); thrust 32% not modelled",
+      },
+    ],
+  },  199003: {
     name: "诺诺",
     normal: [
       {
@@ -2922,9 +2959,7 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 96,
       },
     },
-    id: "199003",
-  },
-  199008: {
+    id: "199003",  },  199008: {
     id: "199008",
     name: "枫糖",
     normal: [

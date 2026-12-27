@@ -455,6 +455,22 @@ describe('rotation combat', () => {
     // type3 hit against the much smaller base heavy instead.
     expect(jiseType3.damage).toBeGreaterThan(jiseBase.damage * 3)
 
+    // 199001 / 199002 星临者: a4 → z is the derived heavy (265% scaled from
+    // the 84% base heavy, 18 hit events).
+    for (const id of ['199001', '199002'] as const) {
+      const derived = computeRotationCombat(dataset, membersOf(id), 'a1 a2 a3 a4 z')
+        .modes.full.actions[4]
+      expect(derived, id).toMatchObject({
+        form: `${id}-heavy-derived`,
+        control: `${id}41#P1`,
+        ready: 90,
+      })
+      expect(comboOf(id, derived)).toBe(`${id}-heavy-derived`)
+      const base = computeRotationCombat(dataset, membersOf(id), 'z').modes.full
+        .actions[0]
+      expect(derived.damage).toBeGreaterThan(base.damage * 1.5)
+    }
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

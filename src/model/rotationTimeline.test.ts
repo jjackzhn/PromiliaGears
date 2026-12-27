@@ -736,6 +736,22 @@ describe('rotation timeline', () => {
       form: '112001-heavy-type3',
     })
     expect(normalizeRotation(['112001'], 'z').actions[0].form).toBeUndefined()
+
+    // 199001 / 199002 星临者: a4/a5 后 z becomes the 265% derived heavy.
+    for (const [id, control, duration, lastHit] of [
+      ['199001', '19900141#P1', 220, 73],
+      ['199002', '19900241#P1', 213, 72],
+    ] as const) {
+      const derived = normalizeRotation([id], 'a1 a2 a3 a4 z').actions[4]
+      expect(derived, id).toMatchObject({
+        form: `${id}-heavy-derived`,
+        control,
+        duration,
+        lastHit,
+        ready: 90,
+      })
+      expect(normalizeRotation([id], 'z').actions[0].form).toBeUndefined()
+    }
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {
