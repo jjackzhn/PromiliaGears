@@ -898,8 +898,8 @@ export interface RotationMarkAuditEvent {
 export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]> = {
   101003: [
     { id: '101003-M1', op: 'gain', action: 'e', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101003-M2', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现 e 挂起 pending、下一次 z2 命中 +1 火；当前名册只有 z1，z2 不可从 notation 输入" },
-    { id: '101003-M3', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 101003-M2：规则已实现，但名册仅有 z1" },
+    { id: '101003-M2', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "e 挂起 pending；名册现在有 z1/z2 两段（共享 10100310 时序，实际 126%/189%），下一次 z2 命中 +1 火" },
+    { id: '101003-M3', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "同 101003-M2：z2 可输入并触发 +1 火" },
     { id: '101003-M4', op: 'gain', action: 'r', elements: ['火'], amountMin: 1, amountMax: 3, status: 'modelled', reason: "「至多获得 3 枚」按上限 3 计（偏乐观假设）" },
     { id: '101003-M5', op: 'gain', action: 'x', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
   ],

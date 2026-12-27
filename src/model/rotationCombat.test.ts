@@ -383,6 +383,16 @@ describe('rotation combat', () => {
     expect(comboOf('101007', pengBase)).toBe('101007-heavy')
     expect(pengZ.damage).toBeGreaterThan(pengBase.damage)
 
+    // 101003 寒悠悠: both charge stages share the 10100310 timing, but the
+    // actual multiplier audit gives 126% (4 hit) / 189% (6 hit).
+    const hanyou = computeRotationCombat(dataset, membersOf('101003'), 'z1 z2')
+    const [hanyouZ1, hanyouZ2] = hanyou.modes.full.actions
+    expect(hanyouZ1).toMatchObject({ stage: 1, control: '10100310', duration: 248 })
+    expect(hanyouZ2).toMatchObject({ stage: 2, control: '10100310', duration: 248 })
+    expect(comboOf('101003', hanyouZ1)).toBe('101003-heavy-1')
+    expect(comboOf('101003', hanyouZ2)).toBe('101003-heavy-2')
+    expect(hanyouZ2.damage).toBeGreaterThan(hanyouZ1.damage * 1.4)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

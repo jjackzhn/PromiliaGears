@@ -177,6 +177,15 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         lastHit: 65,
         ready: 65,
       },
+      // Both charge stages share the single 10100310 control timing; the
+      // Lv12 totals 126% (4 hits) / 189% (6 hits) come from the actual
+      // multiplier audit, whose hit count matches the client hit events.
+      {
+        control: "10100310",
+        duration: 248,
+        lastHit: 65,
+        ready: 65,
+      },
     ],
     entryX: false,
     exitX: true,

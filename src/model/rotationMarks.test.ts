@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 74, partial: 14, unmodelled: 6, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 76, partial: 12, unmodelled: 6, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -214,16 +214,14 @@ describe('rotation mark rules — coverage ledger', () => {
 
 describe('101003 — e arms one z2 grant; r and x are plain gains', () => {
   it('does not consume the pending grant on z1 and grants it on the next z2', () => {
-    const base = resourcesFor('101003', 'e z e z', 6)
+    const base = resourcesFor('101003', 'e z1 e z1', 6)
     expect(mark(base[0], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
     expect(mark(base[2], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
     // z1 ignored the pending state, so it is still armed for the next z2.
     expect(mark(base[3], '火')).toMatchObject({ before: 2, after: 2, delta: 0 })
     expect(base.every((resource) => resource.overloadCount === 0)).toBe(true)
 
-    const withZ2 = patchActions('101003', 'e z e z', (actions) =>
-      actions.map((action, index) => (index === 3 ? { ...action, stage: 2 } : action)),
-    )
+    const withZ2 = resourcesFor('101003', 'e z1 e z2', 6)
     expect(mark(withZ2[3], '火')).toMatchObject({ before: 2, after: 3, delta: 1 })
     expect(withZ2[3].overloadCount).toBe(0)
   })

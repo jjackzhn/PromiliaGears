@@ -163,6 +163,10 @@ export const ROTATION_ACTUAL_NORMAL: Record<string, RotationActualStage[]> = {
 }
 
 export const ROTATION_ACTUAL_HEAVY_STAGES: Record<string, RotationActualStage[]> = {
+  "101003": [
+    { multipliers: [60.0, 66.0, 72.0, 78.0, 84.0, 90.0, 96.0, 102.0, 108.0, 114.0, 120.0, 126.0], hitCount: 4 },
+    { multipliers: [90.0, 99.0, 108.0, 117.0, 126.0, 135.0, 144.0, 153.0, 162.0, 171.0, 180.0, 189.0], hitCount: 6 },
+  ],
   "104001": [
     { multipliers: [90.0, 99.0, 108.0, 117.0, 126.0, 135.0, 144.0, 153.0, 162.0, 171.0, 180.0, 189.0], hitCount: 3 },
     { multipliers: [265.0, 291.5, 318.0, 344.5, 371.0, 397.5, 424.0, 450.5, 477.0, 503.5, 530.0, 556.5], hitCount: 9 },

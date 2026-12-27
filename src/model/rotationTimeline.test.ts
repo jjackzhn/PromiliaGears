@@ -659,6 +659,22 @@ describe('rotation timeline', () => {
       ready: 86,
     })
     expect(normalizeRotation(['101007'], 'a1 z').actions[1].form).toBeUndefined()
+
+    // 101003 寒悠悠 has two charge stages sharing 10100310 timing; z/z2 select
+    // the second (max) stage while z1 selects the first-stage multiplier.
+    const hanyouZ1 = normalizeRotation(['101003'], 'z1').actions[0]
+    const hanyouZ2 = normalizeRotation(['101003'], 'z2').actions[0]
+    const hanyouDefault = normalizeRotation(['101003'], 'z').actions[0]
+    expect(hanyouZ1).toMatchObject({ kind: 'z', stage: 1, control: '10100310' })
+    expect(hanyouZ2).toMatchObject({
+      kind: 'z',
+      stage: 2,
+      control: '10100310',
+      duration: 248,
+      lastHit: 65,
+      ready: 65,
+    })
+    expect(hanyouDefault.stage).toBe(2)
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {
