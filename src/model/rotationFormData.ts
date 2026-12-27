@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 50,
-    "not_modeled": 21,
+    "modeled_approx": 51,
+    "not_modeled": 20,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3435,7 +3435,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "109001-chase-to-a4",
       "name": "追击后派生普攻第四段",
       "category": "followup",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": null,
       "hitCount": null,
@@ -3446,7 +3446,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10900104"
       ],
       "controlConfidence": "low",
-      "gap": "连段跳转；追击后的 a4 未建模"
+      "gap": "x→a 追击后裸 a 强制到 a4 已实现（nextNormalStage: 4）；e 施放中按攻击触发追击的来源未建模（避免把普通 e→a 重解释）。"
     }
   ],
   "109002": [
