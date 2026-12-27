@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 48,
-    "not_modeled": 23,
+    "modeled_approx": 49,
+    "not_modeled": 22,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3029,7 +3029,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "108003-lightning-ball",
       "name": "闪电球（二段 6×16.8% / 三段 12×16.8%）",
       "category": "summon",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 16.8,
       "hitCount": null,
@@ -3040,7 +3040,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10800310"
       ],
       "controlConfidence": "medium",
-      "gap": "闪电球 6×16.8 / 12×16.8 叠加伤害未建模；2 秒 12 次无帧数据"
+      "gap": "重击蓄力二段/三段命中时额外 6×16.8% / 12×16.8% 雷伤（按基础重击 294% 逐级缩放近似，分别 hitCount 6/12）；2 秒放电时间线未建模（直接计入当次 z）。"
     },
     {
       "id": "108003-xudian-extra-arrows",

@@ -138,7 +138,7 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   ghostDamage: number
   /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
   overloadDamage: number
-  /** Triggered state damage (101003 焰火 detonation / 101014 no-coffin r ice) included in `damage`. */
+  /** Triggered state damage (101003 焰火引爆 / 101014 无木棺星决冰伤 / 108003 闪电球) included in `damage`. */
   stateDamage: number
 }
 
@@ -1377,6 +1377,33 @@ function prepareDamageCombos(
       }
     }
   }
+  // 108003 米蒂：重击蓄力二段/三段命中时生成闪电球，额外 6×16.8% /
+  // 12×16.8% 雷伤（无独立 combo；按基础重击 294% 逐级比例缩放）。
+  if (character.id === '108003') {
+    const base = combos.find((entry) => entry.id === '108003-heavy')
+    if (base) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (baseLv12 > 0) {
+        for (const [stage, total, hits] of [
+          [2, 100.8, 6],
+          [3, 201.6, 12],
+        ] as const) {
+          const scaled: CharacterCombo = {
+            ...base,
+            id: `108003-lightning-ball-${stage}`,
+            name: `闪电球·${stage === 2 ? '二段' : '三段'}（近似缩放）`,
+            multipliers: base.multipliers.map(
+              (value) => Math.round(((value * total) / baseLv12) * 100) / 100,
+            ),
+            hitCount: hits,
+            note: `${hits}×16.8% 闪电球文本（Lv12 ${total}%）按基础重击逐级比例缩放，属近似`,
+          }
+          delete scaled.hitParts
+          forms[`108003-lightning-ball-${stage}`] = scaled
+        }
+      }
+    }
+  }
   // 101014 兰香子：r 在「场上没有木棺」时额外造成 315% 冰伤（无独立 combo，
   // 按星决技 344% 逐级比例缩放；一次命中）。
   if (character.id === '101014') {
@@ -1611,6 +1638,27 @@ function actionDamage(
       )
       stateDamage = iceResult.baseDamage
     }
+  } else if (
+    character.id === '108003' &&
+    action.kind === 'z' &&
+    (action.stage ?? 1) >= 2
+  ) {
+    const stage = action.stage === 2 ? 2 : 3
+    const lightning = damageCombos.forms?.[`108003-lightning-ball-${stage}`]
+    if (lightning) {
+      const lightningResult = comboDamage(
+        raw,
+        character,
+        level,
+        lightning,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage = lightningResult.baseDamage
+    }
   }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
@@ -1673,10 +1721,13 @@ export function computeRotationCombat(
         notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
       }
       if (stateDamage > 0) {
+        const sourceId = context.characters[action.slotIndex].id
         notes.push(
-          context.characters[action.slotIndex].id === '101014'
+          sourceId === '101014'
             ? '无木棺·星决追加冰伤（315%）'
-            : '焰火引爆（5×32%）',
+            : sourceId === '108003'
+              ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
+              : '焰火引爆（5×32%）',
         )
       }
       if (resource.overloadCount > 0) {
