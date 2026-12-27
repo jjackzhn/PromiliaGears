@@ -140,6 +140,12 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   overloadDamage: number
   /** Triggered state damage (101003 / 101014 / 108003 / 107001 / 199008) included in `damage`. */
   stateDamage: number
+  /** 趁胜追击 stacks carried into this action (0..6, shared by the input party). */
+  pursuitStacks: number
+  /** 趁胜追击 stacks added by marks consumed during this action (after this action's damage). */
+  pursuitGained: number
+  /** Extra non-overload damage from 趁胜追击 during the break window, included in `damage`. */
+  pursuitBonus: number
 }
 
 export interface RotationDamageModeResult {
@@ -821,6 +827,11 @@ const GHOST_COPIES: Record<number, number> = {
 
 const EMBER_MAX = 6
 
+/** 趁胜追击: one shared enemy debuff, capped at 6 stacks. */
+export const PURSUIT_STACK_CAP = 6
+/** Each 趁胜追击 stack raises non-overload damage during break by 10%. */
+export const PURSUIT_DAMAGE_PER_STACK = 0.1
+
 type RotationResourceTimedLikeAction = RotationNormalizedAction &
   Partial<Pick<RotationTimedAction, 'startFrame' | 'endFrame' | 'lastHitFrame'>>
 
@@ -889,7 +900,9 @@ function simulateResourcesWithGrades(
     for (const element of allMarkElements(character.id)) state.marks[element] = 0
     return state
   })
-  if (options.sharedMarks) {
+  // Marks gained by any member of the 1-3 member input party are owned by the
+  // whole party.  `sharedMarks: false` remains available for isolated probes.
+  if (options.sharedMarks !== false) {
     const shared: Record<string, number> = {}
     for (const state of states) {
       for (const element of Object.keys(state.marks)) shared[element] = shared[element] ?? 0
@@ -1547,6 +1560,60 @@ export function marksMeetCondition(combo: CharacterCombo, marks: RotationMarkHel
   })
 }
 
+/**
+ * Marks actually consumed by this action (never negative).  For the four
+ * characters whose skill text defines 趁胜追击, every consumed mark adds one
+ * stack of that shared enemy debuff.
+ */
+export function rotationMarksSpent(resource: RotationActionResources): number {
+  return resource.marks.reduce(
+    (sum, entry) => sum + Math.max(0, entry.before - entry.after),
+    0,
+  )
+}
+
+function hasPursuitDebuff(character: Character): boolean {
+  return character.skills.some((skill) => skill.text?.includes('趁胜追击'))
+}
+
+/**
+ * Track one shared 趁胜追击 stack pool for the whole input party.  Stacks are
+ * added after the action that consumes the marks (so the consuming action
+ * itself does not receive its new stacks), and reset when a break window's
+ * stagger-gauge state recovers (`endFrame` is exclusive).
+ */
+function pursuitStacksForMode(
+  actions: RotationTimedAction[],
+  resources: RotationActionResources[],
+  characters: Character[],
+  breakWindows: Array<{ startFrame: number; endFrame: number }>,
+): { before: number[]; gained: number[] } {
+  const before = new Array<number>(actions.length).fill(0)
+  const gained = new Array<number>(actions.length).fill(0)
+  let stacks = 0
+  let windowIndex = 0
+  for (let index = 0; index < actions.length; index += 1) {
+    const action = actions[index]
+    while (
+      windowIndex < breakWindows.length &&
+      breakWindows[windowIndex].endFrame <= action.startFrame
+    ) {
+      stacks = 0
+      windowIndex += 1
+    }
+    before[index] = stacks
+    if (hasPursuitDebuff(characters[action.slotIndex])) {
+      const spent = rotationMarksSpent(resources[index])
+      if (spent > 0) {
+        const next = Math.min(PURSUIT_STACK_CAP, stacks + spent)
+        gained[index] = next - stacks
+        stacks = next
+      }
+    }
+  }
+  return { before, gained }
+}
+
 function actionDamage(
   context: CombatContext,
   memberIndex: number,
@@ -1556,6 +1623,7 @@ function actionDamage(
     eventsByOwner: TriggerEvent[][]
     breakWindows: Array<{ startFrame: number; endFrame: number }>
     gameTimeAt: number[]
+    pursuitStacks: number
   },
   damageCombos: DamageCombos,
 ): {
@@ -1564,6 +1632,7 @@ function actionDamage(
   ghostDamage: number
   overloadDamage: number
   stateDamage: number
+  pursuitBonus: number
 } {
   const member = context.members[memberIndex]
   const character = context.characters[memberIndex]
@@ -1602,7 +1671,14 @@ function actionDamage(
 
   const combo = comboForAction(action, damageCombos)
   if (!combo) {
-    return { damage: 0, breakCoverage, ghostDamage: 0, overloadDamage: 0, stateDamage: 0 }
+    return {
+      damage: 0,
+      breakCoverage,
+      ghostDamage: 0,
+      overloadDamage: 0,
+      stateDamage: 0,
+      pursuitBonus: 0,
+    }
   }
   const skillLevel = comboSkillLevel(context.skillLevels[memberIndex], combo.category)
   const result = comboDamage(
@@ -1822,12 +1898,19 @@ function actionDamage(
   }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
+  const nonOverloadDamage = (mainDamage + ghostDamage + stateDamage) * breakMultiplier
+  const pursuitBonus =
+    nonOverloadDamage *
+    PURSUIT_DAMAGE_PER_STACK *
+    mode.pursuitStacks *
+    breakCoverage
   return {
-    damage: (mainDamage + ghostDamage + overloadDamage + stateDamage) * breakMultiplier,
+    damage: nonOverloadDamage + overloadDamage * breakMultiplier + pursuitBonus,
     breakCoverage,
     ghostDamage: ghostDamage * breakMultiplier,
     overloadDamage: overloadDamage * breakMultiplier,
     stateDamage: stateDamage * breakMultiplier,
+    pursuitBonus,
   }
 }
 
@@ -1861,10 +1944,23 @@ export function computeRotationCombat(
       context.characters,
       context.members,
     )
+    const pursuit = pursuitStacksForMode(
+      mode.actions,
+      resources,
+      context.characters,
+      mode.breakWindows,
+    )
     const eventsByOwner = eventsForMode(mode.actions, members.length, resources)
     const timed: RotationDamageAction[] = mode.actions.map((action, index) => {
       const resource = resources[index]
-      const { damage, breakCoverage, ghostDamage, overloadDamage, stateDamage } = actionDamage(
+      const {
+        damage,
+        breakCoverage,
+        ghostDamage,
+        overloadDamage,
+        stateDamage,
+        pursuitBonus,
+      } = actionDamage(
         context,
         action.slotIndex,
         action,
@@ -1873,10 +1969,21 @@ export function computeRotationCombat(
           eventsByOwner,
           breakWindows: mode.breakWindows,
           gameTimeAt: mode.gameTimeAt,
+          pursuitStacks: pursuit.before[index],
         },
         damageCombos[action.slotIndex],
       )
       const notes = [...action.notes]
+      if (pursuit.gained[index] > 0) {
+        notes.push(
+          `趁胜追击 +${pursuit.gained[index]} 层（消耗 ${rotationMarksSpent(resource)} 枚印记，现 ${pursuit.before[index] + pursuit.gained[index]} 层）`,
+        )
+      }
+      if (pursuit.before[index] > 0 && breakCoverage > 0 && pursuitBonus > 0) {
+        notes.push(
+          `趁胜追击 ×${pursuit.before[index]}：非超限伤害 +${pursuit.before[index] * 10}%（破坏期间）`,
+        )
+      }
       if (resource.ghostCount > 0) {
         notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
       }
@@ -1943,6 +2050,9 @@ export function computeRotationCombat(
         ghostDamage,
         overloadDamage,
         stateDamage,
+        pursuitStacks: pursuit.before[index],
+        pursuitGained: pursuit.gained[index],
+        pursuitBonus,
       }
     })
     modes[modeKey] = {

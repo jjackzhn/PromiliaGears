@@ -4,6 +4,11 @@
  * state machine only implements the subset documented in
  * `docs/reference/limitations.md`.
  */
+
+export const PURSUIT_DEBUFF_NAME = '趁胜追击'
+export const PURSUIT_DEBUFF_DESCRIPTION =
+  '敌方减益（全队共用）：每消耗 1 枚印记赋予 1 层，使敌方架势被破坏期间受到的非超限伤害提高 10%，至多 6 层，持续至敌方架势槽恢复为止。'
+
 export interface RotationResourceClass {
   name: string
   /** A integer gauge/counter, B accumulating gauge, C state/form gate, D other. */
@@ -12,6 +17,8 @@ export interface RotationResourceClass {
   cap: number | null
   threshold: number | null
   durationSeconds: number | null
+  /** Human-readable rule text; the shared 趁胜追击 enemy debuff uses one canonical description. */
+  description?: string
 }
 
 export const ROTATION_RESOURCE_CLASSES: Record<string, RotationResourceClass[]> = {
@@ -258,7 +265,8 @@ export const ROTATION_RESOURCE_CLASSES: Record<string, RotationResourceClass[]> 
       "kind": "enemy_debuff",
       "cap": 6,
       "threshold": 6,
-      "durationSeconds": null
+      "durationSeconds": null,
+      "description": PURSUIT_DEBUFF_DESCRIPTION
     },
     {
       "name": "重击第二型 / 第三型（派生）",
@@ -475,12 +483,13 @@ export const ROTATION_RESOURCE_CLASSES: Record<string, RotationResourceClass[]> 
       "durationSeconds": null
     },
     {
-      "name": "趁胜追击（敌方减益）",
+      "name": "趁胜追击",
       "type": "D",
       "kind": "enemy_debuff",
       "cap": 6,
       "threshold": 6,
-      "durationSeconds": null
+      "durationSeconds": null,
+      "description": PURSUIT_DEBUFF_DESCRIPTION
     },
     {
       "name": "烙印（敌方减益）",
@@ -509,12 +518,13 @@ export const ROTATION_RESOURCE_CLASSES: Record<string, RotationResourceClass[]> 
   ],
   "112001": [
     {
-      "name": "趁胜追击（敌方减益）",
+      "name": "趁胜追击",
       "type": "D",
       "kind": "enemy_debuff",
       "cap": 6,
       "threshold": 6,
-      "durationSeconds": null
+      "durationSeconds": null,
+      "description": PURSUIT_DEBUFF_DESCRIPTION
     },
     {
       "name": "重击第二型 / 第三型（派生）",
@@ -637,12 +647,13 @@ export const ROTATION_RESOURCE_CLASSES: Record<string, RotationResourceClass[]> 
   ],
   "199003": [
     {
-      "name": "趁胜追击（敌方减益）",
+      "name": "趁胜追击",
       "type": "D",
       "kind": "enemy_debuff",
       "cap": 6,
       "threshold": 6,
-      "durationSeconds": null
+      "durationSeconds": null,
+      "description": PURSUIT_DEBUFF_DESCRIPTION
     },
     {
       "name": "派生重击第三段（e / r 后）",

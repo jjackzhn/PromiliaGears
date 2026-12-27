@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import datasetJson from '../../public/data/dataset.json'
 import type { Dataset } from './types'
-import { ROTATION_RESOURCE_CLASSES } from './rotationResourceData'
+import {
+  PURSUIT_DEBUFF_DESCRIPTION,
+  ROTATION_RESOURCE_CLASSES,
+} from './rotationResourceData'
 
 const dataset = datasetJson as unknown as Dataset
 
@@ -24,5 +27,20 @@ describe('rotation resource classification', () => {
       '与君结缘',
       '玉未央（天赋层数）',
     ])
+    const pursuit = Object.entries(ROTATION_RESOURCE_CLASSES).filter(([, entries]) =>
+      entries.some((resource) => resource.name === '趁胜追击'),
+    )
+    expect(pursuit.map(([id]) => id).sort()).toEqual([
+      '107003',
+      '111001',
+      '112001',
+      '199003',
+    ])
+    for (const [, entries] of pursuit) {
+      const record = entries.find((resource) => resource.name === '趁胜追击')!
+      expect(record.description).toBe(PURSUIT_DEBUFF_DESCRIPTION)
+      expect(record.description).toContain('至多 6 层')
+      expect(record.description).toContain('非超限伤害提高 10%')
+    }
   })
 })

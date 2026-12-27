@@ -47,9 +47,10 @@ export interface RotationMarkTeamState {
 
 export interface RotationMarkSimulationOptions {
   /**
-   * Treat the whole party as one shared mark pool instead of one pool per
-   * character.  Off by default: the dataset does not state mark ownership and
-   * the existing three-character simulation assumes personal pools.
+   * Treat the whole input party (1-3 members) as one shared mark pool.  This
+   * is the game rule and the default.  Pass `false` only when a caller
+   * intentionally wants isolated per-character pools (for example a focused
+   * unit test); the rotation UI always uses the shared pool.
    */
   sharedMarks?: boolean
 }

@@ -14,7 +14,7 @@ pnpm build                                             # 类型检查 + 生产�
 pnpm docs:check                                        # 文档检查
 ```
 
-当前基线是 5 个测试文件、138 个用例全部通过，整套在本机约十余秒。`rotationCombat.test.ts`、`rotationTimeline.test.ts` 的全角色基础伤害用例与 `rotationScoring.test.ts` 的求解用例会调用真实 `solveTeam`，在 `pnpm test` 中占大部分时间，并显式设置了 120 秒超时；减少用例时间不应以跳过这些求解为代价。用例数会随回归补充变化，以 `pnpm test` 输出为准。
+当前基线是 8 个测试文件、202 个用例全部通过，整套在本机约十余秒。`rotationCombat.test.ts`、`rotationTimeline.test.ts` 的全角色基础伤害用例与 `rotationScoring.test.ts` 的求解用例会调用真实 `solveTeam`，在 `pnpm test` 中占大部分时间，并显式设置了 120 秒超时；减少用例时间不应以跳过这些求解为代价。用例数会随回归补充变化，以 `pnpm test` 输出为准。
 
 GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm test`，再用 `GITHUB_PAGES=true pnpm build` 构建（`tsc -b` 会包含类型检查）；任何失败都会阻止部署。`pnpm typecheck` 与 `pnpm docs:check` 同样是提交前的门禁。
 
@@ -24,11 +24,14 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 | --- | --- | --- |
 | [src/model/model.test.ts](../../src/model/model.test.ts) | 101 | 面板属性、技能等级、技能附带效果、目标防御、数据范围、装备属性、技能倍率与印记、乘区、优化器与队伍求解、buff 标签、条件 buff 策略、架势破坏、三阶面板、治疗套装。 |
 | [src/model/security.test.ts](../../src/model/security.test.ts) | 12 | 数据集运行时校验与 Worker 请求校验的接受/拒绝边界。 |
-| [src/model/rotationTimeline.test.ts](../../src/model/rotationTimeline.test.ts) | 14 | 循环表达式解析、规范化、三口径时间轴、冷却校验、切换不打断、闪避残留、`^` 破坏窗口与停时，以及全部 24 名角色的基础动作布局与正伤害通路。 |
-| [src/model/rotationScoring.test.ts](../../src/model/rotationScoring.test.ts) | 6 | 自定义循环评分：动作倍率推导、组件份额、印记折算超限、按自定义循环求解、混合编队与非法表达式。 |
-| [src/model/rotationCombat.test.ts](../../src/model/rotationCombat.test.ts) | 5 | 按方案配装的逐动作伤害、动态 buff 覆盖、破坏窗口、印记/业火资源与循环回归值。 |
+| [src/model/rotationTimeline.test.ts](../../src/model/rotationTimeline.test.ts) | 17 | 循环表达式解析、规范化、三口径时间轴、冷却校验、切换不打断、闪避残留、`^` 破坏窗口与停时，以及全部 24 名角色的基础动作布局与正伤害通路。 |
+| [src/model/rotationScoring.test.ts](../../src/model/rotationScoring.test.ts) | 7 | 自定义循环评分：动作倍率推导、组件份额、印记折算超限、按自定义循环求解、混合编队与非法表达式。 |
+| [src/model/rotationCombat.test.ts](../../src/model/rotationCombat.test.ts) | 11 | 按方案配装的逐动作伤害、动态 buff 覆盖、破坏窗口、共享印记、趁胜追击、印记/业火资源与循环回归值。 |
+| [src/model/rotationMarks.test.ts](../../src/model/rotationMarks.test.ts) | 52 | 全角色印记规则、共享/隔离印记池、状态、超限与资源断言。 |
+| [src/model/rotationResourceData.test.ts](../../src/model/rotationResourceData.test.ts) | 1 | 24 名角色的资源分类数量与结构。 |
+| [src/model/rotationFormData.test.ts](../../src/model/rotationFormData.test.ts) | 1 | 全角色形态账本的数量与账本字段。 |
 
-五个测试文件都直接导入 `public/data/dataset.json` 作为夹具，因此它们同时验证“当前发布数据”与模型代码；数据更新会直接影响回归值，需要按下方流程处理。
+八个测试文件都直接导入 `public/data/dataset.json` 作为夹具，因此它们同时验证“当前发布数据”与模型代码；数据更新会直接影响回归值，需要按下方流程处理。
 
 ## 各组测试锁定什么
 
@@ -87,7 +90,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 
 这些用例验证选择与求解链路和结构约束，不锁定“自定义循环下某套装备必为最优”的全量金值；动态 buff 覆盖、`^` 与停时按设计不进入排序权重（见[求解器设计](optimizer.md#自定义循环评分)）。
 
-`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1904389`；带 `^` 的示例为 `full=1930212`、`interrupt=2056785`，并检查破坏覆盖（动作 4/8 为 1，动作 9 约为 0.5849，动作 10 为 0）。6 弦示例的 `full` 总帧数为 2062、`interrupt`/`dodge` 为 1991（319 帧停时、1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
+`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1904389`；带 `^` 的示例为 `full=1964370`、`interrupt=2128091`（含共享印记与趁胜追击），并检查破坏覆盖（动作 4/8 为 1，动作 9 约为 0.5849，动作 10 为 0）。另一项测试用 `e |2 e z ^ e` 验证共享 1 层「趁胜追击」只让破坏窗内的非超限伤害 +10%，以及破坏窗口结束（架势槽恢复）后层数清零。6 弦示例的 `full` 总帧数为 2062、`interrupt`/`dodge` 为 1991（319 帧停时、1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
 
 ## 数值回归测试
 

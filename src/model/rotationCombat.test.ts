@@ -118,12 +118,10 @@ describe('rotation combat', () => {
     expect(Math.round(result.modes.dodge.totalDamage)).toBe(1904389)
 
     const actions = result.modes.full.actions
-    expect(actions[0].marks).toEqual([{ element: '暗', before: 0, after: 1, delta: 1 }])
-    expect(actions[2].marks).toEqual([
-      { element: '水', before: 0, after: 3, delta: 3 },
-      { element: '冰', before: 0, after: 0, delta: 0 },
-    ])
-    expect(actions[4].marks).toEqual([{ element: '地', before: 0, after: 2, delta: 2 }])
+    expect(actions[0].marks).toContainEqual({ element: '暗', before: 0, after: 1, delta: 1 })
+    expect(actions[2].marks).toContainEqual({ element: '水', before: 0, after: 3, delta: 3 })
+    expect(actions[2].marks).toContainEqual({ element: '冰', before: 0, after: 0, delta: 0 })
+    expect(actions[4].marks).toContainEqual({ element: '地', before: 0, after: 2, delta: 2 })
     expect(actions[6]).toMatchObject({
       overloadCount: 1,
       overloadElement: '地',
@@ -133,13 +131,13 @@ describe('rotation combat', () => {
       overloadElement: '地',
     })
     expect(actions[7].overloads).toEqual([{ element: '地', count: 1, marks: 2 }])
-    expect(actions[7].marks).toEqual([{ element: '地', before: 2, after: 0, delta: -2 }])
+    expect(actions[7].marks).toContainEqual({ element: '地', before: 2, after: 0, delta: -2 })
     expect(actions[10]).toMatchObject({
       emberBefore: 6,
       emberAfter: 6,
       emberSpent: 6,
     })
-    expect(actions[10].marks).toEqual([{ element: '暗', before: 1, after: 3, delta: 2 }])
+    expect(actions[10].marks).toContainEqual({ element: '暗', before: 1, after: 3, delta: 2 })
     expect(actions[11]).toMatchObject({
       ghostCount: 4,
       emberBefore: 6,
@@ -173,8 +171,78 @@ describe('rotation combat', () => {
     expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.5849, 3)
     expect(withBreak.modes.full.actions[10].breakCoverage).toBe(0)
     expect(withBreak.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
-    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1930212)
-    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(2056785)
+    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1964370)
+    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(2128091)
+  }, 120_000)
+
+  it('applies the party-shared 趁胜追击 debuff only from real mark spending during break', () => {
+    const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
+    const members = solved.solutions[0].members
+    const plain = computeRotationCombat(dataset, members, 'e |2 e z e')
+    const broken = computeRotationCombat(dataset, members, 'e |2 e z ^ e')
+
+    expect(broken.normalized).toBe('e |2 x e z ^ e')
+    expect(plain.modes.full.breakWindows).toEqual([])
+    expect(broken.modes.full.breakWindows).toEqual([{ startFrame: 373, endFrame: 1033 }])
+
+    // Nono's z3 consumes one 地印, adding one shared 趁胜追击 stack after its
+    // own damage; the immediately following e inside break gets +10%.
+    const consuming = broken.modes.full.actions[3]
+    expect(consuming).toMatchObject({
+      slotIndex: 1,
+      kind: 'z',
+      pursuitStacks: 0,
+      pursuitGained: 1,
+      pursuitBonus: 0,
+    })
+    expect(consuming.notes).toContain('趁胜追击 +1 层（消耗 1 枚印记，现 1 层）')
+    const receiver = broken.modes.full.actions[4]
+    expect(receiver).toMatchObject({ slotIndex: 1, kind: 'e', pursuitStacks: 1 })
+    expect(receiver.pursuitBonus).toBeGreaterThan(0)
+    expect(receiver.notes).toContain('趁胜追击 ×1：非超限伤害 +10%（破坏期间）')
+    expect(plain.modes.full.actions[3].pursuitGained).toBe(1)
+    expect(plain.modes.full.actions[4].pursuitBonus).toBe(0)
+    expect(broken.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
+
+    // Stacks last until the stagger gauge recovers (end of the break window).
+    const afterRecovery = computeRotationCombat(
+      dataset,
+      members,
+      'e |2 e z ^ z z z z z z z z',
+    )
+    const after = afterRecovery.modes.full.actions.find(
+      (action) => action.startFrame >= 1033,
+    )
+    expect(after).toBeDefined()
+    expect(after!.pursuitStacks).toBe(0)
+    expect(after!.pursuitGained + after!.pursuitBonus).toBe(0)
+
+    // The stack pool is shared across party slots: Nono's z3 adds a stack and
+    // the next slot's auto x / e inside the same break window receive it.
+    const cross = computeRotationCombat(dataset, members, 'e |2 e z ^ |1 e')
+    expect(cross.normalized).toBe('e |2 x e z ^ |1 x e')
+    const crossReceiver = cross.modes.full.actions
+      .filter((action) => action.slotIndex === 0 && action.kind === 'e')
+      .at(-1)
+    expect(crossReceiver).toMatchObject({ pursuitStacks: 1 })
+    expect(crossReceiver!.pursuitBonus).toBeGreaterThan(0)
+  }, 120_000)
+
+  it('gives the other 趁胜追击 characters the same shared stack pool from their real mark spends', () => {
+    const cases = [
+      ['107003', 'e r ^ e', 2],
+      ['111001', 'e a a a ^ e', 2],
+      ['112001', 'e z ^ e', 1],
+    ] as const
+    for (const [id, notation, totalGained] of cases) {
+      const solved = solveTeam(dataset, [request(id)])
+      const result = computeRotationCombat(dataset, solved.solutions[0].members, notation)
+      const actions = result.modes.full.actions
+      expect(actions.reduce((sum, action) => sum + action.pursuitGained, 0)).toBe(totalGained)
+      const last = actions.at(-1)!
+      expect(last.pursuitStacks).toBe(totalGained)
+      expect(last.pursuitBonus).toBeGreaterThan(0)
+    }
   }, 120_000)
 
   it('tracks Yuan embers and partial ghost-hand copies', () => {
@@ -204,23 +272,27 @@ describe('rotation combat', () => {
     const members = solved.solutions[0].members
     const result = computeRotationCombat(dataset, members, '|3z2 r')
     const actions = result.modes.full.actions
-    expect(actions[0].marks).toEqual([
-      { element: '水', before: 0, after: 1, delta: 1 },
-      { element: '冰', before: 0, after: 0, delta: 0 },
-    ])
+    expect(actions[0].marks).toContainEqual({ element: '水', before: 0, after: 1, delta: 1 })
+    expect(actions[0].marks).toContainEqual({ element: '冰', before: 0, after: 0, delta: 0 })
     expect(actions[1]).toMatchObject({ overloadCount: 1, overloadElement: '水' })
     expect(actions[1].overloadDamage).toBeGreaterThan(0)
-    expect(actions[1].marks).toEqual([
-      { element: '水', before: 1, after: 0, delta: -1 },
-      { element: '冰', before: 0, after: 1, delta: 1 },
-    ])
+    expect(actions[1].marks).toContainEqual({ element: '水', before: 1, after: 0, delta: -1 })
+    expect(actions[1].marks).toContainEqual({ element: '冰', before: 0, after: 1, delta: 1 })
 
     const iceOnly = computeRotationCombat(dataset, members, '|3r r')
     expect(iceOnly.modes.full.actions[0]).toMatchObject({ overloadCount: 0 })
-    expect(iceOnly.modes.full.actions[0].marks).toEqual([
-      { element: '水', before: 0, after: 0, delta: 0 },
-      { element: '冰', before: 0, after: 1, delta: 1 },
-    ])
+    expect(iceOnly.modes.full.actions[0].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
+    expect(iceOnly.modes.full.actions[0].marks).toContainEqual({
+      element: '冰',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
     expect(iceOnly.modes.full.actions[1]).toMatchObject({
       overloadCount: 1,
       overloadElement: '冰',
@@ -229,21 +301,45 @@ describe('rotation combat', () => {
     // z3 satisfies both M1 and M2 (+2 水), and a z3 within e's fast-heavy
     // state satisfies M3 as well (+1 水): e z3 => 3 水.
     const z3 = computeRotationCombat(dataset, members, '|3z3')
-    expect(z3.modes.full.actions[0].marks).toEqual([
-      { element: '水', before: 0, after: 2, delta: 2 },
-      { element: '冰', before: 0, after: 0, delta: 0 },
-    ])
+    expect(z3.modes.full.actions[0].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 2,
+      delta: 2,
+    })
+    expect(z3.modes.full.actions[0].marks).toContainEqual({
+      element: '冰',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
     const ez3 = computeRotationCombat(dataset, members, '|3e z3')
-    expect(ez3.modes.full.actions[1].marks).toEqual([
-      { element: '水', before: 0, after: 3, delta: 3 },
-      { element: '冰', before: 0, after: 0, delta: 0 },
-    ])
+    expect(ez3.modes.full.actions[1].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 3,
+      delta: 3,
+    })
+    expect(ez3.modes.full.actions[1].marks).toContainEqual({
+      element: '冰',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
     // A dodge does not clear the fast-heavy state or its extra mark.
     const esz3 = computeRotationCombat(dataset, members, '|3e s z3')
-    expect(esz3.modes.full.actions[2].marks).toEqual([
-      { element: '水', before: 0, after: 3, delta: 3 },
-      { element: '冰', before: 0, after: 0, delta: 0 },
-    ])
+    expect(esz3.modes.full.actions[2].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 3,
+      delta: 3,
+    })
+    expect(esz3.modes.full.actions[2].marks).toContainEqual({
+      element: '冰',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
   }, 120_000)
 
   it('gives Nono a single overload when her star skill spends several marks', () => {

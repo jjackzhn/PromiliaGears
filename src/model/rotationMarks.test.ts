@@ -283,17 +283,8 @@ describe('101010 — 缘结值 gauge, 与君结缘 state and multi-element r', (
     expect(mark(g0[0], '风')).toMatchObject({ before: 0, after: 0, delta: 0 })
   })
 
-  it('pays the e light cost only from marks actually available (shared pool opt-in)', () => {
-    const privatePool = partyResources(['112002', '101010'], 'e |2 e', [0, 0])
-    const privateE = actionOnSlot(
-      privatePool.actions,
-      privatePool.resources,
-      1,
-      (action) => action.kind === 'e',
-    )
-    expect(privateE.resource.overloadCount).toBe(0)
-
-    const shared = partyResources(['112002', '101010'], 'e |2 e', [0, 0], { sharedMarks: true })
+  it('shares marks across the input party by default and can isolate pools explicitly', () => {
+    const shared = partyResources(['112002', '101010'], 'e |2 e', [0, 0])
     const sharedE = actionOnSlot(
       shared.actions,
       shared.resources,
@@ -302,6 +293,17 @@ describe('101010 — 缘结值 gauge, 与君结缘 state and multi-element r', (
     )
     expect(sharedE.resource.overloads).toEqual([{ element: '光', count: 1, marks: 1 }])
     expect(mark(sharedE.resource, '光')).toMatchObject({ before: 1, after: 0, delta: -1 })
+
+    const privatePool = partyResources(['112002', '101010'], 'e |2 e', [0, 0], {
+      sharedMarks: false,
+    })
+    const privateE = actionOnSlot(
+      privatePool.actions,
+      privatePool.resources,
+      1,
+      (action) => action.kind === 'e',
+    )
+    expect(privateE.resource.overloadCount).toBe(0)
   })
 })
 
@@ -518,9 +520,12 @@ describe('199001 / 199002 — re-gain the party last mark', () => {
       const e = actionOnSlot(actions, resources, 1, (action) => action.kind === 'e')
       const r = actionOnSlot(actions, resources, 1, (action) => action.kind === 'r')
       const x = actionOnSlot(actions, resources, 1, (action) => action.kind === 'x')
-      expect(mark(e.resource, '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
-      expect(mark(r.resource, '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
-      expect(mark(x.resource, '火')).toMatchObject({ before: 2, after: 3, delta: 1 })
+      // Default shared pool: 101003's 火印记 is still held by the party while
+      // 199001/199002 re-gain the last obtained element on e, r and x.
+      expect(mark(e.resource, '火').delta).toBe(1)
+      expect(mark(r.resource, '火').delta).toBe(1)
+      expect(mark(x.resource, '火').delta).toBe(1)
+      expect(mark(e.resource, '火').before).toBeGreaterThanOrEqual(1)
       expect(e.resource.overloadCount + r.resource.overloadCount + x.resource.overloadCount).toBe(0)
 
       const alone = resourcesFor(id, 'e r x', 0)
