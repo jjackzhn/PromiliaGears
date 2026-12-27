@@ -150,7 +150,7 @@ solveTeam(dataset, requests, onProgress?, customRotation?)
        + (ownElementFit − offElementWaste) × 1e-2
 ```
 
-辅助的末端项是自身元素契合度的平局裁决：`ownElementFit` 与 `offElementWaste` 只统计候选面板中与自身主/副元素一致或不一致的元素增伤。这是因为饰品位元素主属性只影响自身、不进入团队传播，不能按主输出元素来偏好辅助装备。未实现显式阈值拐力的角色 `capRatio` 为 1。阈值定义与当前覆盖的角色见[角色特殊机制](../model/character-mechanics.md)。
+辅助的末端项是自身元素契合度的平局裁决：`ownElementFit` 与 `offElementWaste` 只统计候选面板中与自身主/副元素一致或不一致的元素增伤。这是因为饰品位元素主属性只影响自身、不进入团队传播，不能按主输出元素来偏好辅助装备。未实现显式阈值拐力的角色 `capRatio` 为 1。阈值定义见[属性与面板](../model/attributes.md#属性阈值与动态成长)，各角色的阈值见其角色页（入口：[角色目录](../model/character-mechanics.md#角色目录)）。
 
 这些权重用数量级编码了优先序，但不是对任意取值都成立的严格字典序；改动上限、贡献或充能量级时要重新评估权重。无论评分键是什么，`scorer.display` 返回 `total`，候选的 `teamScore` 始终是实际队伍总伤害，界面不会把编码键当作展示值。
 
@@ -188,8 +188,8 @@ solveTeam(dataset, requests, onProgress?, customRotation?)
 ### 份额如何推导
 
 1. 用 `normalizeRotation(party, notation)` 解析并规范化循环，只取规范化后的动作序列；语法错误、角色不支持、重复角色、切换/闪避冷却错误都会在搜索开始前抛出，不会静默回退。`^`、口径、停时窗和动态 buff 覆盖不参与份额计算。
-2. 用 `rotationDamageCombos(character)` 把动作映射到连招，并用 `rotationActionResources(actions, characters, grades)` 模拟原始三人的印记、业火、鬼手与超限资源；非原始角色没有专属资源规则，不会由模拟产生鬼手或超限组件。
-3. 每个动作的权重由三部分组成：当前技能等级下的连招基础倍率、该连招在当前定弦下已生效的 `gradeBonuses` 加成（加法档加到基础倍率上，`factorPercent` 档按乘算处理）、以及当前动作前持有印记已满足的 `kind: 'multiplier'` 条件倍率（优先取 upgraded 分支）。原始三人按资源模拟结果追加鬼手协同权重（源千代普攻第 3/4/5 段的鬼手复制体，按 `ghostCount / 该段复制体数` 缩放）和超限组件。
+2. 用 `rotationDamageCombos(character)` 把动作映射到连招，并用 `rotationActionResources(actions, characters, grades)` 模拟全部角色的印记、业火、鬼手与超限资源。
+3. 每个动作的权重由三部分组成：当前技能等级下的连招基础倍率、该连招在当前定弦下已生效的 `gradeBonuses` 加成（加法档加到基础倍率上，`factorPercent` 档按乘算处理）、以及当前动作前持有印记已满足的 `kind: 'multiplier'` 条件倍率（优先取 upgraded 分支）。资源模拟产生鬼手协同或超限时，按结果追加对应权重（例如源千代普攻第 3/4/5 段的鬼手复制体，按 `ghostCount / 该段复制体数` 缩放）和超限组件。
 4. 常规权重按 `category + basis` 聚合，按固定类别顺序（普攻、重击、星鸣技、星决技、星携技）和 `basis` 排序。`nominal` 等于所有常规权重的合计（循环内该成员的实际倍率合计，已含技能等级与定弦加成），常规 `share = 权重 / nominal`，合计为 1；元素占比按命中连招的实际元素权重混合归一。超限组件单独追加：`share = 0`、`basis = 'ATK'`、`overloadMarks = 超限次数`，评分时按 `40 × overloadMarks` 计入，和默认份额表的超限口径一致；`rotation.marks` 也写入该次数。
 5. 克隆的 `combos: []` 关闭了类别级 `gradeMultiplierFactor` 的重复施加：逐动作倍率已经包含定弦加成。`nominal` 是该成员在当前循环中的实际倍率合计，不等于默认份额表的 3000；界面“伤害构成”的说明也按循环内倍率合计展示。循环中未出场的成员没有常规权重，`nominal = 0` 且 `components` 为空，因而没有个人伤害份额（团队拐力仍按请求计算）。
 

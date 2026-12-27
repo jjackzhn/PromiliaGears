@@ -10,7 +10,7 @@
 | 想知道各个设置有什么作用 | [设置说明](guide/settings.md) |
 | 看不懂结果卡、技能明细或循环排轴 | [结果解读](guide/results.md) |
 | 想理解伤害如何计算、为什么这样假设 | [计算假设](model/assumptions.md) 与[伤害模型](model/damage.md) |
-| 想知道某个角色的特殊规则 | [角色机制](model/character-mechanics.md) |
+| 想查某个角色的动作、形态或资源规则 | [角色目录](model/character-mechanics.md#角色目录) |
 | 想确认某个数据字段或术语 | [数据结构](reference/data-schema.md) 与[术语表](reference/glossary.md) |
 | 想修改代码、求解器或界面 | [架构](development/architecture.md) 与 [AGENTS.md](../AGENTS.md) |
 | 想了解当前模型还不能做什么 | [已知限制](reference/limitations.md) |
@@ -29,7 +29,7 @@
 - [增益与触发](model/buffs.md)：增益标签、覆盖率、条件计入与团队传播。
 - [装备与套装](model/equipment.md)：装备范围、词条等级、套装与元素预筛。
 - [循环、评分与排序](model/scoring.md)：技能权重、队伍评分与循环排轴。
-- [角色特殊机制](model/character-mechanics.md)：无法由通用规则覆盖的角色规则。
+- [角色机制](model/character-mechanics.md)：角色目录、团队机制与排轴数据约定；各角色的动作时间轴、形态与倍率、资源与状态、团队拐力、限制与证据见对应角色页。
 
 ## 开发与维护
 

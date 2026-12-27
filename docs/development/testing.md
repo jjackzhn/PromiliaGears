@@ -109,12 +109,12 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 
 ## 循环排轴改动的验证
 
-循环排轴的动作帧数、允许窗、停时与冷却数据集中存放在 `src/model/rotationRoster.ts` 的 `ROTATION_ROSTER_DATA` 中；`rotationTimeline.ts` 只负责规范化、三口径布局与冷却校验，不得维护第二份动作表。原始三人（104001、199003、108002）的既有精确值不得因扩展角色而改动。修改时必须同时：
+循环排轴的动作帧数、允许窗、停时与冷却数据集中存放在 `src/model/rotationRoster.ts` 的 `ROTATION_ROSTER_DATA` 中；`rotationTimeline.ts` 只负责规范化、三口径布局与冷却校验，不得维护第二份动作表。`ROTATION_ROSTER_DATA` 中的既有帧值与动作配置不得改动。修改时必须同时：
 
 - 更新或新增 `rotationTimeline.test.ts` 的规范化、起始帧、总帧数、冷却/取消/停时或新机制断言；新增角色或改动回退逻辑时，保证 24 名角色的基础用例仍通过；
 - 评估 `rotationCombat.test.ts` 的总伤、破坏覆盖与资源断言，并解释变化；
 - 若改动影响自定义循环的倍率或资源推导，同步 `rotationScoring.test.ts` 的组件、份额、标记与非法表达式断言；
-- 更新[循环、评分与排序](../model/scoring.md)、[角色特殊机制](../model/character-mechanics.md)、[求解器设计](optimizer.md#自定义循环评分)与[已知限制](../reference/limitations.md)中的对应说明；
+- 更新[循环、评分与排序](../model/scoring.md)、[角色机制](../model/character-mechanics.md)（含相关角色页）、[求解器设计](optimizer.md#自定义循环评分)与[已知限制](../reference/limitations.md)中的对应说明；
 - 保持“未建模的能力不隐含计入”的边界（见[已知限制](../reference/limitations.md)）。
 
 时间轴断言按帧比较（整数），伤害断言通常比较 `Math.round` 后的整值或用 `toBeCloseTo`；不要在不必要时降低精度来“通过”。
@@ -139,7 +139,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 - 没有覆盖率门槛、快照测试或属性模糊测试；测试用例是按规则与边界案例挑选的样本。
 - 没有真实浏览器、可访问性树、拖拽、键盘焦点的自动化断言；界面仅人工验证。
 - 数据范围、部位名称、Lv11 手写数值等由数据测试锁定。数据更新后若某个测试失败，先判断是数据预期变化还是代码/测试过时，不要直接覆盖期望值。
-- 循环排轴的数据覆盖全部 24 名角色：原始三人保留经整理的逐帧动作、取消窗与硬编码资源；其余 21 名由数据表与技能文本推导（关键帧与伤害起始帧合并、6 条 allowAttack 取消、十八个自动派生形态（101007、108001 派生、107003 第三型/特殊第三型、101010、112001、199001/199002 派生重击/突刺、109001 追击、112002 第二型、111001 追击三段的帧/倍率为近似；101014 无木棺 r 的 315% 冰伤与 108003 闪电球、107001 绽放爆发、199008 法阵、107001 露米响应、108003 蓄电额外两箭为逐级缩放近似）、105 条印记事件审计），`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定事件账本、取消窗、形态切换、共享/隔离印记池、每种印记上限 5 与当行动溢出量等样本。数据推断值不代表已获游戏内实测验证，详细近似见[已知限制](../reference/limitations.md)。
+- 循环排轴的数据覆盖全部 24 名角色：动作、取消窗、停时、形态与资源分别由 `rotationRoster.ts`、`rotationActionData.ts`、`rotationFormData.ts`、`rotationExactFormData.ts`、`rotationMarkRules.ts` 等数据与资源模拟提供，各角色仍存在的近似见其角色页与[已知限制](../reference/limitations.md#循环排轴的近似)。`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定 105 条印记事件审计账本、取消窗、形态切换、共享/隔离印记池、每种印记上限 5 与当行动溢出量等样本。数据推断值不代表已获游戏内实测验证。
 - 自定义循环评分用例覆盖全部角色普攻倍率、循环权重推导、资源驱动超限、派生形态评分、混合编队求解与非法输入拒绝；没有对全部 24 名角色逐一做自定义循环求解或金值回归。
 - 文本推断型 buff 标签与手写团队增益以样本覆盖为主，特殊机制仍可能遗漏；遗漏应写入[已知限制](../reference/limitations.md)或补充用例。
 

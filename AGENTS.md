@@ -4,7 +4,7 @@
 
 ## 权威文档索引
 
-- 数值规则：`docs/model/assumptions.md`、`attributes.md`、`damage.md`、`buffs.md`、`equipment.md`、`scoring.md`、`character-mechanics.md`
+- 数值规则：`docs/model/assumptions.md`、`attributes.md`、`damage.md`、`buffs.md`、`equipment.md`、`scoring.md`、`character-mechanics.md`（角色目录与团队机制）与 `characters/<id>.md` 角色页
 - 实现与接口：`docs/development/architecture.md`、`optimizer.md`、`data-interface.md`、`testing.md`、`ui-conventions.md`
 - 文档维护：`docs/development/documentation-style.md`
 - 数据结构、术语、限制：`docs/reference/data-schema.md`、`glossary.md`、`limitations.md`
@@ -54,8 +54,8 @@ tools/        仓库辅助脚本（含文档检查）
 - 增益标签由 `src/model/buffTags.ts` 统一分类。黄色标签（条件 / 覆盖率 / 星决 / 失衡短时）在未选择时不得计入；`includeConditionalBuffs` 缺省保持旧 API 行为，`stable` 模式下强制不计。必须在 `stats`、`loadout`、`optimize`、`team` 所有相关入口一致执行。
 - 每个 `BuffOp` 的作用域必须明确：`selfApplied` 只向队友传播，`selfOnly` 只作用于本人，`mainOnly` 只作用于主控。修改团队结算时同步检查 `makeScorer`、`materializeSolution`、`solveTeam` 三条路径。
 - 求解器是启发式候选搜索，禁止宣称或暗示“数学全局最优”。Top-K、去重、四件套候选、性能约束见 `docs/development/optimizer.md`。
-- 循环排轴的 60fps 帧数据、`ready`、三口径、切换不打断、冷却、停时、印记/业火规则以 `docs/model/character-mechanics.md` 与 `docs/model/scoring.md` 为准。修改时间轴数据必须同步 `rotationTimeline.test.ts`、`rotationCombat.test.ts` 与相关文档。
-- 循环时间轴覆盖数据集全部角色：`rotationRoster.ts` 是 24 人动作数据的唯一来源，`rotationTimeline.ts` 只负责规范化与布局，不得退回硬编码三人。原始三人 104001/199003/108002 的既有精确值不得改动；其他角色的自动推导值、普攻实际分段（含夏儿 `10900202#P0` / `#P1` 的第 2、3 段）与缺失探询的机制必须在 `docs/reference/limitations.md` 如实列为近似。
+- 循环排轴的 60fps 帧数据、`ready`、三口径、切换不打断、冷却、停时、印记/业火规则以 `docs/model/character-mechanics.md`、`docs/model/scoring.md` 与各角色页 `docs/model/characters/<id>.md` 为准。修改时间轴数据必须同步 `rotationTimeline.test.ts`、`rotationCombat.test.ts` 与相关文档。
+- 循环时间轴覆盖数据集全部角色：`rotationRoster.ts` 是 24 人动作数据的唯一来源，`rotationTimeline.ts` 只负责规范化与布局。`rotationRoster.ts` 中既有的帧值与动作配置不得改动；各角色的近似帧值、普攻实际分段（含夏儿 `10900202#P0` / `#P1` 的第 2、3 段）与缺失探询的机制必须在 `docs/reference/limitations.md` 或角色页如实列为近似。
 - 自定义循环评分（`src/model/rotationScoring.ts`）在请求带 `TeamSolveRequest.customRotation` 时按规范化后的 full 动作序列推导各成员静态份额：逐动作倍率已含技能等级与定弦加成，因此评分用克隆 `Character` 的 `combos: []` 关闭类别级 `gradeMultiplierFactor`；超限/鬼手出自现有资源模拟。不得把动态 buff 覆盖、`^` 破坏窗口或停时混入排序权重，也不得让空表达式绕过默认 3000% 份额。`optimize` 的评分克隆（第五参 `scoreCharacter`）只用于 `scoreFast`/`damageOf`，技能明细与面板仍用原始角色。
 - 自定义循环是全局设置（App 根级 `customRotation`，不属于 `TeamSlotState`）；详细设置输入框 `#custom-rotation-input` 默认空，去空白后的表达式变化时清空 `teamResult`、逐槽 `result` 并标脏，求解时传输去空白后的表达式；`RotationTimelinePanel` 的 `initialNotation` 预填同一表达式。留空时沿用原份额表。
 - 不得在文档、注释或变量名中把建模假设、基于客户端表的推断写成已经过游戏内实测验证的结论；证据等级见 `docs/model/assumptions.md`。

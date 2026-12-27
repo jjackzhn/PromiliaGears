@@ -39,7 +39,7 @@ PromiliaGears 是《蓝色星原：旅谣》的免费配装求解工具。选择
 | --- | --- |
 | 首次完成配装、设置与结果解读 | [用户指南](docs/guide/quick-start.md) |
 | 伤害公式、属性、增益、装备与评分 | [数值模型](docs/model/assumptions.md) |
-| 角色特殊机制与循环排轴数据 | [角色机制](docs/model/character-mechanics.md) |
+| 角色机制、团队机制与循环排轴数据 | [角色目录](docs/model/character-mechanics.md#角色目录) |
 | 架构、求解器、数据接口与测试 | [开发维护](docs/development/architecture.md) |
 | 数据格式、术语与已知限制 | [参考资料](docs/reference/data-schema.md) |
 | 全部文档、阅读路径与分类约定 | [文档总览](docs/README.md) |

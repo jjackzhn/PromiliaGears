@@ -115,7 +115,7 @@
 - 控件是 `<label htmlFor="custom-rotation-input">自定义循环</label>` 与 `<textarea id="custom-rotation-input" className="custom-rotation-input" rows={2} spellCheck={false}>`；值绑定 App 根级 `customRotation`，不属于任何 `TeamSlotState`。初始为空；占位文案为“留空使用默认 3000% 名义倍率；例如 e|3ez|2eara|1raaaeszaaa”。
 - 输入框下方提示：“填写后，配装按该循环推导的每动作倍率分布评分；「试算自定义循环」弹窗会预填同一表达式。留空时沿用默认 3000% 名义循环。”
 - 每次输入变化调用 `updateCustomRotation`：写入 `customRotation`，清空 `teamResult`、把 `activeSolution` 置 0，并调用 `markDirty()`（置 `dirty`、关闭循环弹窗、取消在途 Worker）。它不重置任何槽位状态（包括 `forceFourPiece`、`includeConditionalBuffs` 与已选 key），也不清空各槽位已保存的 `result`。
-- 求解时发送 `customRotation.trim() || undefined`。非空表达式让 Worker 按规范化动作序列推导各成员的静态评分份额：每个动作按当前技能等级的基础倍率与当前定弦的逐动作加成计入，满足“动作前持有印记”的印记条件倍率一并计入，原始三人的鬼手复制体与超限按资源模拟追加。`nominal` 等于该成员在循环内的常规倍率合计（不是固定的 3000），常规组件按它归一；超限组件以 `share: 0` 与 `overloadMarks` 表示。动态 buff 覆盖、`^` 破坏窗口和停时不计入这份排序份额，只在弹窗重放时计算。留空或纯空白沿用默认 3000% 份额表。机制见[求解器设计](optimizer.md#自定义循环评分)。
+- 求解时发送 `customRotation.trim() || undefined`。非空表达式让 Worker 按规范化动作序列推导各成员的静态评分份额：每个动作按当前技能等级的基础倍率与当前定弦的逐动作加成计入，满足“动作前持有印记”的印记条件倍率一并计入，资源模拟产生的鬼手复制体（如源千代普攻的鬼手协同）与超限按动作追加。`nominal` 等于该成员在循环内的常规倍率合计（不是固定的 3000），常规组件按它归一；超限组件以 `share: 0` 与 `overloadMarks` 表示。动态 buff 覆盖、`^` 破坏窗口和停时不计入这份排序份额，只在弹窗重放时计算。留空或纯空白沿用默认 3000% 份额表。机制见[求解器设计](optimizer.md#自定义循环评分)。
 - 表达式非法（语法错误、不存在的段号、角色不支持、重复角色、切换或闪避冷却不足等）时 Worker 返回错误，消息显示在解算按钮下的 `.error-note`，不会回退默认份额继续求解。此时 `teamResult` 已清空；若各槽位仍保留上一条 `result`，结果区可能在“参数已变更”横幅下继续显示该槽位回退卡。
 
 ### 强制四件套
@@ -227,12 +227,12 @@ tooltip 的“有效 buff”按 `scope: base` 在前、`scope: full` 在后显�
 - 入口仅有一个：每张队伍方案卡标题栏的“试算自定义循环”按钮。点击把 `rotationSolution` 设为该卡片序号；弹窗默认不渲染。按钮只在队伍方案卡上传入，空状态与单角色回退视图没有入口。
 - 弹窗使用 `.rotation-modal-backdrop` + `.rotation-modal` 覆盖层（`role="dialog"`、`aria-modal="true"`、标题 id 为 `rotation-title`），`z-index: 120`；打开时 `document.body.style.overflow = 'hidden'`，关闭后恢复。
 - 关闭方式：右上角“关闭”按钮、按 `Escape`、点击遮罩空白处（`mousedown` 目标等于遮罩本身）。没有全屏焦点陷阱。以方案序号作为 `key`，切换方案会重新挂载并重置弹窗状态。
-- 标题区显示“ROTATION / 循环排轴”、当前方案的编队顺序（`1 角色名 2 角色名 …`）与关闭按钮。引导段说明 `a/z/e/r/x/s`、`|数字`、`^`、段号、自动星携技、切换冷却（24 帧）、闪避（最多连续 3 次、用尽后 1 秒），并写明当前支持数据集全部 24 名角色、缺少专属派生/资源规则的角色按基础动作结算。
+- 标题区显示“ROTATION / 循环排轴”、当前方案的编队顺序（`1 角色名 2 角色名 …`）与关闭按钮。引导段说明 `a/z/e/r/x/s`、`|数字`、`^`、段号、自动星携技、切换冷却（24 帧）、闪避（最多连续 3 次、用尽后 1 秒），并写明当前支持数据集全部 24 名角色、已接入的派生形态与资源规则按各自数据结算。
 - 局部状态初始为：输入为 `initialNotation`、未计算、无错误、口径为 `full`。父组件传入 `initialNotation={customRotation.trim()}`：全局“自定义循环”为空时输入为空，非空时预填同一表达式；它只是预填输入，不会自动计算，也不改变求解排序。输入框 `aria-label="循环表达式"`，占位文案“例如 e|3ez|2eara|1raaaeszaaa”；提交按钮“计算循环”。空输入提交报“请输入循环表达式”并清空已有结果；其他解析/校验错误显示在 `role="alert"` 的 `.rotation-error` 中。计算后若编辑输入使规范化 key 变化，当前结果隐藏，需再次点击计算。未知角色 id 报“循环排轴暂不支持该角色（<id>）”；同一编队重复角色、切换/闪避冷却不足与不存在的段号也通过同一错误区提示。
 - 口径是三个按钮（`.rotation-mode`，`aria-pressed`）：`① 不额外取消`（默认）、`② 允许技能取消`、`③ 允许闪避取消`。切换口径只切换显示 `result.modes[mode]` 的已有结果，不重新模拟；三个动作列表在计算时已全部生成。
 - 计算成功后显示：规范化输出；“循环总时长”（wall 秒/帧，若 `pausedFrames > 0` 追加“停时 N 帧 · 游戏计时 Xs”）、“循环总伤”（`Math.round(totalDamage).toLocaleString('zh-CN')`）、“架势破坏窗口”（段数或“未破坏”，并显示“游戏计时 11 秒 · wall 最长 X 秒”）。
 - 结果表列为 `# / 动作 / 时间（帧 / 秒） / 印记 / 伤害`。动作单元格显示 `角色 · 动作` 与标签：自动 x、a→z、切换不打断、快速重击、停时 N 帧（按动作内停时之和）；动作备注以小字列在下方。时间单元格显示起止帧与有效帧、起止秒与有效秒，被提前取消时显示“提前 N 帧”；破坏覆盖大于 0 时显示“破坏覆盖 xx%”（按段倍率加权，保留到所需的小数位）。仅部分覆盖的动作在下方渲染 `.rotation-segments` 简化分段表达式（占满时间单元格宽度）：`伤害段：` 前缀 + 与结果页「技能倍率」行同风格的百分比项，连续的同倍率且同命中帧命中折叠为 `.rotation-hit-count` 的 `×N`（命中帧不同则不合列），用 ` + ` 连接；每项是 `.rotation-segment` 文本 span（非胶囊标签），带 `title`（段号、倍率、帧、覆盖状态）与 `data-covered`，`.is-covered` 紫色表示覆盖，`.is-uncovered` 灰色表示未覆盖。全部覆盖或未覆盖时不显示段列表。“印记”列用 `.character-element.rotation-mark-badge`（与角色选框相同的彩色元素圆标 + 字）加 `.rotation-mark-count`：无变化显示数字，变化显示 `before→after`，没有则“—”；任一印记获得量超过上限 5 时在当行追加 `.rotation-mark-overflow`“溢出 N”。伤害列为取整后的本地化数字。
-- 结果脚注说明三口径的“自然可接续点”、破坏标记与伤害 ×1.5、印记/鬼手/超限的计入，以及停时只暂停 buff 与破坏计时、不影响冷却。更细的机制与限制见[循环、评分与排序](../model/scoring.md)、[角色特殊机制](../model/character-mechanics.md)与[已知限制](../reference/limitations.md)。
+- 结果脚注说明三口径的“自然可接续点”、破坏标记与伤害 ×1.5、印记/鬼手/超限的计入，以及停时只暂停 buff 与破坏计时、不影响冷却。更细的机制与限制见[循环、评分与排序](../model/scoring.md)、[角色机制](../model/character-mechanics.md)与[已知限制](../reference/limitations.md)。
 
 ## 可访问性与语义
 

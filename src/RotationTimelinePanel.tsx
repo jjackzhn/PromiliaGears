@@ -301,7 +301,7 @@ export default function RotationTimelinePanel({
           <code>a3</code>/<code>z3</code> 可指定段数。星携技在冷却就绪时按入场/离场规范自动插入。
           切换有 24 帧冷却；闪避最多连续 3 次，用尽后 1 秒冷却，超出会报错。
           计算时按实际动作序列重算“可永续”和“条件”buff 的触发与覆盖，并应用本方案的配装。
-          当前支持数据集中全部 24 名角色；缺少专属派生/资源规则的角色按基础动作结算。
+          当前支持数据集中全部 24 名角色；已接入的派生形态与资源规则按各自数据结算。
         </p>
         <div className="rotation-input-row">
           <textarea
