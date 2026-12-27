@@ -138,7 +138,7 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   ghostDamage: number
   /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
   overloadDamage: number
-  /** Triggered state damage (currently 101003 焰火 detonation) included in `damage`. */
+  /** Triggered state damage (101003 焰火 detonation / 101014 no-coffin r ice) included in `damage`. */
   stateDamage: number
 }
 
@@ -1377,6 +1377,28 @@ function prepareDamageCombos(
       }
     }
   }
+  // 101014 兰香子：r 在「场上没有木棺」时额外造成 315% 冰伤（无独立 combo，
+  // 按星决技 344% 逐级比例缩放；一次命中）。
+  if (character.id === '101014') {
+    const base = combos.find((entry) => entry.id === '101014-星决技-10101413')
+    if (base) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (baseLv12 > 0) {
+        const scaled: CharacterCombo = {
+          ...base,
+          id: '101014-r-second-ice',
+          name: '无木棺·星决追加冰伤（近似缩放）',
+          multipliers: base.multipliers.map(
+            (value) => Math.round(((value * 315) / baseLv12) * 100) / 100,
+          ),
+          hitCount: 1,
+          note: '315% 冰伤文本按星决技 344% 逐级比例缩放，属近似',
+        }
+        delete scaled.hitParts
+        forms['101014-r-second-ice'] = scaled
+      }
+    }
+  }
   return {
     normal,
     heavy,
@@ -1569,6 +1591,26 @@ function actionDamage(
       )
       stateDamage = fireworkResult.baseDamage
     }
+  } else if (
+    character.id === '101014' &&
+    action.kind === 'r' &&
+    (resource.states?.['101014-r-direct'] ?? 0) > 0
+  ) {
+    const ice = damageCombos.forms?.['101014-r-second-ice']
+    if (ice) {
+      const iceResult = comboDamage(
+        raw,
+        character,
+        level,
+        ice,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage = iceResult.baseDamage
+    }
   }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
@@ -1630,7 +1672,13 @@ export function computeRotationCombat(
       if (resource.ghostCount > 0) {
         notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
       }
-      if (stateDamage > 0) notes.push('焰火引爆（5×32%）')
+      if (stateDamage > 0) {
+        notes.push(
+          context.characters[action.slotIndex].id === '101014'
+            ? '无木棺·星决追加冰伤（315%）'
+            : '焰火引爆（5×32%）',
+        )
+      }
       if (resource.overloadCount > 0) {
         const parts =
           (resource.overloads ?? []).filter((entry) => entry.count > 0).length > 0

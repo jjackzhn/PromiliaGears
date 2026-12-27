@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 47,
-    "not_modeled": 24,
+    "modeled_approx": 48,
+    "not_modeled": 23,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -1168,7 +1168,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101014-r-second-ice",
       "name": "r 无木棺时直接第二型 + 315% 冰伤",
       "category": "skill_extra_damage",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 315.0,
       "hitCount": null,
@@ -1179,7 +1179,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10101413"
       ],
       "controlConfidence": "low",
-      "gap": "条件分支（有/无木棺）未建模；315% 无独立 combo"
+      "gap": "无木棺时 r 额外造成 315% 冰伤：按 101014-星决技-10101413 的 344% 逐级缩放、hitCount 1（近似）；木棺存在时 r 只升至第三型，无追加冰伤；木棺召唤物本体伤害未建模。"
     }
   ],
   "102001": [

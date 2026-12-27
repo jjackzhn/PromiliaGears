@@ -518,8 +518,12 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       action: 'r',
       apply: (ctx) => {
         ctx.gain('暗', 2)
-        if (ctx.count('木棺等级') <= 0) placeCoffin(ctx, 2)
-        else ctx.setCount('木棺等级', 3)
+        if (ctx.count('木棺等级') <= 0) {
+          ctx.setTimer('101014-r-direct', 1 / 60)
+          placeCoffin(ctx, 2)
+        } else {
+          ctx.setCount('木棺等级', 3)
+        }
       },
     },
   ],

@@ -550,6 +550,17 @@ describe('rotation combat', () => {
     expect(frantaChase[2].damage).toBeGreaterThan(frantaChase[1].damage)
     expect(frantaChase[3].damage).toBeGreaterThan(frantaChase[2].damage)
 
+    // 101014 兰香子: r without a live coffin adds 315% ice damage; after e the
+    // coffin already exists so r only upgrades it and adds no ice hit.
+    const lanR = computeRotationCombat(dataset, membersOf('101014'), 'r')
+      .modes.full.actions[0]
+    expect(lanR.stateDamage).toBeGreaterThan(0)
+    expect(lanR.states?.['木棺']).toBeGreaterThan(0)
+    expect(lanR.notes).toContain('无木棺·星决追加冰伤（315%）')
+    const lanER = computeRotationCombat(dataset, membersOf('101014'), 'e r')
+      .modes.full.actions[1]
+    expect(lanER.stateDamage).toBe(0)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

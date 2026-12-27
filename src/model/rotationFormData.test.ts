@@ -16,8 +16,8 @@ describe('rotation form audit data', () => {
     expect(ROTATION_FORM_AUDIT_SUMMARY.forms).toBe(296)
     expect(ROTATION_FORM_AUDIT_SUMMARY.counts).toMatchObject({
       modeled: 98,
-      modeled_approx: 47,
-      not_modeled: 24,
+      modeled_approx: 48,
+      not_modeled: 23,
       manual_only: 127,
     })
     expect(ROTATION_FORM_AUDIT_SUMMARY.unusedCombos).toEqual(['101003-heavy', '103002-normal-enhanced'])
