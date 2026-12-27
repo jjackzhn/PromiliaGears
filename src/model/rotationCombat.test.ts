@@ -576,10 +576,18 @@ describe('rotation combat', () => {
       membersOf('107001'),
       'a1 a2 a3 a1 a2 a3 z z z',
     ).modes.full.actions
-    expect(xifuliya[6].stateDamage).toBe(0)
-    expect(xifuliya[7].stateDamage).toBe(0)
+    // Every heavy also carries Lumi's 53% response (stateDamage > 0); the
+    // extra 168% bloom note only appears when the 4th stack is cleared.
+    expect(xifuliya[6].notes).not.toContain('绽放爆发（168% 木伤）')
+    expect(xifuliya[7].notes).not.toContain('绽放爆发（168% 木伤）')
     expect(xifuliya[8].stateDamage).toBeGreaterThan(0)
     expect(xifuliya[8].notes).toContain('绽放爆发（168% 木伤）')
+    expect(xifuliya[8].notes).toContain('露米·重击响应（53%）')
+    expect(xifuliya[8].stateDamage).toBeGreaterThan(xifuliya[7].stateDamage)
+    const xifuliyaE = computeRotationCombat(dataset, membersOf('107001'), 'e')
+      .modes.full.actions[0]
+    expect(xifuliyaE.stateDamage).toBeGreaterThan(0)
+    expect(xifuliyaE.notes).toContain('露米·星鸣技响应（252%）')
 
     // 199008 枫糖: r creates a 10 s array (10 × 20% light) counted as one
     // synthetic state damage bundle on the r action.

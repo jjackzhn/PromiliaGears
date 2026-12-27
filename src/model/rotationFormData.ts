@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 52,
-    "not_modeled": 19,
+    "modeled_approx": 54,
+    "not_modeled": 17,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -2055,7 +2055,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "107001-lumi-heavy",
       "name": "露米响应重击 53%",
       "category": "summon",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 53.0,
       "hitCount": null,
@@ -2064,13 +2064,13 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "derivedFrom": "107001-heavy",
       "controlCandidates": [],
       "controlConfidence": "unknown",
-      "gap": "露米响应重击未建模"
+      "gap": "重击时露米响应造成 53% 风伤（按基础重击 100.8% 逐级缩放近似、1 hit），计入当次 z 的 stateDamage。"
     },
     {
       "id": "107001-lumi-e",
       "name": "露米响应星鸣技 252%",
       "category": "summon",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 252.0,
       "hitCount": null,
@@ -2079,7 +2079,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "derivedFrom": "107001-星鸣技-10700112",
       "controlCandidates": [],
       "controlConfidence": "unknown",
-      "gap": "露米响应 e 未建模"
+      "gap": "星鸣技时露米响应造成 252% 风伤（按星鸣技 combo 325.5% 逐级缩放近似、1 hit），计入当次 e 的 stateDamage。"
     },
     {
       "id": "107001-bloom-burst",

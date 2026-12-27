@@ -1421,6 +1421,31 @@ function prepareDamageCombos(
       }
     }
   }
+  // 107001 西芙莉雅：露米响应重击（53% 风）与响应星鸣技（252% 风）的
+  // 额外伤害；无独立 combo，分别按对应基础连招逐级缩放、1 hit 近似。
+  if (character.id === '107001') {
+    for (const [id, baseId, lv12, name] of [
+      ['107001-lumi-heavy', '107001-heavy', 53, '露米·重击响应（近似缩放）'],
+      ['107001-lumi-e', '107001-星鸣技-10700112', 252, '露米·星鸣技响应（近似缩放）'],
+    ] as const) {
+      const base = combos.find((entry) => entry.id === baseId)
+      if (!base) continue
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (!(baseLv12 > 0)) continue
+      const scaled: CharacterCombo = {
+        ...base,
+        id,
+        name,
+        multipliers: base.multipliers.map(
+          (value) => Math.round(((value * lv12) / baseLv12) * 100) / 100,
+        ),
+        hitCount: 1,
+        note: `${lv12}% 露米响应文本按对应连招逐级比例缩放，属近似`,
+      }
+      delete scaled.hitParts
+      forms[id] = scaled
+    }
+  }
   // 108003 米蒂：重击蓄力二段/三段命中时生成闪电球，额外 6×16.8% /
   // 12×16.8% 雷伤（无独立 combo；按基础重击 294% 逐级比例缩放）。
   if (character.id === '108003') {
@@ -1741,6 +1766,27 @@ function actionDamage(
     }
   }
 
+  if (character.id === '107001' && (action.kind === 'z' || action.kind === 'e')) {
+    const lumi =
+      damageCombos.forms?.[
+        action.kind === 'z' ? '107001-lumi-heavy' : '107001-lumi-e'
+      ]
+    if (lumi) {
+      const lumiResult = comboDamage(
+        raw,
+        character,
+        level,
+        lumi,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage += lumiResult.baseDamage
+    }
+  }
+
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
   return {
     damage: (mainDamage + ghostDamage + overloadDamage + stateDamage) * breakMultiplier,
@@ -1802,17 +1848,26 @@ export function computeRotationCombat(
       }
       if (stateDamage > 0) {
         const sourceId = context.characters[action.slotIndex].id
-        notes.push(
-          sourceId === '101014'
-            ? '无木棺·星决追加冰伤（315%）'
-            : sourceId === '108003'
-              ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
-              : sourceId === '107001'
-                ? '绽放爆发（168% 木伤）'
+        if (sourceId === '107001') {
+          if (
+            action.kind === 'z' &&
+            (resource.states?.['107001-bloom-burst'] ?? 0) > 0
+          ) {
+            notes.push('绽放爆发（168% 木伤）')
+          }
+          if (action.kind === 'z') notes.push('露米·重击响应（53%）')
+          if (action.kind === 'e') notes.push('露米·星鸣技响应（252%）')
+        } else {
+          notes.push(
+            sourceId === '101014'
+              ? '无木棺·星决追加冰伤（315%）'
+              : sourceId === '108003'
+                ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
                 : sourceId === '199008'
                   ? '法阵（10×20% 光伤）'
                   : '焰火引爆（5×32%）',
-        )
+          )
+        }
       }
       if (resource.overloadCount > 0) {
         const parts =
