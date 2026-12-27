@@ -768,6 +768,22 @@ describe('rotation timeline', () => {
         id,
       ).toMatchObject({ kind: 'a', stage: 3 })
     }
+
+    // 109001 末音: after x a bare a is the 265% chase, and the next bare a
+    // is forced to a4. The e-window chase is not modelled.
+    const mo = normalizeRotation(['109001'], 'x a')
+    expect(mo.actions[1]).toMatchObject({
+      kind: 'a',
+      form: '109001-chase',
+      control: '10900143',
+      duration: 230,
+      lastHit: 24,
+      ready: 55,
+    })
+    expect(normalizeRotation(['109001'], 'x a a').actions[2]).toMatchObject({
+      kind: 'a',
+      stage: 4,
+    })
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

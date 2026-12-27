@@ -421,7 +421,9 @@ describe('109001 — 璀璨 gate, e cost and per-element r', () => {
   it('r consumes up to 2 雷 and 2 风, one overload per element with all its marks', () => {
     const { actions, resources } = partyResources(
       ['111001', '109001'],
-      'e |2 a1 a2 a3 a4 a5 r',
+      // After the switch 109001's auto x would turn a bare a into chase;
+      // put a z first so the following a1..a5 stay the normal chain.
+      'e |2 z a1 a2 a3 a4 a5 r',
       [6, 0],
       { sharedMarks: true },
     )
@@ -436,6 +438,13 @@ describe('109001 — 璀璨 gate, e cost and per-element r', () => {
 
     const partial = resourcesFor('109001', 'a1 a2 a3 a4 a5 r', 0)[5]
     expect(partial.overloads).toEqual([{ element: '雷', count: 1, marks: 1 }])
+  })
+
+  it('the x → a chase grants 璀璨 for 8 seconds', () => {
+    const r = resourcesFor('109001', 'x a', 0)
+    expect(r[0].overloads).toEqual([])
+    expect(r[1].states?.['璀璨']).toBe(480)
+    expect(r[1].overloads).toEqual([])
   })
 })
 

@@ -2029,8 +2029,27 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 61,
       },
     },
-  },
-  109002: {
+    forms: [
+      {
+        id: "109001-chase",
+        name: "派生追击（x 后 a，近似）",
+        kind: "a",
+        comboId: "109001-chase",
+        stages: [
+          {
+            control: "10900143",
+            duration: 230,
+            lastHit: 24,
+            ready: 55,
+          },
+        ],
+        when: { after: ["x"] },
+        nextNormalStage: 4,
+        evidence:
+          "10900121 P0 f108+37 bridge -> 10900143; 230f / 6 hit events max 24 / all-5 at 55; 265% text scaled from normal combo 1188.6% (synthetic, approx); next bare a forces a4; the e/window trigger (f40+37) is not modelled because it would reinterpret normal a after e",
+      },
+    ],
+  },  109002: {
     id: "109002",
     name: "夏儿",
     normal: [

@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 40,
-    "not_modeled": 29,
+    "modeled_approx": 41,
+    "not_modeled": 28,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3418,7 +3418,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "109001-chase",
       "name": "派生追击 265%",
       "category": "derived_chase",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 265.0,
       "hitCount": null,
@@ -3429,7 +3429,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10900143"
       ],
       "controlConfidence": "high",
-      "gap": "追击 265% + 璀璨 8s 未建模；e/x 后按攻击键的追击窗口未建模；e 可充能 2 次 未建模"
+      "gap": "x 后 a 使用 10900143（230/24/55，6 命中）；265% 文本对普攻 1188.6% 逐级等比缩放（近似）；追击后裸 a 强制到 a4；e 施放中按攻击的追击未建模（避免把普通 e→a 序列重解释）。"
     },
     {
       "id": "109001-chase-to-a4",

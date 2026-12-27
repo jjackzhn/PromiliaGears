@@ -747,6 +747,11 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
         if (count > 0) ctx.overload('雷', count, count)
       },
     },
+    {
+      action: 'a',
+      form: '109001-chase',
+      apply: (ctx) => ctx.setTimer('璀璨', 8),
+    },
   ],
   '109002': [
     { action: ['e', 'r'], apply: (ctx) => ctx.setTimer('勇毅', 8) },

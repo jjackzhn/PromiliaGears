@@ -1300,6 +1300,12 @@ function prepareDamageCombos(
       hitCount: 2,
       name: '突刺（近似缩放）',
     },
+    '109001-chase': {
+      baseId: '109001-normal',
+      lv12: 265,
+      hitCount: 6,
+      name: '派生追击（近似缩放）',
+    },
   }
   for (const [formId, spec] of Object.entries(scaledForms)) {
     if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {

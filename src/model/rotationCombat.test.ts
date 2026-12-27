@@ -482,6 +482,21 @@ describe('rotation combat', () => {
       expect(thrust.damage).toBeGreaterThan(0)
     }
 
+    // 109001 末音: x → a is the synthetic 265% chase (scaled from the
+    // 1188.6% normal combo) with 230/24/55 timing.
+    const moChase = computeRotationCombat(dataset, membersOf('109001'), 'x a')
+      .modes.full.actions[1]
+    expect(moChase).toMatchObject({
+      kind: 'a',
+      form: '109001-chase',
+      control: '10900143',
+      duration: 230,
+      lastHit: 24,
+      ready: 55,
+    })
+    expect(comboOf('109001', moChase)).toBe('109001-chase')
+    expect(moChase.damage).toBeGreaterThan(0)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]
