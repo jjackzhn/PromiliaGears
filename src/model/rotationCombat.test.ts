@@ -430,6 +430,31 @@ describe('rotation combat', () => {
     expect(xiaoyuSpecial.damage).toBeGreaterThan(xiaoyuBase.damage)
     expect(xiaoyuEnhanced.damage).toBeGreaterThan(xiaoyuSpecial.damage)
 
+    // 112001 姬瑟贝露: e → z uses heavy type2 (410% scaled), r → z uses
+    // type3 (609% scaled), both from the 128.1% base heavy.
+    const jiseType2 = computeRotationCombat(dataset, membersOf('112001'), 'e z')
+      .modes.full.actions[1]
+    expect(jiseType2).toMatchObject({
+      form: '112001-heavy-type2',
+      control: '11200141#P1',
+      duration: 265,
+    })
+    expect(comboOf('112001', jiseType2)).toBe('112001-heavy-type2')
+    const jiseType3 = computeRotationCombat(dataset, membersOf('112001'), 'r z')
+      .modes.full.actions[1]
+    expect(jiseType3).toMatchObject({
+      form: '112001-heavy-type3',
+      control: '11200141#P3',
+      duration: 258,
+    })
+    expect(comboOf('112001', jiseType3)).toBe('112001-heavy-type3')
+    const jiseBase = computeRotationCombat(dataset, membersOf('112001'), 'z')
+      .modes.full.actions[0]
+    expect(jiseType2.damage).toBeGreaterThan(jiseBase.damage)
+    // type2 here also includes the overload from e's marks; compare the
+    // type3 hit against the much smaller base heavy instead.
+    expect(jiseType3.damage).toBeGreaterThan(jiseBase.damage * 3)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

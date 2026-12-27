@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 79, partial: 11, unmodelled: 4, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 81, partial: 9, unmodelled: 4, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -458,19 +458,19 @@ describe('112001 — single-element choices and per-mark overloads', () => {
     expect(mark(two[2], '暗')).toMatchObject({ before: 2, after: 2 })
   })
 
-  it('keeps the ready z2/z3 rules working for future heavy stages', () => {
-    const z2 = patchActions('112001', 'e z', (actions) =>
-      actions.map((action, index) => (index === 1 ? { ...action, stage: 2 } : action)),
-    )
+  it('spends marks in the derived second and third heavy forms', () => {
+    const z2 = resourcesFor('112001', 'e z', 6)
     expect(z2[1].overloads).toEqual([{ element: '雷', count: 1, marks: 1 }])
     expect(mark(z2[1], '雷')).toMatchObject({ before: 1, after: 0 })
     expect(mark(z2[1], '暗')).toMatchObject({ before: 1, after: 1 })
 
-    const z3 = patchActions('112001', 'e e z', (actions) =>
-      actions.map((action, index) => (index === 2 ? { ...action, stage: 3 } : action)),
-    )
+    // e e r spends the 2 雷 on r, leaving 2 暗; r → z is the third form and
+    // consumes both 暗 marks in one overload.
+    const z3 = resourcesFor('112001', 'e e r z', 6)
     expect(z3[2].overloads).toEqual([{ element: '雷', count: 2, marks: 2 }])
-    expect(mark(z3[2], '暗')).toMatchObject({ before: 2, after: 2 })
+    expect(z3[3].overloads).toEqual([{ element: '暗', count: 2, marks: 2 }])
+    expect(z3[3].overloadCount).toBe(2)
+    expect(mark(z3[3], '暗')).toMatchObject({ before: 2, after: 0 })
   })
 })
 

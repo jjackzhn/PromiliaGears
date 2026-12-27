@@ -777,16 +777,16 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       },
     },
     {
-      action: 'z2',
+      action: 'z',
+      form: '112001-heavy-type2',
       apply: (ctx) => {
-        // 重击第二型: one mark of either element.  Not reachable in the
-        // current roster (only z1 exists) but kept ready for future forms.
         const spent = spendFirst(ctx, ['雷', '暗'], 1)
         if (spent) overloadPerMark(ctx, [spent])
       },
     },
     {
-      action: 'z3',
+      action: 'z',
+      form: '112001-heavy-type3',
       apply: (ctx) => {
         const spent = spendFirst(ctx, ['雷', '暗'], 2)
         if (spent) overloadPerMark(ctx, [spent])
@@ -1039,8 +1039,8 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   ],
   112001: [
     { id: '112001-M1', op: 'gain', action: 'e', elements: ['雷', '暗'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '112001-M2', op: 'spend', action: 'z2', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'partial', reason: "z2 规则已实现（1 雷/暗 → 1 次超限）；当前名册只有 z1" },
-    { id: '112001-M3', op: 'spend', action: 'z3', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, status: 'partial', reason: "z3 规则已实现（至多 2 枚单元素）；当前名册只有 z1" },
+    { id: '112001-M2', op: 'spend', action: 'z', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "重击第二型（a2/a3/e/x 后 z → 112001-heavy-type2，P1 近似）耗 1 雷/暗 → 1 次超限" },
+    { id: '112001-M3', op: 'spend', action: 'z', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, status: 'modelled', reason: "重击第三型（a4/a5/r 后 z → 112001-heavy-type3，P3 近似）耗至多 2 枚单元素 → 对应超限" },
     { id: '112001-M4', op: 'spend', action: 'r', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, status: 'modelled' },
   ],
   112002: [

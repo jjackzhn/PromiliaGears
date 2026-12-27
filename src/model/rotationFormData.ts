@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 34,
-    "not_modeled": 35,
+    "modeled_approx": 36,
+    "not_modeled": 33,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -3997,7 +3997,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "112001-heavy-type2",
       "name": "重击·第二型（满蓄 410% / 提前释放 101%）",
       "category": "heavy_type2",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 410.0,
       "hitCount": null,
@@ -4009,13 +4009,13 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "11200141"
       ],
       "controlConfidence": "high",
-      "gap": "重击第二型 410/101 无 combo；a2/a3 后窗口与蓄力/提前释放分支未建模"
+      "gap": "自动派生：a2/a3/e/x 后 z 使用 11200141 P1（265/58/76，10 命中）；410% 文本对基础重击 128.1% 逐级等比缩放（近似）；提前释放 101% 未建模。"
     },
     {
       "id": "112001-heavy-type3",
       "name": "重击·第三型（满蓄 609% / 提前释放 126%）",
       "category": "heavy_type3",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 609.0,
       "hitCount": null,
@@ -4027,7 +4027,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "11200141"
       ],
       "controlConfidence": "high",
-      "gap": "重击第三型 609/126 无 combo；r / 完美招架 后窗口未建模"
+      "gap": "自动派生：a4/a5/r 后 z 使用 11200141 P3（258/47/74，8 命中）；609% 文本对基础重击 128.1% 逐级等比缩放（近似）；提前释放 126% 未建模。"
     }
   ],
   "112002": [

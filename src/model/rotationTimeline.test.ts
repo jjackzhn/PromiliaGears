@@ -713,6 +713,29 @@ describe('rotation timeline', () => {
       kind: 'a',
       stage: 3,
     })
+
+    // 112001 姬瑟贝露: after a2/a3/e/x → heavy type2; after a4/a5/r →
+    // heavy type3 (P1 / P3 timing approximations).
+    const jise = normalizeRotation(['112001'], 'e z')
+    expect(jise.actions[1]).toMatchObject({
+      form: '112001-heavy-type2',
+      control: '11200141#P1',
+      duration: 265,
+      lastHit: 58,
+      ready: 76,
+      switchSafe: true,
+    })
+    expect(normalizeRotation(['112001'], 'r z').actions[1]).toMatchObject({
+      form: '112001-heavy-type3',
+      control: '11200141#P3',
+      duration: 258,
+      lastHit: 47,
+      ready: 74,
+    })
+    expect(normalizeRotation(['112001'], 'a1 a2 a3 a4 z').actions[4]).toMatchObject({
+      form: '112001-heavy-type3',
+    })
+    expect(normalizeRotation(['112001'], 'z').actions[0].form).toBeUndefined()
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

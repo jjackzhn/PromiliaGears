@@ -2437,6 +2437,44 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 85,
       },
     },
+    forms: [
+      {
+        id: "112001-heavy-type2",
+        name: "重击·第二型（a2/a3/e/x 后，P1 近似）",
+        kind: "z",
+        comboId: "112001-heavy-type2",
+        stages: [
+          {
+            control: "11200141#P1",
+            duration: 265,
+            lastHit: 58,
+            ready: 76,
+            switchSafe: true,
+          },
+        ],
+        when: { after: ["a2", "a3", "e", "x"] },
+        evidence:
+          "11200110 P1/P2 bridge -> 11200141 P0/P1; P1 265f / 10 hit events max 58 / all-5 at 76; 410% max-charge text scaled from base heavy 128.1% (synthetic, approx; early release 101% not modelled)",
+      },
+      {
+        id: "112001-heavy-type3",
+        name: "重击·第三型（a4/a5/r 后，P3 近似）",
+        kind: "z",
+        comboId: "112001-heavy-type3",
+        stages: [
+          {
+            control: "11200141#P3",
+            duration: 258,
+            lastHit: 47,
+            ready: 74,
+            switchSafe: true,
+          },
+        ],
+        when: { after: ["a4", "a5", "r"] },
+        evidence:
+          "11200110 P3/P4 bridge -> 11200141 P2/P3; P3 258f / 8 hit events max 47 / all-5 at 74; 609% max-charge text scaled from base heavy 128.1% (synthetic, approx; early release 126% not modelled)",
+      },
+    ],
   },
   112002: {
     id: "112002",
