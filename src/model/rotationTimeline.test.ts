@@ -484,4 +484,121 @@ describe('rotation timeline', () => {
       }
     }
   }, 120_000)
+
+  it('auto-selects modelable derived heavy forms from the action sequence', () => {
+    // 101008 佩佩: e / r grant 阴阳聚气 for 15 s (900 game frames). The next
+    // z becomes the aggregated four-stage enhanced heavy and keeps the normal
+    // attack stage counter.
+    const pepe = normalizeRotation(['101008'], 'e z')
+    expect(pepe.normalized).toBe('e z')
+    expect(pepe.actions[1]).toMatchObject({
+      kind: 'z',
+      stage: 1,
+      form: '101008-heavy-enhanced',
+      control: '10100843#P0-P3',
+      duration: 556,
+      lastHit: 317,
+      ready: 321,
+      switchSafe: true,
+    })
+    expect(pepe.notes.join('\n')).toContain('强化重击')
+
+    const pepeChain = normalizeRotation(['101008'], 'e a1 a2 z a3')
+    expect(
+      pepeChain.actions.map((action) => [action.kind, action.stage, action.form]),
+    ).toEqual([
+      ['e', undefined, undefined],
+      ['a', 1, undefined],
+      ['a', 2, undefined],
+      ['z', 1, '101008-heavy-enhanced'],
+      ['a', 3, undefined],
+    ])
+
+    // 24 bare normals advance the game clock from e.ready (100) past the
+    // 15 s window; the next z falls back to the base heavy.
+    const pepeExpired = normalizeRotation(['101008'], `e ${'a '.repeat(24)}z`)
+    expect(pepeExpired.actions.at(-1)).toMatchObject({
+      kind: 'z',
+      control: '10100810',
+      duration: 203,
+      lastHit: 47,
+      ready: 60,
+    })
+    expect(pepeExpired.actions.at(-1)?.form).toBeUndefined()
+    // Without 阴阳聚气 the same z is the base heavy as well.
+    expect(normalizeRotation(['101008'], 'a1 z').actions[1].form).toBeUndefined()
+
+    // 107003 阿比: a2 / e immediately followed by z -> 重击·第二型.
+    const abiAfterA2 = normalizeRotation(['107003'], 'a1 a2 z')
+    expect(abiAfterA2.notes.join('\n')).toContain('重击·第二型')
+    expect(abiAfterA2.actions[2]).toMatchObject({
+      form: '107003-heavy-第二型',
+      control: '10700310#P1',
+      duration: 237,
+      lastHit: 44,
+      ready: 67,
+    })
+    expect(normalizeRotation(['107003'], 'e z').actions[1].form).toBe(
+      '107003-heavy-第二型',
+    )
+    // Only the action right after the trigger derives; a second z is base.
+    const abiTwice = normalizeRotation(['107003'], 'a1 a2 z z')
+    expect(abiTwice.actions[2].form).toBe('107003-heavy-第二型')
+    expect(abiTwice.actions[3]).toMatchObject({
+      control: '10700310',
+      duration: 160,
+      lastHit: 42,
+      ready: 73,
+    })
+    expect(abiTwice.actions[3].form).toBeUndefined()
+    expect(normalizeRotation(['107003'], 'a1 a2 a3 z').actions[3].form).toBeUndefined()
+    expect(normalizeRotation(['107003'], 'a1 a2 e z').actions[3].form).toBe(
+      '107003-heavy-第二型',
+    )
+
+    // 109002 夏儿: 勇毅 (8 s = 480 game frames) from e / r; z becomes 重击·第二型,
+    // consumes 勇毅, and a bare a right after it starts at a5.
+    const xiaer = normalizeRotation(['109002'], 'e z a')
+    expect(xiaer.normalized).toBe('e z a5')
+    expect(xiaer.notes.join('\n')).toContain('重击·第二型')
+    expect(xiaer.actions[1]).toMatchObject({
+      form: '109002-heavy-second',
+      control: '10900241#P1',
+      duration: 251,
+      lastHit: 70,
+      ready: 103,
+    })
+    expect(xiaer.actions[2]).toMatchObject({
+      kind: 'a',
+      stage: 5,
+      display: 'a5',
+      control: '10900205',
+    })
+    // 投枪 consumed 勇毅, so another z in the same 8 s window is base heavy.
+    const xiaerConsumed = normalizeRotation(['109002'], 'e z z')
+    expect(xiaerConsumed.actions[2]).toMatchObject({
+      control: '10900210',
+      duration: 156,
+      lastHit: 90,
+      ready: 156,
+    })
+    expect(xiaerConsumed.actions[2].form).toBeUndefined()
+    // The shortcut only changes one normal: the chain continues at a1.
+    expect(normalizeRotation(['109002'], 'e z a a').actions[3]).toMatchObject({
+      kind: 'a',
+      stage: 1,
+    })
+    expect(() => normalizeRotation(['109002'], 'e z a1')).toThrow(/只能直接接 a5/)
+    // Three normal cycles (516 game frames) pass the 8 s window after e (91).
+    const xiaerExpired = normalizeRotation(['109002'], `e ${'a '.repeat(12)}z`)
+    expect(xiaerExpired.actions.at(-1)).toMatchObject({ control: '10900210' })
+    expect(xiaerExpired.actions.at(-1)?.form).toBeUndefined()
+    expect(normalizeRotation(['109002'], 'r z a').actions[1].form).toBe(
+      '109002-heavy-second',
+    )
+    expect(normalizeRotation(['109002'], 'z').actions[0]).toMatchObject({
+      control: '10900210',
+    })
+    expect(normalizeRotation(['109002'], 'z a').actions[1]).toMatchObject({ stage: 1 })
+  })
 })

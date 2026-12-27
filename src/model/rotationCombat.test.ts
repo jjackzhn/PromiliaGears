@@ -3,9 +3,11 @@ import datasetJson from '../../public/data/dataset.json'
 import type { Dataset, OptimizeRequest } from './types'
 import { solveTeam } from './team'
 import {
+  comboForAction,
   computeRotationCombat,
   marksMeetCondition,
   rotationActionResources,
+  rotationDamageCombos,
 } from './rotationCombat'
 import { computeRotationTimelines } from './rotationTimeline'
 
@@ -70,7 +72,7 @@ describe('rotation combat', () => {
   it('treats multi-element mark conditions as per-element OR conditions', () => {
     const combo = dataset.characters
       .find((entry) => entry.id === '109002')!
-      .combos.find((entry) => entry.id === '109002-heavy-second')!
+      .combos?.find((entry) => entry.id === '109002-heavy-second')!
     const mark = (element: string, before: number) => ({
       element,
       before,
@@ -263,5 +265,67 @@ describe('rotation combat', () => {
       6,
     )
     expect(fast.modes.dodge.totalDamage).toBeCloseTo(fast.modes.full.totalDamage, 6)
+  }, 120_000)
+
+  it('replays the auto-selected derived heavy combos with their own timings', () => {
+    const membersOf = (id: string) =>
+      solveTeam(dataset, [request(id)]).solutions[0].members
+    const comboOf = (id: string, action: Parameters<typeof comboForAction>[0]) =>
+      comboForAction(
+        action,
+        rotationDamageCombos(dataset.characters.find((entry) => entry.id === id)!),
+      )?.id
+
+    // 101008 佩佩: e grants 阴阳聚气, so z replays the four-stage enhanced heavy.
+    const pepe = computeRotationCombat(dataset, membersOf('101008'), 'e z')
+    const pepeZ = pepe.modes.full.actions[1]
+    expect(pepeZ).toMatchObject({
+      form: '101008-heavy-enhanced',
+      startFrame: 100,
+      endFrame: 421,
+    })
+    expect(comboOf('101008', pepeZ)).toBe('101008-heavy-enhanced')
+    const pepeBase = computeRotationCombat(dataset, membersOf('101008'), 'a1 z')
+      .modes.full.actions[1]
+    expect(pepeBase.form).toBeUndefined()
+    expect(comboOf('101008', pepeBase)).toBe('101008-heavy')
+    expect(pepeZ.damage).toBeGreaterThan(pepeBase.damage)
+
+    // 107003 阿比: a2 -> 重击·第二型 (237 frames, last hit 44, ready 67).
+    const abi = computeRotationCombat(dataset, membersOf('107003'), 'a1 a2 z')
+    const abiZ = abi.modes.full.actions[2]
+    expect(abiZ).toMatchObject({
+      form: '107003-heavy-第二型',
+      startFrame: 98,
+      endFrame: 165,
+    })
+    expect(comboOf('107003', abiZ)).toBe('107003-heavy-第二型')
+    const abiBase = computeRotationCombat(dataset, membersOf('107003'), 'a1 z')
+      .modes.full.actions[1]
+    expect(comboOf('107003', abiBase)).toBe('107003-heavy-基础')
+    expect(abiZ.damage).toBeGreaterThan(abiBase.damage)
+
+    // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
+    const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
+    const xiaerZ = xiaer.modes.full.actions[1]
+    expect(xiaer.modes.full.actions[2]).toMatchObject({
+      kind: 'a',
+      stage: 5,
+      control: '10900205',
+    })
+    expect(xiaerZ).toMatchObject({
+      form: '109002-heavy-second',
+      startFrame: 91,
+      endFrame: 194,
+    })
+    expect(comboOf('109002', xiaerZ)).toBe('109002-heavy-second')
+    const xiaerBase = computeRotationCombat(dataset, membersOf('109002'), 'z')
+      .modes.full.actions[0]
+    expect(comboOf('109002', xiaerBase)).toBe('109002-heavy')
+    expect(xiaerZ.damage).toBeGreaterThan(xiaerBase.damage)
+    // The form does not invent marks or overload: e grants no mark and the
+    // 投枪 has no spend rule, so its resource state equals the base heavy's.
+    expect(xiaerZ.marks).toEqual(xiaerBase.marks)
+    expect(xiaerZ.overloadCount).toBe(xiaerBase.overloadCount)
   }, 120_000)
 })

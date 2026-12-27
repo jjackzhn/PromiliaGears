@@ -17,6 +17,7 @@ export interface RotationFormRecord {
   hitCount: number | null
   triggerInput: string
   precondition: string | null
+  derivedFrom: string | null
   controlCandidates: string[]
   controlConfidence: string
   gap: string | null
@@ -34,17 +35,14 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "forms": 294,
   "counts": {
     "total": 294,
-    "modeled": 93,
+    "modeled": 96,
     "modeled_approx": 30,
-    "not_modeled": 44,
+    "not_modeled": 41,
     "manual_only": 127
   },
   "unusedCombos": [
-    "101008-heavy-enhanced",
     "103002-normal-enhanced",
-    "107003-heavy-第二型",
-    "107003-heavy-第三型",
-    "109002-heavy-second"
+    "107003-heavy-第三型"
   ]
 }
 
@@ -60,6 +58,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 14,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100301",
         "10100302",
@@ -80,6 +79,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 10,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100310"
       ],
@@ -96,6 +96,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100312"
       ],
@@ -112,6 +113,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100313"
       ],
@@ -128,6 +130,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100322"
       ],
@@ -144,6 +147,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -158,6 +162,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -172,6 +177,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -186,6 +192,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100324"
       ],
@@ -202,6 +209,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100311"
       ],
@@ -218,6 +226,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "z（重击蓄力第一段）",
       "precondition": "重击蓄力第一段",
+      "derivedFrom": "101003-heavy",
       "controlCandidates": [
         "10100310"
       ],
@@ -234,6 +243,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "z（重击蓄力第二段满蓄）",
       "precondition": "重击蓄力第二段；e 后首次二段命中得 1 枚火印记",
+      "derivedFrom": "101003-heavy",
       "controlCandidates": [
         "10100310"
       ],
@@ -250,6 +260,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "重击（任一段）命中带「焰火」的敌方",
       "precondition": "101003-星鸣技-10100312 命中赋予「焰火」10 秒",
+      "derivedFrom": "101003-星鸣技-10100312",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "未建模：每次重击命中额外 5×32% 火伤并叠 1 层「灼灼」（全队超限强度 +8%，24s，至多 2 层）"
@@ -266,6 +277,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 35,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100701",
         "10100702",
@@ -285,6 +297,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100710"
       ],
@@ -301,6 +314,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100712"
       ],
@@ -317,6 +331,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100713"
       ],
@@ -333,6 +348,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100722"
       ],
@@ -349,6 +365,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -363,6 +380,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -377,6 +395,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -391,6 +410,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100724"
       ],
@@ -407,6 +427,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100711"
       ],
@@ -423,6 +444,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a4 过程中连按攻击键（可连按 1–5 次）",
       "precondition": "普攻第四段",
+      "derivedFrom": "101007-normal",
       "controlCandidates": [
         "10100704",
         "10100741",
@@ -446,6 +468,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a4 中长按攻击键（z）",
       "precondition": "普攻第四段中",
+      "derivedFrom": "101007-normal",
       "controlCandidates": [
         "10100705"
       ],
@@ -462,6 +485,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e（刚施放「派生重击」后）",
       "precondition": "施放派生重击后",
+      "derivedFrom": "101007-heavy-derived",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "强化：得 2 枚地印记，全队火/地属性伤害 +10% 24s；无独立 combo/伤害倍率，状态未建模"
@@ -476,6 +500,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御后施放普攻",
       "precondition": "精准防御命中",
+      "derivedFrom": "101007-精准防御",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "受击/时机触发的连段跳转，循环表达式无法稳定表达；无独立伤害"
@@ -492,6 +517,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 14,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100801",
         "10100802",
@@ -511,6 +537,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100810"
       ],
@@ -527,6 +554,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 11,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100812"
       ],
@@ -543,6 +571,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100813"
       ],
@@ -559,6 +588,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100821"
       ],
@@ -575,6 +605,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -589,6 +620,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -603,6 +635,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -617,6 +650,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100824"
       ],
@@ -633,6 +667,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10100811"
       ],
@@ -643,18 +678,19 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101008-heavy-enhanced",
       "name": "强化重击（至多四段）",
       "category": "heavy_enhanced",
-      "status": "not_modeled",
+      "status": "modeled",
       "comboId": "101008-heavy-enhanced",
       "multipliersLv12": 3034.5,
       "hitCount": 18,
       "triggerInput": "长按攻击键至闪光后松开 → z 变为至多四段强化重击",
       "precondition": "拥有「阴阳聚气」15 秒（e / r 后获得）",
+      "derivedFrom": "101008-星鸣技 / 101008-星决技",
       "controlCandidates": [
         "10100842",
         "10100843"
       ],
       "controlConfidence": "high",
-      "gap": "dataset 已有 combo 但 prepareDamageCombos 只取 101008-heavy、完全未引用；无强化重击分支、无 15s 阴阳聚气 状态；4 段（4/4/10/18 hit）被合并为 1 条 combo"
+      "gap": "自动派生：e/r 后 15s 阴阳聚气内 z 使用 10100843 P0-P3 聚合（单次 z 表示整套四段）。"
     }
   ],
   "101010": [
@@ -668,6 +704,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 27,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101001",
         "10101002",
@@ -688,6 +725,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101010"
       ],
@@ -704,6 +742,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101012"
       ],
@@ -720,6 +759,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 12,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101013"
       ],
@@ -736,6 +776,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101021"
       ],
@@ -752,6 +793,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -766,6 +808,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -780,6 +823,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -794,6 +838,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101024"
       ],
@@ -810,6 +855,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101011"
       ],
@@ -826,6 +872,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "拥有「与君结缘」时施放 a（普攻变为三段攻击）",
       "precondition": "「与君结缘」10 秒（缘结值满 100 触发）",
+      "derivedFrom": "101010-normal",
       "controlCandidates": [
         "10101001",
         "10101049"
@@ -843,6 +890,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "z（与君结缘状态下）",
       "precondition": "「与君结缘」10 秒",
+      "derivedFrom": "101010-heavy",
       "controlCandidates": [
         "10101010"
       ],
@@ -859,6 +907,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a5 后 / e 后 长按攻击键（z）",
       "precondition": "非「与君结缘」状态",
+      "derivedFrom": "101010-normal / 101010-星鸣技-10101012",
       "controlCandidates": [
         "10101042",
         "10101005",
@@ -877,6 +926,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a5 / e / r 后按或长按攻击键（与君结缘状态下）",
       "precondition": "「与君结缘」10 秒",
+      "derivedFrom": "101010-heavy-special",
       "controlCandidates": [
         "10101042"
       ],
@@ -893,6 +943,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "特殊重击或完美招架后施放普攻",
       "precondition": "特殊重击命中 / 完美招架成功",
+      "derivedFrom": "101010-heavy-special / 101010-完美招架",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "连段跳转（非新增伤害）；manual/时机触发，循环无法表达"
@@ -909,6 +960,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 17,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101401",
         "10101402",
@@ -928,6 +980,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101410"
       ],
@@ -944,6 +997,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101412"
       ],
@@ -960,6 +1014,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101413"
       ],
@@ -976,6 +1031,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 1,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101422"
       ],
@@ -992,6 +1048,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1006,6 +1063,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1020,6 +1078,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1034,6 +1093,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101424"
       ],
@@ -1050,6 +1110,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10101411"
       ],
@@ -1066,6 +1127,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e 召唤木棺（初始型）",
       "precondition": "e 命中后场上出现木棺",
+      "derivedFrom": "101014-星鸣技-10101412",
       "controlCandidates": [
         "10101412"
       ],
@@ -1082,6 +1144,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "木棺升至第二型：a4 / x / e 各 +1 级；无木棺时施放 r 直接召唤第二型",
       "precondition": "木棺在场",
+      "derivedFrom": "101014-coffin-initial",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "升级条件/等级未建模；无倍率 combo"
@@ -1096,6 +1159,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "木棺再 +1 级至第三型（或 r +2 级）",
       "precondition": "木棺在场",
+      "derivedFrom": "101014-coffin-initial",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "第三型持续伤害 170% 暗 + 42% 冰 / 3s 未建模"
@@ -1110,6 +1174,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "r（星决技）施放时场上没有木棺",
       "precondition": "场上没有木棺",
+      "derivedFrom": "101014-星决技-10101413",
       "controlCandidates": [
         "10101413"
       ],
@@ -1128,6 +1193,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 23,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200101",
         "10200102",
@@ -1148,6 +1214,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200110"
       ],
@@ -1164,6 +1231,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200112"
       ],
@@ -1180,6 +1248,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 12,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200113"
       ],
@@ -1196,6 +1265,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1210,6 +1280,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1224,6 +1295,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1238,6 +1310,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200124"
       ],
@@ -1254,6 +1327,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10200111"
       ],
@@ -1270,6 +1344,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "持有「意志」时受击",
       "precondition": "「意志」24 秒（e / r 后获得，可继承）",
+      "derivedFrom": "102001-星鸣技 / 102001-星决技",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "受击触发，循环无法稳定表达；触发后的反击/招架伤害计入 精准防御 231% / 极限反击 158%（同为 manual_only）"
@@ -1286,6 +1361,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300201",
         "10300202",
@@ -1304,6 +1380,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300212"
       ],
@@ -1320,6 +1397,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 25,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300213"
       ],
@@ -1336,6 +1414,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300221"
       ],
@@ -1352,6 +1431,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1366,6 +1446,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1380,6 +1461,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1394,6 +1476,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300224"
       ],
@@ -1410,6 +1493,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10300211"
       ],
@@ -1426,6 +1510,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 42,
       "triggerInput": "a3 后有弹药时继续按 a；z 后 4 秒内、e/r/x 后有弹药按 a 也直接进入",
       "precondition": "有弹药（z +1；极限反击/精准防御命中 +1）；r 消耗印记 → 无限弹药 5–10 秒",
+      "derivedFrom": "103002-normal",
       "controlCandidates": [
         "10300204",
         "10300225",
@@ -1448,6 +1533,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 1,
       "triggerInput": "a1（普攻第 1 段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400101"
       ],
@@ -1464,6 +1550,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "a2（普攻第 2 段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400102"
       ],
@@ -1480,6 +1567,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 13,
       "triggerInput": "a3（普攻第 3 段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400103"
       ],
@@ -1496,6 +1584,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "a4（普攻第 4 段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400104"
       ],
@@ -1512,6 +1601,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "a5（普攻第 5 段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400105"
       ],
@@ -1528,6 +1618,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z2",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "104001101",
         "10400110"
@@ -1545,6 +1636,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400112"
       ],
@@ -1561,6 +1653,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400113"
       ],
@@ -1577,6 +1670,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400121"
       ],
@@ -1593,6 +1687,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "普攻第 3 段时消耗「业火」触发鬼手协同（a3→鬼手3）",
       "precondition": "resource.ghostCount > 0；GHOST_COPIES[3]=4",
+      "derivedFrom": "104001-normal",
       "controlCandidates": [],
       "controlConfidence": "high",
       "gap": "倍率整条缩放，hitCount 不随 ghostCount 变化；ghost 资源只在 104001 的模拟里存在"
@@ -1607,6 +1702,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "普攻第 4 段时消耗「业火」触发鬼手协同（a4→鬼手4）",
       "precondition": "resource.ghostCount > 0；GHOST_COPIES[4]=1",
+      "derivedFrom": "104001-normal",
       "controlCandidates": [],
       "controlConfidence": "high",
       "gap": "倍率整条缩放，hitCount 不随 ghostCount 变化；ghost 资源只在 104001 的模拟里存在"
@@ -1621,6 +1717,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "普攻第 5 段时消耗「业火」触发鬼手协同（a5→鬼手5）",
       "precondition": "resource.ghostCount > 0；GHOST_COPIES[5]=1",
+      "derivedFrom": "104001-normal",
       "controlCandidates": [],
       "controlConfidence": "high",
       "gap": "倍率整条缩放，hitCount 不随 ghostCount 变化；ghost 资源只在 104001 的模拟里存在"
@@ -1635,6 +1732,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1649,6 +1747,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1663,6 +1762,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1677,6 +1777,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400124"
       ],
@@ -1693,6 +1794,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10400111"
       ],
@@ -1709,6 +1811,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "极限反击跳起时按攻击键 → 派生跃击；期间可消耗 1 层业火令鬼手 252% 协同",
       "precondition": "极限反击命中；派生跃击过程无敌",
+      "derivedFrom": "104001-极限反击",
       "controlCandidates": [
         "10400122"
       ],
@@ -1725,6 +1828,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架后施放普攻",
       "precondition": "完美招架成功（+2 层业火）",
+      "derivedFrom": "104001-完美招架",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "连段跳转，非新增伤害；manual_only"
@@ -1741,6 +1845,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700101",
         "10700102",
@@ -1759,6 +1864,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 2,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700110"
       ],
@@ -1775,6 +1881,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700112"
       ],
@@ -1791,6 +1898,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700113"
       ],
@@ -1807,6 +1915,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 1,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700121"
       ],
@@ -1823,6 +1932,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1837,6 +1947,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1851,6 +1962,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -1865,6 +1977,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700124"
       ],
@@ -1881,6 +1994,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700111"
       ],
@@ -1897,6 +2011,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "普攻期间同时按攻击键与移动键",
       "precondition": "普攻中",
+      "derivedFrom": "107001-normal",
       "controlCandidates": [
         "10700102",
         "10700103"
@@ -1914,6 +2029,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e 施放时按方向键移动（前方有可攻击目标）",
       "precondition": "e 施放中，前方存在可攻击目标",
+      "derivedFrom": "107001-星鸣技-10700112",
       "controlCandidates": [
         "10700112"
       ],
@@ -1930,6 +2046,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "露米持续自动攻击西芙莉雅的目标",
       "precondition": "露米跟随",
+      "derivedFrom": "107001-被动（交给露米吧）",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "露米自动 DPS 未建模"
@@ -1944,6 +2061,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "西芙莉雅重击（露米响应）",
       "precondition": "露米跟随",
+      "derivedFrom": "107001-heavy",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "露米响应重击未建模"
@@ -1958,6 +2076,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "西芙莉雅施放 e（露米响应）",
       "precondition": "露米跟随",
+      "derivedFrom": "107001-星鸣技-10700112",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "露米响应 e 未建模"
@@ -1972,6 +2091,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "拥有 4 层「绽放」后命中敌方",
       "precondition": "风息存在时重击命中叠「绽放」，4 层",
+      "derivedFrom": "107001-heavy / 被动",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "风息/绽放层数与额外 168% 范围伤害未建模"
@@ -1988,6 +2108,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 26,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700201",
         "10700202",
@@ -2007,6 +2128,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700210"
       ],
@@ -2023,6 +2145,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 18,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700212"
       ],
@@ -2039,6 +2162,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700213"
       ],
@@ -2055,6 +2179,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2069,6 +2194,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2083,6 +2209,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2097,6 +2224,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700224"
       ],
@@ -2113,6 +2241,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700211"
       ],
@@ -2131,6 +2260,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 14,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700301",
         "10700302",
@@ -2150,6 +2280,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700310"
       ],
@@ -2166,6 +2297,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700312"
       ],
@@ -2182,6 +2314,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 12,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700313"
       ],
@@ -2198,6 +2331,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700321"
       ],
@@ -2214,6 +2348,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2228,6 +2363,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2242,6 +2378,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2256,6 +2393,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700324"
       ],
@@ -2272,6 +2410,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10700311"
       ],
@@ -2282,17 +2421,18 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "107003-heavy-type2",
       "name": "重击·第二型 336%",
       "category": "heavy_type2",
-      "status": "not_modeled",
+      "status": "modeled",
       "comboId": "107003-heavy-第二型",
       "multipliersLv12": 336.0,
       "hitCount": 4,
       "triggerInput": "a2 后长按攻击键（z → 第二型）；e 后一定时间内重击",
       "precondition": "a2 / e 派生窗口",
+      "derivedFrom": "107003-normal / 107003-星鸣技-10700312",
       "controlCandidates": [
         "10700310"
       ],
       "controlConfidence": "low",
-      "gap": "combo 已有但 prepareDamageCombos 只取 heavy-基础；z 仅 1 段无法表达第二型；P1..P4 中哪个对应第二型未验证"
+      "gap": "自动派生：紧接 a2 或 e 后的 z 使用 10700310 P1（237/44/67）。"
     },
     {
       "id": "107003-heavy-type3",
@@ -2304,6 +2444,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 20,
       "triggerInput": "a3 / a4 后长按攻击键（z → 第三型）",
       "precondition": "a3 / a4 派生窗口",
+      "derivedFrom": "107003-normal",
       "controlCandidates": [
         "10700310"
       ],
@@ -2320,6 +2461,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 20,
       "triggerInput": "x（星携技）后长按攻击键；完美招架后长按攻击键",
       "precondition": "x / 完美招架后的派生窗口",
+      "derivedFrom": "107003-星携技-10700321 / 107003-完美招架",
       "controlCandidates": [
         "10700310"
       ],
@@ -2338,6 +2480,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 25,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800101",
         "10800102",
@@ -2358,6 +2501,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800110"
       ],
@@ -2374,6 +2518,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800112"
       ],
@@ -2390,6 +2535,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800113"
       ],
@@ -2406,6 +2552,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800121"
       ],
@@ -2422,6 +2569,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2436,6 +2584,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2450,6 +2599,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2464,6 +2614,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800124"
       ],
@@ -2480,6 +2631,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800111"
       ],
@@ -2496,6 +2648,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "「炽腾」持续期间长按攻击键（z）；保持长按可延长/增加段数",
       "precondition": "「炽腾」15 秒（a5 消耗火印记 / e / r / x / 精准防御 获得）",
+      "derivedFrom": "108001-normal-a5 / 108001-星鸣技 / 108001-星决技 / 108001-星携技",
       "controlCandidates": [
         "10800110"
       ],
@@ -2514,6 +2667,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 14,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800201",
         "10800202",
@@ -2532,6 +2686,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z3",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800210"
       ],
@@ -2548,6 +2703,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800212"
       ],
@@ -2564,6 +2720,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 1,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800213"
       ],
@@ -2580,6 +2737,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2594,6 +2752,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2608,6 +2767,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2622,6 +2782,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800224"
       ],
@@ -2638,6 +2799,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800211"
       ],
@@ -2654,6 +2816,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e 召唤「智慧之灵」",
       "precondition": "e 命中",
+      "derivedFrom": "108002-星鸣技-10800212",
       "controlCandidates": [
         "10800212"
       ],
@@ -2670,6 +2833,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "r 召唤「勇气之灵」",
       "precondition": "r 施放",
+      "derivedFrom": "108002-星决技-10800213",
       "controlCandidates": [
         "10800213"
       ],
@@ -2686,6 +2850,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "x 召唤「活力之灵」",
       "precondition": "x 施放",
+      "derivedFrom": "108002-星携技-10800222",
       "controlCandidates": [
         "10800222"
       ],
@@ -2704,6 +2869,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800301",
         "10800302",
@@ -2722,6 +2888,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 1,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z3",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800310"
       ],
@@ -2738,6 +2905,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 11,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800312"
       ],
@@ -2754,6 +2922,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800313"
       ],
@@ -2770,6 +2939,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 11,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800322"
       ],
@@ -2786,6 +2956,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2800,6 +2971,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2814,6 +2986,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2828,6 +3001,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800324"
       ],
@@ -2844,6 +3018,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800311"
       ],
@@ -2860,6 +3035,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "重击蓄力二段 / 三段命中 → 生成闪电球（2 秒内放电）",
       "precondition": "重击蓄力 ≥2 段命中",
+      "derivedFrom": "108003-heavy",
       "controlCandidates": [
         "10800310"
       ],
@@ -2876,6 +3052,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "拥有「蓄电」时重击第三段蓄满命中",
       "precondition": "「蓄电」24 秒（e / r 后获得）",
+      "derivedFrom": "108003-heavy",
       "controlCandidates": [
         "10800310"
       ],
@@ -2894,6 +3071,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 13,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800501",
         "10800502",
@@ -2912,6 +3090,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800510"
       ],
@@ -2928,6 +3107,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 13,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800512"
       ],
@@ -2944,6 +3124,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800513"
       ],
@@ -2960,6 +3141,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800522"
       ],
@@ -2976,6 +3158,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -2990,6 +3173,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3004,6 +3188,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3018,6 +3203,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800524"
       ],
@@ -3034,6 +3220,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10800511"
       ],
@@ -3050,6 +3237,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "长按 z 进入防御姿态；长按 >3 秒或受击 1 次后松手 → 反击",
       "precondition": "长按重击",
+      "derivedFrom": "108005-heavy",
       "controlCandidates": [
         "10800510"
       ],
@@ -3068,6 +3256,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 32,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900101",
         "10900102",
@@ -3088,6 +3277,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900110"
       ],
@@ -3104,6 +3294,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900112"
       ],
@@ -3120,6 +3311,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 12,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900113"
       ],
@@ -3136,6 +3328,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900121"
       ],
@@ -3152,6 +3345,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3166,6 +3360,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3180,6 +3375,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3194,6 +3390,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900124"
       ],
@@ -3210,6 +3407,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900111"
       ],
@@ -3226,6 +3424,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e 施放中（f40 起 37f 窗口）再次按攻击键；x 后（f108 起 37f）按攻击键",
       "precondition": "e 中 / x 后窗口内",
+      "derivedFrom": "109001-星鸣技-10900112 / 109001-星携技-10900121",
       "controlCandidates": [
         "10900143"
       ],
@@ -3242,6 +3441,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "追击后按攻击键",
       "precondition": "追击命中后",
+      "derivedFrom": "109001-chase",
       "controlCandidates": [
         "10900104"
       ],
@@ -3260,6 +3460,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 23,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900201",
         "10900202",
@@ -3280,6 +3481,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 10,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900210"
       ],
@@ -3296,6 +3498,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 11,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900212"
       ],
@@ -3312,6 +3515,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 11,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900213"
       ],
@@ -3328,6 +3532,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900221"
       ],
@@ -3344,6 +3549,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3358,6 +3564,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3372,6 +3579,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3386,6 +3594,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900224"
       ],
@@ -3402,6 +3611,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "10900211"
       ],
@@ -3412,18 +3622,19 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "109002-heavy-second",
       "name": "重击·第二型（投枪）735%",
       "category": "heavy_type2",
-      "status": "not_modeled",
+      "status": "modeled",
       "comboId": "109002-heavy-second",
       "multipliersLv12": 735.0,
       "hitCount": 6,
       "triggerInput": "拥有「勇毅」时满蓄力 z → 重击第二型（投枪）",
       "precondition": "「勇毅」8 秒（a6 / e / r 后获得，投枪后移除）",
+      "derivedFrom": "109002-normal / 109002-星鸣技-10900212 / 109002-星决技-10900213",
       "controlCandidates": [
         "10900210",
         "10900241"
       ],
       "controlConfidence": "low",
-      "gap": "combo 已有但未映射；勇毅 8s、投枪伤害 +210% / +630%、投枪后接普攻第五段 均未建模；normal 第 6 段（10900206）缺 control；队伍只能 5 段"
+      "gap": "自动派生：e/r 后 8s 勇毅内满蓄 z 使用 10900241 P1；投枪后裸 a 接 a5。"
     }
   ],
   "111001": [
@@ -3437,6 +3648,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 18,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100101",
         "11100102",
@@ -3456,6 +3668,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100110"
       ],
@@ -3472,6 +3685,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100112"
       ],
@@ -3488,6 +3702,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100113"
       ],
@@ -3504,6 +3719,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100121"
       ],
@@ -3520,6 +3736,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3534,6 +3751,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3548,6 +3766,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3562,6 +3781,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100124"
       ],
@@ -3578,6 +3798,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11100111"
       ],
@@ -3594,6 +3815,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "普攻/重击后目押时机按攻击键；e 后 2 秒内连按；x 后；完美招架后",
       "precondition": "各自派生窗口内（目押）",
+      "derivedFrom": "111001-normal / 111001-星鸣技 / 111001-星携技 / 111001-完美招架",
       "controlCandidates": [
         "11100105",
         "11100144"
@@ -3613,6 +3835,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 17,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200101",
         "11200102",
@@ -3633,6 +3856,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200110"
       ],
@@ -3649,6 +3873,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200112"
       ],
@@ -3665,6 +3890,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200113"
       ],
@@ -3681,6 +3907,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 10,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200121"
       ],
@@ -3697,6 +3924,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3711,6 +3939,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3725,6 +3954,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3739,6 +3969,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200124"
       ],
@@ -3755,6 +3986,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200111"
       ],
@@ -3771,6 +4003,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a2 / a3 后 z；e 后 z；x 后长按 z；极限反击后长按 z；a2..a5 时重击 = 派生特殊重击",
       "precondition": "a2 / a3 / e / x / 极限反击 后窗口",
+      "derivedFrom": "112001-normal / 112001-星鸣技-11200112 / 112001-星携技-11200121",
       "controlCandidates": [
         "11200110",
         "11200141"
@@ -3788,6 +4021,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a4 / a5 后 z；r 后 z；完美招架后 z",
       "precondition": "a4 / a5 / r / 完美招架 后窗口",
+      "derivedFrom": "112001-normal / 112001-星决技-11200113 / 112001-完美招架",
       "controlCandidates": [
         "11200110",
         "11200141"
@@ -3807,6 +4041,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 12,
       "triggerInput": "a1..a3（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200201",
         "11200202",
@@ -3825,6 +4060,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200210"
       ],
@@ -3841,6 +4077,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200212"
       ],
@@ -3857,6 +4094,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200213"
       ],
@@ -3873,6 +4111,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3887,6 +4126,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "精准防御反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3901,6 +4141,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -3915,6 +4156,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200224"
       ],
@@ -3931,6 +4173,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "11200211"
       ],
@@ -3947,6 +4190,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a3 后长按攻击键并保持（z → 派生重击第二型）；精准防御后长按攻击键",
       "precondition": "a3 后 / 精准防御后",
+      "derivedFrom": "112002-normal-a3 / 112002-精准防御",
       "controlCandidates": [
         "11200210",
         "11200249"
@@ -3966,6 +4210,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 20,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900101",
         "19900102",
@@ -3986,6 +4231,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900110"
       ],
@@ -4002,6 +4248,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900112"
       ],
@@ -4018,6 +4265,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900113"
       ],
@@ -4034,6 +4282,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4048,6 +4297,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4062,6 +4312,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4076,6 +4327,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900124"
       ],
@@ -4092,6 +4344,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900111"
       ],
@@ -4108,6 +4361,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a4 / a5 后长按攻击键（z → 派生重击）",
       "precondition": "普攻第四/五段后",
+      "derivedFrom": "199001-normal",
       "controlCandidates": [
         "19900110"
       ],
@@ -4124,6 +4378,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "派生重击命中后按攻击键；或 e 命中后按攻击键",
       "precondition": "派生重击 / e 命中后的窗口",
+      "derivedFrom": "199001-heavy-derived / 199001-星鸣技",
       "controlCandidates": [
         "19900121"
       ],
@@ -4140,6 +4395,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "突刺后施放普攻",
       "precondition": "突刺命中后",
+      "derivedFrom": "199001-thrust",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "连段跳转，非新增伤害"
@@ -4156,6 +4412,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 20,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900201",
         "19900202",
@@ -4176,6 +4433,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 3,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900210"
       ],
@@ -4192,6 +4450,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 9,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900212"
       ],
@@ -4208,6 +4467,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 6,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900213"
       ],
@@ -4224,6 +4484,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4238,6 +4499,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4252,6 +4514,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4266,6 +4529,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900224"
       ],
@@ -4282,6 +4546,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900211"
       ],
@@ -4298,6 +4563,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "a4 / a5 后长按攻击键（z → 派生重击）",
       "precondition": "普攻第四/五段后",
+      "derivedFrom": "199002-normal",
       "controlCandidates": [
         "19900210"
       ],
@@ -4314,6 +4580,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "派生重击命中后按攻击键；或 e 命中后按攻击键",
       "precondition": "派生重击 / e 命中后的窗口",
+      "derivedFrom": "199002-heavy-derived / 199002-星鸣技",
       "controlCandidates": [
         "19900221"
       ],
@@ -4330,6 +4597,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "突刺后施放普攻",
       "precondition": "突刺命中后",
+      "derivedFrom": "199002-thrust",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "连段跳转，非新增伤害"
@@ -4346,6 +4614,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 18,
       "triggerInput": "a1..a5（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900301",
         "19900302",
@@ -4366,6 +4635,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z3",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900341",
         "19900342",
@@ -4384,6 +4654,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "e",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900312"
       ],
@@ -4400,6 +4671,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 8,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900313"
       ],
@@ -4416,6 +4688,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "x（入场自动插入 entryX）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900321"
       ],
@@ -4432,6 +4705,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4446,6 +4720,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4460,6 +4735,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4474,6 +4750,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900324"
       ],
@@ -4490,6 +4767,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900311"
       ],
@@ -4506,6 +4784,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 4,
       "triggerInput": "e 或 r 后按 a（普攻条目被机制转化为最大蓄力重击）",
       "precondition": "e 后 125f 窗口 / r 后 217f 窗口（allowAttack）",
+      "derivedFrom": "199003-星鸣技-19900312 / 199003-星决技-19900313",
       "controlCandidates": [
         "19900343"
       ],
@@ -4524,6 +4803,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 25,
       "triggerInput": "a1..a4（连按普攻）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900801",
         "19900802",
@@ -4543,6 +4823,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 5,
       "triggerInput": "z（不带数字=最大蓄力段）/ z1..z1",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900810"
       ],
@@ -4559,6 +4840,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "e（文本：需「喵喵连击」期间施放 e 后 10 秒内再施放第二段）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900812"
       ],
@@ -4575,6 +4857,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 7,
       "triggerInput": "r",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900813"
       ],
@@ -4591,6 +4874,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": 10,
       "triggerInput": "x（离场自动插入 exitX 自动 x）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900822"
       ],
@@ -4607,6 +4891,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "受击/时机触发的极限反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4621,6 +4906,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "完美招架反击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4635,6 +4921,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "星结合击",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "情境/受击/闪避/跳跃触发，循环表达式（a/z/e/r/x/s）无对应输入；文本倍率未收录进 dataset combo 表；control 映射 unknown"
@@ -4649,6 +4936,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "闪避后攻击（闪击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900824"
       ],
@@ -4665,6 +4953,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "空中/跳跃攻击（跃击）",
       "precondition": null,
+      "derivedFrom": null,
       "controlCandidates": [
         "19900811"
       ],
@@ -4681,6 +4970,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "e 施放（无喵喵连击时）",
       "precondition": "—",
+      "derivedFrom": "199008-星鸣技-19900812",
       "controlCandidates": [
         "19900812"
       ],
@@ -4697,6 +4987,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "r 后生成法阵，持续 10 秒，每秒 1 次",
       "precondition": "r 施放",
+      "derivedFrom": "199008-星决技-19900813",
       "controlCandidates": [
         "19900813"
       ],
@@ -4713,6 +5004,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "hitCount": null,
       "triggerInput": "「喵喵连击」期间每次命中",
       "precondition": "「喵喵连击」10 秒（z / r / x / 完美招架 获得）",
+      "derivedFrom": "199008-heavy / 199008-星决技 / 199008-星携技",
       "controlCandidates": [],
       "controlConfidence": "unknown",
       "gap": "喵喵连击状态与每次命中的 2% 真伤未建模；它也是 e 第二段的解锁条件"

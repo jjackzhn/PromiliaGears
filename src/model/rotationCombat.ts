@@ -47,10 +47,15 @@ import {
   ROTATION_ACTUAL_HEAVY_STAGES,
   ROTATION_ACTUAL_NORMAL,
 } from './rotationActionData'
+import { ROTATION_ROSTER_DATA } from './rotationRoster'
 import {
-  ROTATION_MARK_GAINS,
-  ROTATION_MARK_SPENDS,
+  applyRotationMarkRules,
+  createRotationMarkState,
   rotationMarkElements,
+  rotationMarkStateSnapshot,
+  type RotationMarkOverload,
+  type RotationMarkSimulationOptions,
+  type RotationMarkTeamState,
 } from './rotationMarkRules'
 
 interface RawDelta {
@@ -110,6 +115,18 @@ export interface RotationActionResources {
   ghostCount: number
   overloadCount: number
   overloadElement?: string
+  /**
+   * Per-element overload resolution for this action.  `count` is the number of
+   * 40%-ATK overload instances (its sum is `overloadCount`); `marks` is the
+   * number of marks actually consumed.  A "spend all of one element for one
+   * overload" rule therefore has `count: 1, marks: 2`.
+   */
+  overloads: RotationMarkOverload[]
+  /**
+   * Snapshot of tracked class states after this action.  Timers store remaining
+   * game frames (`-1` means permanent); gauges/counters store raw values.
+   */
+  states?: Record<string, number>
 }
 
 export interface RotationDamageAction extends RotationTimedAction, RotationActionResources {
@@ -788,17 +805,6 @@ function allMarkElements(characterId: string): string[] {
   ]
 }
 
-function matchesMarkGainRule(
-  action: RotationNormalizedAction,
-  rule: { action: string },
-): boolean {
-  const match = /^([a-z])(\d*)$/.exec(rule.action)
-  if (!match) return false
-  const [, kind, stage] = match
-  if (kind !== action.kind) return false
-  return stage === '' || action.stage === Number(stage)
-}
-
 const MAX_HEAVY_STAGE: Record<string, number> = {
   '104001': 2,
   '199003': 3,
@@ -813,17 +819,94 @@ const GHOST_COPIES: Record<number, number> = {
 
 const EMBER_MAX = 6
 
+type RotationResourceTimedLikeAction = RotationNormalizedAction &
+  Partial<Pick<RotationTimedAction, 'startFrame' | 'endFrame' | 'lastHitFrame'>>
+
+/**
+ * Game-frame timestamp of each action's final hit.  Timed actions use their
+ * real layout; normalized actions (custom-rotation scoring) replay the full
+ * timeline: cumulative `ready` starts plus the recorded time-stop windows.
+ */
+function rotationResourceActionTimes(actions: RotationNormalizedAction[]): number[] {
+  const timed = actions as RotationResourceTimedLikeAction[]
+  const hasTimedStarts =
+    timed.length > 0 && timed.every((action) => typeof action.startFrame === 'number')
+  const starts: number[] = []
+  let cursor = 0
+  for (const action of timed) {
+    const start =
+      hasTimedStarts && typeof action.startFrame === 'number' ? action.startFrame : cursor
+    starts.push(start)
+    cursor = start + action.ready
+  }
+  const rawStops: Array<{ start: number; end: number }> = []
+  timed.forEach((action, index) => {
+    const start = starts[index]
+    for (const stop of action.timeStops ?? []) {
+      // Same clipping rule as layoutMode: stops cannot outlive the action.
+      const from = Math.max(start, start + stop.start)
+      const to = Math.min(start + action.ready, start + stop.start + stop.frames)
+      if (to > from) rawStops.push({ start: from, end: to })
+    }
+  })
+  rawStops.sort((left, right) => left.start - right.start || left.end - right.end)
+  const stops: Array<{ start: number; end: number }> = []
+  for (const stop of rawStops) {
+    const previous = stops[stops.length - 1]
+    if (previous && stop.start <= previous.end) {
+      previous.end = Math.max(previous.end, stop.end)
+    } else {
+      stops.push({ ...stop })
+    }
+  }
+  const pausedBefore = (frame: number): number => {
+    let paused = 0
+    for (const stop of stops) {
+      if (stop.start >= frame) break
+      paused += Math.min(frame, stop.end) - stop.start
+    }
+    return paused
+  }
+  return timed.map((action, index) => {
+    const hit =
+      hasTimedStarts && typeof action.lastHitFrame === 'number'
+        ? action.lastHitFrame
+        : starts[index] + action.lastHit
+    return hit - pausedBefore(hit)
+  })
+}
+
 function simulateResourcesWithGrades(
   actions: RotationNormalizedAction[],
   characters: Character[],
   grades: number[],
+  options: RotationMarkSimulationOptions = {},
 ): RotationActionResources[] {
   const states = characters.map((character) => {
-    const marks: Record<string, number> = {}
-    for (const element of allMarkElements(character.id)) marks[element] = 0
-    return { marks, ember: 0 }
+    const state = { ...createRotationMarkState(), ember: 0 }
+    for (const element of allMarkElements(character.id)) state.marks[element] = 0
+    return state
   })
-  return actions.map((action) => {
+  if (options.sharedMarks) {
+    const shared: Record<string, number> = {}
+    for (const state of states) {
+      for (const element of Object.keys(state.marks)) shared[element] = shared[element] ?? 0
+    }
+    for (const state of states) state.marks = shared
+  }
+  const team: RotationMarkTeamState = {}
+  const times = rotationResourceActionTimes(actions)
+  const combosBySlot = new Map<number, RotationDamageCombos>()
+  const hitCountFor = (action: RotationNormalizedAction): number => {
+    let combos = combosBySlot.get(action.slotIndex)
+    if (!combos) {
+      combos = prepareDamageCombos(characters[action.slotIndex])
+      combosBySlot.set(action.slotIndex, combos)
+    }
+    const combo = comboForAction(action as RotationTimedAction, combos)
+    return combo && combo.hitCount && combo.hitCount > 0 ? combo.hitCount : 1
+  }
+  return actions.map((action, actionIndex) => {
     const character = characters[action.slotIndex]
     const state = states[action.slotIndex]
     const grade = Math.max(
@@ -835,8 +918,17 @@ function simulateResourcesWithGrades(
     let emberSpent = 0
     let emberGained = 0
     let ghostCount = 0
-    let overloadCount = 0
-    let overloadElement: string | undefined
+    const overloads = new Map<string, RotationMarkOverload>()
+    const addOverload = (element: string, count: number, marksSpent = count) => {
+      if (!(count > 0)) return
+      const existing = overloads.get(element)
+      if (existing) {
+        existing.count += count
+        existing.marks += marksSpent
+      } else {
+        overloads.set(element, { element, count, marks: marksSpent })
+      }
+    }
     const held = (element: string) => state.marks[element] ?? 0
     const gainEmber = (amount: number) => {
       const next = Math.min(EMBER_MAX, state.ember + amount)
@@ -851,6 +943,7 @@ function simulateResourcesWithGrades(
     }
     const gainMark = (element: string, amount: number) => {
       state.marks[element] = (state.marks[element] ?? 0) + amount
+      if (amount > 0) team.lastMarkElement = element
     }
     if (character.id === '104001') {
       if (action.kind === 'a' && action.stage === 3) {
@@ -898,14 +991,12 @@ function simulateResourcesWithGrades(
         gainMark('地', 2)
       } else if (action.kind === 'z' && action.stage === 3 && held('地') > 0) {
         state.marks['地'] -= 1
-        overloadCount = 1
-        overloadElement = '地'
+        addOverload('地', 1, 1)
       } else if (action.kind === 'r') {
         const consumed = Math.min(held('地'), 3)
         if (consumed > 0) {
           state.marks['地'] -= consumed
-          overloadCount = consumed
-          overloadElement = '地'
+          addOverload('地', consumed, consumed)
         }
       }
     } else if (character.id === '108002') {
@@ -915,57 +1006,25 @@ function simulateResourcesWithGrades(
         const element = held('水') > 0 ? '水' : held('冰') > 0 ? '冰' : undefined
         if (element) {
           state.marks[element] -= 1
-          overloadCount = 1
-          overloadElement = element
+          addOverload(element, 1, 1)
         }
         gainMark('冰', 1)
       }
     } else {
-      for (const rule of ROTATION_MARK_GAINS[character.id] ?? []) {
-        if (rule.minGrade !== undefined && grade < rule.minGrade) continue
-        if (!matchesMarkGainRule(action, rule)) continue
-        for (const [element, amount] of Object.entries(rule.gain)) {
-          gainMark(element, amount)
-        }
-      }
-      const spent: Array<{ element: string; count: number }> = []
-      const spend = (element: string, amount: number) => {
-        const take = Math.min(held(element), amount)
-        if (take <= 0) return 0
-        state.marks[element] -= take
-        spent.push({ element, count: take })
-        return take
-      }
-      for (const rule of ROTATION_MARK_SPENDS[character.id] ?? []) {
-        if (rule.minGrade !== undefined && grade < rule.minGrade) continue
-        if (!matchesMarkGainRule(action, rule)) continue
-        const spentBefore = spent.length
-        if (rule.mode === 'each') {
-          for (const element of rule.elements) spend(element, rule.maxPerElement)
-        } else if (rule.mode === 'fixed-or') {
-          const element = rule.elements.find(
-            (candidate) => held(candidate) >= rule.maxPerElement,
-          )
-          if (element) spend(element, rule.maxPerElement)
-        } else {
-          for (const element of rule.elements) {
-            if (held(element) > 0) {
-              spend(element, rule.maxPerElement)
-              break
-            }
-          }
-        }
-        const ruleSpent = spent.slice(spentBefore)
-        if (ruleSpent.length === 0 || rule.overload === 'none') continue
-        const marks = ruleSpent.reduce((sum, entry) => sum + entry.count, 0)
-        if (rule.overload === 'per-mark') {
-          overloadCount += marks
-        } else {
-          overloadCount += ruleSpent.length
-        }
-        overloadElement = ruleSpent[0].element
-      }
+      applyRotationMarkRules({
+        characterId: character.id,
+        grade,
+        action,
+        time: times[actionIndex] ?? 0,
+        hits: hitCountFor(action),
+        state,
+        team,
+        overloads,
+      })
     }
+    const overloadList = [...overloads.values()]
+    const overloadCount = overloadList.reduce((sum, entry) => sum + entry.count, 0)
+    const overloadElement = overloadList[0]?.element
     // A mark column shows the full held state, not only elements whose count
     // changed on this action. Keep every tracked element so unchanged marks
     // remain visible through long stretches without a gain or spend.
@@ -976,7 +1035,7 @@ function simulateResourcesWithGrades(
         ...Object.keys(state.marks),
       ]),
     ]
-    return {
+    const resource: RotationActionResources = {
       marks: markElements.map((element) => {
         const beforeValue = before[element] ?? 0
         const afterValue = state.marks[element] ?? 0
@@ -994,7 +1053,11 @@ function simulateResourcesWithGrades(
       ghostCount,
       overloadCount,
       overloadElement,
+      overloads: overloadList,
     }
+    const stateSnapshot = rotationMarkStateSnapshot(state, times[actionIndex] ?? 0)
+    if (Object.keys(stateSnapshot).length > 0) resource.states = stateSnapshot
+    return resource
   })
 }
 
@@ -1003,8 +1066,9 @@ export function rotationActionResources(
   actions: RotationNormalizedAction[],
   characters: Character[],
   grades: number[],
+  options?: RotationMarkSimulationOptions,
 ): RotationActionResources[] {
-  return simulateResourcesWithGrades(actions, characters, grades)
+  return simulateResourcesWithGrades(actions, characters, grades, options)
 }
 
 function simulateResources(
@@ -1079,6 +1143,8 @@ export interface RotationDamageCombos {
   r?: CharacterCombo
   x?: CharacterCombo
   ghost: CharacterCombo[]
+  /** Derived form id -> dataset combo (from the roster's `forms[]`). */
+  forms?: Record<string, CharacterCombo>
 }
 
 type DamageCombos = RotationDamageCombos
@@ -1142,6 +1208,12 @@ function prepareDamageCombos(
     )
     if (combo) ghost[stage - 3] = combo
   }
+  const forms: Record<string, CharacterCombo> = {}
+  for (const form of ROTATION_ROSTER_DATA[character.id]?.forms ?? []) {
+    if (!form.comboId) continue
+    const combo = combos.find((entry) => entry.id === form.comboId)
+    if (combo) forms[form.id] = combo
+  }
   return {
     normal,
     heavy,
@@ -1149,6 +1221,7 @@ function prepareDamageCombos(
     r: combos.find((combo) => combo.category === '星决技'),
     x: combos.find((combo) => combo.category === '星携技'),
     ghost,
+    ...(Object.keys(forms).length > 0 ? { forms } : {}),
   }
 }
 
@@ -1159,9 +1232,10 @@ export function rotationDamageCombos(character: Character): RotationDamageCombos
 
 /** Map a normalized rotation action onto its prepared damage combo. */
 export function comboForAction(
-  action: RotationTimedAction,
+  action: Pick<RotationNormalizedAction, 'kind' | 'stage' | 'form'>,
   damageCombos: DamageCombos,
 ): CharacterCombo | undefined {
+  if (action.form) return damageCombos.forms?.[action.form]
   if (action.kind === 'a') return damageCombos.normal[(action.stage ?? 1) - 1]
   if (action.kind === 'z') return damageCombos.heavy[(action.stage ?? 1) - 1]
   if (action.kind === 'e') return damageCombos.e
@@ -1282,15 +1356,24 @@ function actionDamage(
     }
   }
 
-  if (resource.overloadCount > 0 && resource.overloadElement) {
+  const overloadParts = (resource.overloads ?? [])
+    .filter((entry) => entry.count > 0)
+    .map((entry) => ({ element: entry.element, count: entry.count }))
+  if (
+    overloadParts.length === 0 &&
+    resource.overloadCount > 0 &&
+    resource.overloadElement
+  ) {
+    overloadParts.push({ element: resource.overloadElement, count: resource.overloadCount })
+  }
+  if (overloadParts.length > 0) {
+    const overloadTotal = overloadParts.reduce((sum, part) => sum + part.count, 0)
     const overloadCombo: CharacterCombo = {
       ...combo,
-      markPlans: [
-        [{ element: resource.overloadElement, count: resource.overloadCount }],
-      ],
+      markPlans: [overloadParts],
       markDealsDamage: true,
-      markCost: resource.overloadCount,
-      markMax: resource.overloadCount,
+      markCost: overloadTotal,
+      markMax: overloadTotal,
     }
     overloadDamage = comboDamage(
       raw,
@@ -1355,13 +1438,35 @@ export function computeRotationCombat(
         },
         damageCombos[action.slotIndex],
       )
-      const notes =
-        resource.ghostCount > 0
-          ? [
-              ...action.notes,
-              `鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`,
-            ]
-          : action.notes
+      const notes = [...action.notes]
+      if (resource.ghostCount > 0) {
+        notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
+      }
+      if (resource.overloadCount > 0) {
+        const parts =
+          (resource.overloads ?? []).filter((entry) => entry.count > 0).length > 0
+            ? (resource.overloads ?? []).filter((entry) => entry.count > 0)
+            : resource.overloadElement
+              ? [
+                  {
+                    element: resource.overloadElement,
+                    count: resource.overloadCount,
+                    marks: resource.overloadCount,
+                  },
+                ]
+              : []
+        if (parts.length > 0) {
+          notes.push(
+            `超限：${parts
+              .map((entry) =>
+                entry.marks > entry.count
+                  ? `${entry.element} ×${entry.count}（消耗 ${entry.marks} 枚）`
+                  : `${entry.element} ×${entry.count}`,
+              )
+              .join('、')}`,
+          )
+        }
+      }
       return {
         ...action,
         ...resource,

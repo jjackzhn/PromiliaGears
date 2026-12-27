@@ -105,4 +105,29 @@ describe('custom rotation scoring', () => {
   it('reports an invalid custom loop instead of silently falling back', () => {
     expect(() => solveTeam(dataset, [request('107001')], undefined, 'q')).toThrow(/奇波/)
   })
+
+  it('uses derived heavy form combos when scoring the loop', () => {
+    const nominal = (id: string, notation: string) =>
+      buildCustomRotationCharacters(dataset, [request(id)], notation)[0].rotation.nominal
+
+    // 107003: a2 -> 重击·第二型 (336% vs base 252% at Lv12).
+    const abiBase = nominal('107003', 'z')
+    const abiForm = nominal('107003', 'a1 a2 z') - nominal('107003', 'a1 a2')
+    expect(abiBase).toBeGreaterThan(0)
+    expect(abiForm / abiBase).toBeCloseTo(336 / 252, 6)
+
+    // 109002: e -> 勇毅 -> z is 重击·第二型 (735% vs 210%). No 2-mark
+    // condition is active here, so the conditional upgrade stays off.
+    // Grade 6 adds G1's flat +420% at Lv12 and G2's x1.15 factor.
+    const xiaerBase = nominal('109002', 'z')
+    const xiaerForm = nominal('109002', 'e z') - nominal('109002', 'e')
+    expect(xiaerBase).toBeGreaterThan(0)
+    expect(xiaerForm / xiaerBase).toBeCloseTo(((735 + 420) * 1.15) / 210, 6)
+
+    // 101008: e grants 阴阳聚气 and G6 adds a flat bonus to the enhanced heavy.
+    const pepeBase = nominal('101008', 'z')
+    const pepeForm = nominal('101008', 'e z') - nominal('101008', 'e')
+    expect(pepeBase).toBeGreaterThan(0)
+    expect(pepeForm).toBeGreaterThan(pepeBase * (3034.5 / 126))
+  })
 })

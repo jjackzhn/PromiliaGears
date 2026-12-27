@@ -24,6 +24,7 @@ import {
   ROTATION_ROSTER_DATA,
   type RotationRosterActionDef as ActionDef,
   type RotationRosterCharacterData as CharacterRotationData,
+  type RotationRosterFormDef as RotationFormDef,
   type RotationRosterTimeStop as RotationTimeStop,
 } from './rotationRoster'
 
@@ -132,6 +133,8 @@ export interface RotationNormalizedAction {
   display: string
   autoX: boolean
   derived: boolean
+  /** Derived form selected from the action sequence (undefined = base form). */
+  form?: string
   control: string
   /** Full animation frame count from the client table. */
   duration: number
@@ -176,6 +179,63 @@ function actionDefFor(
 
 function canonicalCancelKey(kind: RotationActionKind, stage?: number): string {
   return kind === 'a' ? `a${stage ?? 1}` : kind
+}
+
+/** Token used to match `forms[].when.after` and `states[].grants`. */
+function actionToken(
+  kind: RotationActionKind,
+  stage: number | undefined,
+  formId: string | undefined,
+): string {
+  if (formId) return `${kind}:${formId}`
+  return kind === 'a' || kind === 'z' ? `${kind}${stage ?? 1}` : kind
+}
+
+/** Frames of `def` frozen by its own time stops inside [0, frame). */
+function pausedWithin(def: ActionDef, frame: number): number {
+  let paused = 0
+  for (const stop of def.timeStops ?? []) {
+    const from = Math.max(0, stop.start)
+    const to = Math.min(frame, stop.start + stop.frames)
+    if (to > from) paused += to - from
+  }
+  return paused
+}
+
+/** Game-clock offset of `frame` inside one action (time stops excluded). */
+function gameOffsetWithin(def: ActionDef, frame: number): number {
+  return frame - pausedWithin(def, frame)
+}
+
+interface FormRuntimeState {
+  /** Game-frame clock (time-stop aware) at the current sequence position. */
+  gameFrame: number
+  /** Active timed states: state id -> [from, until) in game frames. */
+  states: Map<string, { from: number; until: number }>
+  /** Previous same-slot action token; reset on switch. */
+  previous: string | null
+  /** Next bare `a` is forced to this normal stage (109002 heavy-second -> a5). */
+  shortcutStage: number | null
+}
+
+function selectRotationForm(
+  data: CharacterRotationData,
+  kind: 'a' | 'z',
+  runtime: FormRuntimeState,
+): RotationFormDef | undefined {
+  for (const form of data.forms ?? []) {
+    if (form.kind !== kind) continue
+    const { state, after } = form.when
+    if (state) {
+      const window = runtime.states.get(state)
+      if (!window || runtime.gameFrame < window.from || runtime.gameFrame >= window.until) {
+        continue
+      }
+    }
+    if (after && !after.includes(runtime.previous ?? '')) continue
+    return form
+  }
+  return undefined
 }
 
 type CooldownAction = Pick<
@@ -281,19 +341,32 @@ export function normalizeRotation(party: string[], notation: string): Normalized
   const switches: number[] = []
   /** Full-mode start frame of each normalized action (used for switch-safe overlap). */
   const actionStarts: number[] = []
+  /** Game-clock start frame of each normalized action (switch-safe rewinds too). */
+  const actionGameStarts: number[] = []
+  /** Runtime for state-timed and adjacency-triggered derived forms. */
+  const formRuntime: FormRuntimeState = {
+    gameFrame: 0,
+    states: new Map(),
+    previous: null,
+    shortcutStage: null,
+  }
 
   const append = (
     kind: RotationActionKind,
     options: {
       stage?: number
       derived?: boolean
+      form?: RotationFormDef
       autoX?: boolean
       notes?: string[]
       display?: string
     } = {},
   ) => {
     const data = ROTATION_DATA[party[current]]
-    const def = actionDefFor(data, { kind, stage: options.stage, derived: options.derived }, fastHeavy.get(data.id) ?? false)
+    const form = options.form
+    const def = form
+      ? form.stages[(options.stage ?? form.stages.length) - 1]
+      : actionDefFor(data, { kind, stage: options.stage, derived: options.derived }, fastHeavy.get(data.id) ?? false)
     const display =
       options.display ??
       (kind === 'a' || (kind === 'z' && options.stage !== undefined)
@@ -316,16 +389,38 @@ export function normalizeRotation(party: string[], notation: string): Normalized
       dodgeCancelFrom: def.dodgeCancelFrom,
       timeStops: def.timeStops,
       notes: options.notes ?? [],
-      cancels: data.cancels[canonicalCancelKey(kind, options.stage)] ?? {},
+      cancels: form?.cancels ?? data.cancels[canonicalCancelKey(kind, options.stage)] ?? {},
     }
+    if (form) action.form = form.id
     const startedAt = timeFrames
+    const startedGame = formRuntime.gameFrame
     actions.push(action)
     actionStarts.push(startedAt)
+    actionGameStarts.push(startedGame)
     timeFrames += def.ready
+    formRuntime.gameFrame += def.ready - pausedWithin(def, def.ready)
+    // Timed states (durations from skill text): grant/refresh at the anchor,
+    // consume when a form that requires it is used.
+    const token = actionToken(kind, options.stage, form?.id)
+    for (const state of data.states ?? []) {
+      if (!state.grants.includes(token)) continue
+      const anchorFrame =
+        state.anchor === 'lastHit' ? def.lastHit : state.anchor === 'start' ? 0 : def.ready
+      const from = startedGame + gameOffsetWithin(def, anchorFrame)
+      formRuntime.states.set(state.id, { from, until: from + state.frames })
+    }
+    if (form?.consumes) formRuntime.states.delete(form.consumes)
+    for (const state of data.states ?? []) {
+      if (state.consumedBy?.includes(form?.id ?? '')) formRuntime.states.delete(state.id)
+    }
+    formRuntime.previous = token
+    formRuntime.shortcutStage = form?.nextNormalStage ?? null
     if (kind === 'a') {
       chain = options.stage ?? 1
     } else if (kind === 's' && data.dodgeKeepsCombo) {
       // Yuan's dodge keeps the current normal-attack stage.
+    } else if (form?.keepsChain) {
+      // Enhanced heavy (佩佩) does not reset the normal-attack stage count.
     } else {
       chain = 0
     }
@@ -365,6 +460,7 @@ export function normalizeRotation(party: string[], notation: string): Normalized
       const previousAction = actions[actions.length - 1]
       if (previousAction?.switchSafe) {
         timeFrames = actionStarts[actions.length - 1]
+        formRuntime.gameFrame = actionGameStarts[actions.length - 1]
       }
       // The switch boundary points at the first action that begins at/after
       // the switch (which can be an auto exit/entry x).  Recording it before
@@ -380,6 +476,8 @@ export function normalizeRotation(party: string[], notation: string): Normalized
       chain = 0
       lastKind = null
       lastWasX = false
+      formRuntime.previous = null
+      formRuntime.shortcutStage = null
       // 入场式星携技：在角色切入之后插入（如 |2x）。
       const entering = ROTATION_DATA[party[current]]
       const nextAtom = atoms[ai + 1]
@@ -410,6 +508,17 @@ export function normalizeRotation(party: string[], notation: string): Normalized
         })
         continue
       }
+      if (formRuntime.shortcutStage !== null) {
+        const stage = formRuntime.shortcutStage
+        if (atom.digit !== undefined && atom.digit !== stage) {
+          fail(
+            `第 ${atom.pos} 位：${data.name}投枪后只能直接接 a${stage}，无法打出 a${atom.digit}`,
+          )
+        }
+        append('a', { stage, display: `a${stage}`, notes: ['重击·第二型后直接普攻第五段'] })
+        formRuntime.shortcutStage = null
+        continue
+      }
       const nextStage = chain >= data.normal.length ? 1 : chain + 1
       if (atom.digit !== undefined) {
         if (atom.digit < 1 || atom.digit > data.normal.length) {
@@ -426,16 +535,21 @@ export function normalizeRotation(party: string[], notation: string): Normalized
       continue
     }
     if (atom.kind === 'z') {
-      const maxStage = data.z.length
+      const form = selectRotationForm(data, 'z', formRuntime)
+      const maxStage = form ? form.stages.length : data.z.length
       const stage = atom.digit ?? maxStage
       if (stage < 1 || stage > maxStage) {
-        fail(`第 ${atom.pos} 位：${data.name}没有 z${stage}（重击共 ${maxStage} 段）`)
+        fail(
+          `第 ${atom.pos} 位：${data.name}没有 z${stage}（${form ? '当前形态共' : '重击共'} ${maxStage} 段）`,
+        )
       }
       append('z', {
         stage,
+        form,
         display: atom.digit === undefined ? 'z' : `z${stage}`,
-        notes:
-          stage === maxStage && fastHeavy.get(data.id)
+        notes: form
+          ? [form.name]
+          : stage === maxStage && fastHeavy.get(data.id)
             ? ['条件允许的快速最大蓄力重击']
             : [],
       })

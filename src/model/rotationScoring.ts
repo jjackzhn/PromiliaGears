@@ -8,6 +8,7 @@ import type {
 } from './types'
 import { comboSkillLevel, skillLevelsAtRank } from './loadout'
 import {
+  comboForAction,
   rotationActionResources,
   rotationDamageCombos,
   type RotationDamageCombos,
@@ -92,19 +93,6 @@ function conditionalMultiplier(
   return bonus
 }
 
-function comboForAction(
-  kind: string,
-  stage: number | undefined,
-  combos: RotationDamageCombos,
-): CharacterCombo | undefined {
-  if (kind === 'a') return combos.normal[(stage ?? 1) - 1]
-  if (kind === 'z') return combos.heavy[(stage ?? 1) - 1]
-  if (kind === 'e') return combos.e
-  if (kind === 'r') return combos.r
-  if (kind === 'x') return combos.x
-  return undefined
-}
-
 interface WeightBucket {
   category: string
   basis: 'ATK' | 'DEF' | 'HP'
@@ -158,7 +146,7 @@ function buildRotation(
     const action = actions[index]
     if (action.charId !== character.id) continue
     const resource = resources[index]
-    const combo = comboForAction(action.kind, action.stage, combos)
+    const combo = comboForAction(action, combos)
     if (combo) {
       const skillLevel = comboSkillLevel(skillLevels, combo.category)
       let weight =
@@ -176,12 +164,26 @@ function buildRotation(
           (resource.ghostCount / copies)
         addWeight(buckets, ghost, weight, fallbackElements)
       }
-      if (resource && resource.overloadCount > 0 && resource.overloadElement) {
-        overloadMarks += resource.overloadCount
-        overloadElements.set(
-          resource.overloadElement,
-          (overloadElements.get(resource.overloadElement) ?? 0) + resource.overloadCount,
-        )
+      if (resource) {
+        const overloads =
+          resource.overloads?.length
+            ? resource.overloads
+            : resource.overloadCount > 0 && resource.overloadElement
+              ? [
+                  {
+                    element: resource.overloadElement,
+                    count: resource.overloadCount,
+                  },
+                ]
+              : []
+        for (const entry of overloads) {
+          if (!(entry.count > 0)) continue
+          overloadMarks += entry.count
+          overloadElements.set(
+            entry.element,
+            (overloadElements.get(entry.element) ?? 0) + entry.count,
+          )
+        }
       }
     }
   }
