@@ -47,6 +47,7 @@
 
 ### Changed
 
+- 循环排轴数据集中到 `public/data/actiondata.json`：动作时间轴、取消/停时窗、逐段/逐档与形态倍率、命中帧、资源审计和规则常量改由该文件承载，原有 `rotation*Data.ts` 只保留类型与读取视图；`actualNormal` 不再重复 dataset 中已有的源千代五段连招，重击逐档数据改以 `datasetCombo` 引用 dataset 的 `-heavy` 连招。新增[循环排轴数据结构](docs/reference/actiondata-schema.md)与[生成与校验流程](docs/development/actiondata-generation.md)，外部数据工具仓提供对应的客户端校验导出脚本与结构校验器。
 - 统一角色英文名：角色目录补充 24 名角色的官方英文名拼写，角色页同步展示；代码注释与测试标识符改用规范英文名（如 MINAMOTO CHIYO、LURUKA、SHALLE 等）而非旧拼音或简称。
 - 角色机制文档按角色拆分：`docs/model/character-mechanics.md` 保留角色目录与共享团队机制，24 名角色的动作时间轴、形态与倍率、资源与状态、团队拐力及限制分别迁入 `docs/model/characters/<id>.md`，统一章节结构；相关说明不再按角色来源分层描述。
 - 循环排轴的破韧覆盖改为按各伤害段的命中帧与倍率加权（不再按动作伤害窗口或段数占比）；仅部分覆盖的动作会在时间单元格以与技能明细相同的简化分段表达式列出伤害段（多 hit 同帧折叠、不同帧分开），按已覆盖/未覆盖配色并带纯文本悬浮提示。

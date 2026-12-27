@@ -109,7 +109,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 
 ## 循环排轴改动的验证
 
-循环排轴的动作帧数、允许窗、停时与冷却数据集中存放在 `src/model/rotationRoster.ts` 的 `ROTATION_ROSTER_DATA` 中；`rotationTimeline.ts` 只负责规范化、三口径布局与冷却校验，不得维护第二份动作表。`ROTATION_ROSTER_DATA` 中的既有帧值与动作配置不得改动。修改时必须同时：
+循环排轴的动作帧数、允许窗、停时与冷却数据集中存放在 `public/data/actiondata.json` 的 `roster` 段（`src/model/rotationRoster.ts` 的 `ROTATION_ROSTER_DATA` 是类型化视图）；`rotationTimeline.ts` 只负责规范化、三口径布局与冷却校验，不得维护第二份动作表。`actiondata.json` 中经审核的既有帧值与动作配置不得改动；修改时必须同时：
 
 - 更新或新增 `rotationTimeline.test.ts` 的规范化、起始帧、总帧数、冷却/取消/停时或新机制断言；新增角色或改动回退逻辑时，保证 24 名角色的基础用例仍通过；
 - 评估 `rotationCombat.test.ts` 的总伤、破坏覆盖与资源断言，并解释变化；
@@ -139,7 +139,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 - 没有覆盖率门槛、快照测试或属性模糊测试；测试用例是按规则与边界案例挑选的样本。
 - 没有真实浏览器、可访问性树、拖拽、键盘焦点的自动化断言；界面仅人工验证。
 - 数据范围、部位名称、Lv11 手写数值等由数据测试锁定。数据更新后若某个测试失败，先判断是数据预期变化还是代码/测试过时，不要直接覆盖期望值。
-- 循环排轴的数据覆盖全部 24 名角色：动作、取消窗、停时、形态与资源分别由 `rotationRoster.ts`、`rotationActionData.ts`、`rotationFormData.ts`、`rotationExactFormData.ts`、`rotationMarkRules.ts` 等数据与资源模拟提供，各角色仍存在的近似见其角色页与[已知限制](../reference/limitations.md#循环排轴的近似)。`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定 105 条印记事件审计账本、取消窗、形态切换、共享/隔离印记池、每种印记上限 5 与当行动溢出量等样本。数据推断值不代表已获游戏内实测验证。
+- 循环排轴的数据覆盖全部 24 名角色：动作、命中帧、形态与资源分别由 `public/data/actiondata.json` 的 `roster`、`hitFrames`、`actualNormal`、`actualHeavyStages`、`exactFormCombos`、`approximateForms`、`markElements`、`markAuditEvents`、`resourceClasses`、`formAudit` 等段提供（`rotationRoster.ts`、`rotationActionData.ts`、`rotationFormData.ts`、`rotationExactFormData.ts`、`rotationMarkRules.ts` 等为类型化视图），各角色仍存在的近似见其角色页与[已知限制](../reference/limitations.md#循环排轴的近似)。`actionData.test.ts` 校验 JSON 契约与去重引用；`rotationMarks.test.ts` / `rotationTimeline.test.ts` / `rotationCombat.test.ts` 锁定 105 条印记事件审计账本、取消窗、形态切换、共享/隔离印记池、每种印记上限 5 与当行动溢出量等样本。数据推断值不代表已获游戏内实测验证。生成与导出流程见[循环排轴数据生成与校验](actiondata-generation.md)。
 - 自定义循环评分用例覆盖全部角色普攻倍率、循环权重推导、资源驱动超限、派生形态评分、混合编队求解与非法输入拒绝；没有对全部 24 名角色逐一做自定义循环求解或金值回归。
 - 文本推断型 buff 标签与手写团队增益以样本覆盖为主，特殊机制仍可能遗漏；遗漏应写入[已知限制](../reference/limitations.md)或补充用例。
 

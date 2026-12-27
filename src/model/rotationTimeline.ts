@@ -1,9 +1,8 @@
 /**
  * Combat rotation (action timeline) model for every character in the public
- * dataset.  Per-character action tables live in `rotationRoster.ts`; the three
- * originally supported characters (源千代 104001 / 诺诺 199003 / 璐璐卡 108002)
- * keep their hand-verified tables, while the rest carry conservative values
- * derived from the same client `skill_control_*` dumps.
+ * dataset.  Per-character action tables live in `rotationRoster.ts` and are
+ * generated into `public/data/actiondata.json` from client action data; every
+ * character uses the same model schema.
  *
  * Frame numbers come from the client `skill_control_*` dumps:
  *   - `duration` = frameCountDict[0] (60 fps), the full animation length
@@ -20,6 +19,8 @@
  * The parser only accepts the compact notation documented in the README.
  */
 
+import actionData from '../../public/data/actiondata.json'
+
 import {
   ROTATION_ROSTER_DATA,
   type RotationRosterActionDef as ActionDef,
@@ -35,22 +36,22 @@ type RawActionKind = RotationActionKind | 'q'
 export type { RotationRosterTimeStop as RotationTimeStop } from './rotationRoster'
 
 /** Marks a stance-break point in the expression; the break window is 11s. */
-export const ROTATION_BREAK_WINDOW_SECONDS = 11
+export const ROTATION_BREAK_WINDOW_SECONDS = actionData.constants.breakWindowSeconds
 export const ROTATION_BREAK_WINDOW_FRAMES = ROTATION_BREAK_WINDOW_SECONDS * 60
 /**
  * Client `BattleConfigData.switchStateTime = 400` (ms), converted to 60 fps.
  * Switching again before this many frames have elapsed is rejected.
  */
-export const ROTATION_SWITCH_COOLDOWN_FRAMES = 24
+export const ROTATION_SWITCH_COOLDOWN_FRAMES = actionData.constants.switchCooldownFrames
 /**
  * Client dodge `skillsub_logic`: coolDownCount=3, coolDown=1000ms,
  * coolDownHint=1200ms.  Up to three dodges can be used in a burst; once the
  * third is spent, a 1000ms cooldown starts.  If the next cast is more than
  * 1200ms after the burst's first cast, the burst counter resets instead.
  */
-export const ROTATION_DODGE_MAX_CHARGES = 3
-export const ROTATION_DODGE_COOLDOWN_FRAMES = 60
-export const ROTATION_DODGE_CHAIN_FRAMES = 72
+export const ROTATION_DODGE_MAX_CHARGES = actionData.constants.dodgeMaxCharges
+export const ROTATION_DODGE_COOLDOWN_FRAMES = actionData.constants.dodgeCooldownFrames
+export const ROTATION_DODGE_CHAIN_FRAMES = actionData.constants.dodgeChainFrames
 
 const ROTATION_DATA: Record<string, CharacterRotationData> = ROTATION_ROSTER_DATA
 

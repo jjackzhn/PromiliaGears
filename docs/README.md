@@ -11,7 +11,7 @@
 | 看不懂结果卡、技能明细或循环排轴 | [结果解读](guide/results.md) |
 | 想理解伤害如何计算、为什么这样假设 | [计算假设](model/assumptions.md) 与[伤害模型](model/damage.md) |
 | 想查某个角色的动作、形态或资源规则 | [角色目录](model/character-mechanics.md#角色目录) |
-| 想确认某个数据字段或术语 | [数据结构](reference/data-schema.md) 与[术语表](reference/glossary.md) |
+| 想确认某个数据字段或术语 | [数据结构](reference/data-schema.md)、[循环排轴数据结构](reference/actiondata-schema.md) 与[术语表](reference/glossary.md) |
 | 想修改代码、求解器或界面 | [架构](development/architecture.md) 与 [AGENTS.md](../AGENTS.md) |
 | 想了解当前模型还不能做什么 | [已知限制](reference/limitations.md) |
 
@@ -36,6 +36,7 @@
 - [架构](development/architecture.md)：模块职责、数据流与构建部署。
 - [求解器](development/optimizer.md)：搜索策略、候选保留与性能约束。
 - [数据接口](development/data-interface.md)：应用消费的数据契约与校验。
+- [循环排轴数据生成与校验](development/actiondata-generation.md)：`actiondata.json` 的客户端来源、导出工具、复核与文档同步清单。
 - [测试](development/testing.md)：测试策略、数值回归与运行方式。
 - [界面约定](development/ui-conventions.md)：组件、状态与交互规则。
 - [文档写作规范](development/documentation-style.md)：文档结构、证据要求与长期维护流程。
@@ -44,6 +45,7 @@
 
 - [术语表](reference/glossary.md)：统一术语与缩写。
 - [数据结构](reference/data-schema.md)：`public/data/dataset.json` 的公开字段说明。
+- [循环排轴数据结构](reference/actiondata-schema.md)：`public/data/actiondata.json` 的字段、去重约定与更新提示。
 - [已知限制](reference/limitations.md)：当前未支持、近似处理与适用范围。
 - [公开研究](research/README.md)：可复现的机制观察与待验证问题。
 

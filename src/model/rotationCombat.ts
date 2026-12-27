@@ -46,7 +46,9 @@ import {
 import {
   ROTATION_ACTUAL_HEAVY_STAGES,
   ROTATION_ACTUAL_NORMAL,
+  ROTATION_APPROXIMATE_FORMS,
 } from './rotationActionData'
+import actionData from '../../public/data/actiondata.json'
 import { ROTATION_EXACT_FORM_COMBOS } from './rotationExactFormData'
 import { ROTATION_ROSTER_DATA } from './rotationRoster'
 import { ROTATION_HIT_FRAMES } from './rotationHitFrames'
@@ -905,9 +907,9 @@ const GHOST_COPIES: Record<number, number> = {
 const EMBER_MAX = 6
 
 /** 趁胜追击: one shared enemy debuff, capped at 6 stacks. */
-export const PURSUIT_STACK_CAP = 6
+export const PURSUIT_STACK_CAP = actionData.constants.pursuitStackCap
 /** Each 趁胜追击 stack raises non-overload damage during break by 10%. */
-export const PURSUIT_DAMAGE_PER_STACK = 0.1
+export const PURSUIT_DAMAGE_PER_STACK = actionData.constants.pursuitDamagePerStack
 
 type RotationResourceTimedLikeAction = RotationNormalizedAction &
   Partial<Pick<RotationTimedAction, 'startFrame' | 'endFrame' | 'lastHitFrame'>>
@@ -1317,13 +1319,20 @@ function prepareDamageCombos(
   const actualHeavy = ROTATION_ACTUAL_HEAVY_STAGES[character.id]
   const heavy = heavyBase
     ? actualHeavy?.length
-      ? actualHeavy.map((form, index) => ({
-          ...heavyBase,
-          id: `${heavyBase.id}-${index + 1}`,
-          multipliers: form.multipliers,
-          hitCount: form.hitCount,
-          hitParts: form.hitParts,
-        }))
+      ? actualHeavy.map((form, index) => {
+          const source =
+            'datasetCombo' in form
+              ? (combos.find((entry) => entry.id === form.datasetCombo) ?? heavyBase)
+              : form
+          return {
+            ...heavyBase,
+            ...source,
+            id: `${heavyBase.id}-${index + 1}`,
+            multipliers: source.multipliers,
+            hitCount: source.hitCount,
+            hitParts: source.hitParts,
+          }
+        })
       : [heavyBase]
     : []
   const ghost: CharacterCombo[] = []
@@ -1339,116 +1348,12 @@ function prepareDamageCombos(
     const combo = combos.find((entry) => entry.id === form.comboId)
     if (combo) forms[form.id] = combo
   }
-  // Forms whose dataset combo is absent can still be modelled approximately:
-  // scale the base heavy at every level so that its Lv12 total equals the
-  // audited text value.  This assumes a flat scaling of every level; the
-  // approximation is surfaced in rotationFormData and limitations.md.
-  const scaledForms: Record<
-    string,
-    { baseId: string; lv12: number; hitCount: number; name: string }
-  > = {
-    '101007-heavy-derived': {
-      baseId: '101007-heavy',
-      lv12: 357,
-      hitCount: 5,
-      name: '重击·派生（近似缩放）',
-    },
-    '108001-heavy-derived': {
-      baseId: '108001-heavy',
-      lv12: 756,
-      hitCount: 32,
-      name: '重击·派生（炽腾，近似缩放）',
-    },
-    '101010-heavy-enhanced': {
-      baseId: '101010-heavy',
-      lv12: 284,
-      hitCount: 7,
-      name: '重击·强化（近似缩放）',
-    },
-    '101010-heavy-special': {
-      baseId: '101010-heavy',
-      lv12: 336,
-      hitCount: 7,
-      name: '重击·特殊（近似缩放）',
-    },
-    '101010-heavy-special-enhanced': {
-      baseId: '101010-heavy',
-      lv12: 454,
-      hitCount: 7,
-      name: '重击·强化特殊（近似缩放）',
-    },
-    '112001-heavy-type2': {
-      baseId: '112001-heavy',
-      lv12: 410,
-      hitCount: 10,
-      name: '重击·第二型（近似缩放）',
-    },
-    '112001-heavy-type3': {
-      baseId: '112001-heavy',
-      lv12: 609,
-      hitCount: 8,
-      name: '重击·第三型（近似缩放）',
-    },
-    '199001-heavy-derived': {
-      baseId: '199001-heavy',
-      lv12: 265,
-      hitCount: 18,
-      name: '重击·派生（近似缩放）',
-    },
-    '199002-heavy-derived': {
-      baseId: '199002-heavy',
-      lv12: 265,
-      hitCount: 18,
-      name: '重击·派生（近似缩放）',
-    },
-    '199001-thrust': {
-      baseId: '199001-heavy',
-      lv12: 32,
-      hitCount: 2,
-      name: '突刺（近似缩放）',
-    },
-    '199002-thrust': {
-      baseId: '199002-heavy',
-      lv12: 32,
-      hitCount: 2,
-      name: '突刺（近似缩放）',
-    },
-    '109001-chase': {
-      baseId: '109001-normal',
-      lv12: 265,
-      hitCount: 6,
-      name: '派生追击（近似缩放）',
-    },
-    '112002-heavy-type2': {
-      baseId: '112002-heavy',
-      lv12: 470,
-      hitCount: 6,
-      name: '重击·第二型（近似缩放）',
-    },
-    '111001-chase-1': {
-      baseId: '111001-heavy',
-      lv12: 221,
-      hitCount: 12,
-      name: '追击·第一段（近似缩放）',
-    },
-    '111001-chase-2': {
-      baseId: '111001-heavy',
-      lv12: 315,
-      hitCount: 22,
-      name: '追击·第二段（近似缩放）',
-    },
-    '111001-chase-3': {
-      baseId: '111001-heavy',
-      lv12: 378,
-      hitCount: 14,
-      name: '追击·第三段（近似缩放）',
-    },
-  }
-  for (const [formId, spec] of Object.entries(scaledForms)) {
+  // Remaining text-scaled fallback forms (data lives in actiondata.json's
+  // approximateForms; rotationFormData/limitations surface the approximation).
+  for (const [formId, spec] of Object.entries(ROTATION_APPROXIMATE_FORMS)) {
     if (ROTATION_EXACT_FORM_COMBOS[formId]) continue
-    if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
-      continue
-    }
+    const inRoster = ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId) ?? false
+    if (!inRoster && !formId.startsWith(`${character.id}-`)) continue
     const base = combos.find((entry) => entry.id === spec.baseId)
     if (!base) continue
     const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
@@ -1461,7 +1366,7 @@ function prepareDamageCombos(
         (value) => Math.round(((value * spec.lv12) / baseLv12) * 100) / 100,
       ),
       hitCount: spec.hitCount,
-      note: '派生重击 357%（Lv12）按基础重击逐级比例缩放，属近似',
+      note: spec.note ?? `${spec.name} ${spec.lv12}%（Lv12）按基础 combo 逐级比例缩放，属近似`,
     }
     delete scaled.hitParts
     forms[formId] = scaled
@@ -1482,28 +1387,6 @@ function prepareDamageCombos(
       hitCount: spec.hitCount,
       hitParts: spec.hitParts,
       note: '客户端逐级伤害元素求和（精确）',
-    }
-  }
-  // 108003 蓄电额外两箭的闪电球来源未在客户端控制里独立绑定：保留
-  // 文本可算的缩放 bundle，作为唯一仍为 partial 的附加状态伤害。
-  if (character.id === '108003' && !forms['108003-xudian-arrows']) {
-    const base = combos.find((entry) => entry.id === '108003-heavy')
-    if (base) {
-      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
-      if (baseLv12 > 0) {
-        const xudian: CharacterCombo = {
-          ...base,
-          id: '108003-xudian-arrows',
-          name: '蓄电·额外两箭（近似缩放）',
-          multipliers: base.multipliers.map(
-            (value) => Math.round(((value * 403.2) / baseLv12) * 100) / 100,
-          ),
-          hitCount: 24,
-          note: '蓄电时 z3 额外 2 箭各生成闪电球（2×12×16.8%=403.2%）按基础重击逐级比例缩放，属近似',
-        }
-        delete xudian.hitParts
-        forms['108003-xudian-arrows'] = xudian
-      }
     }
   }
   return {

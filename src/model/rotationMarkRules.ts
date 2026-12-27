@@ -17,10 +17,11 @@
  * does not depend on the git-ignored research directory.
  */
 
+import actionData from '../../public/data/actiondata.json'
 import type { RotationNormalizedAction } from './rotationTimeline'
 
 /** Every held mark element is capped at five in the client rules. */
-export const ROTATION_MARK_CAP = 5
+export const ROTATION_MARK_CAP = actionData.constants.markCap
 
 /** One element's resolved overload damage for a single action. */
 export interface RotationMarkOverload {
@@ -910,31 +911,11 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
  * consumed (e.g. 103002 雷, 108005 火) are included so teammates/shared pools
  * or future sources can be represented.
  */
-export const ROTATION_MARK_ELEMENTS: Record<string, string[]> = {
-  '101003': ['火'],
-  '101007': ['地'],
-  '101008': ['地', '光'],
-  '101010': ['风', '光'],
-  '101014': ['冰', '暗'],
-  '102001': ['风'],
-  '103002': ['火', '雷'],
-  '107001': ['木', '风'],
-  '107002': ['风', '木'],
-  '107003': ['水', '木'],
-  '108001': ['火', '风'],
-  '108003': ['雷'],
-  '108005': ['地', '火'],
-  '109001': ['雷', '风'],
-  '109002': ['水', '光'],
-  '111001': ['风', '雷'],
-  '112001': ['雷', '暗'],
-  '112002': ['光', '地'],
-  '199001': [],
-  '199002': [],
-  '199008': ['光', '木'],
-}
+export const ROTATION_MARK_ELEMENTS = actionData.markElements as unknown as Record<
+  string,
+  string[]
+>
 
-/** Elements tracked for generic characters so unchanged marks stay visible. */
 export function rotationMarkElements(characterId: string): string[] {
   return [...(ROTATION_MARK_ELEMENTS[characterId] ?? [])]
 }
@@ -961,158 +942,5 @@ export interface RotationMarkAuditEvent {
   reason?: string
 }
 
-export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]> = {
-  101003: [
-    { id: '101003-M1', op: 'gain', action: 'e', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101003-M2', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "e 挂起 pending；名册现在有 z1/z2 两段（共享 10100310 时序，实际 126%/189%），下一次 z2 命中 +1 火" },
-    { id: '101003-M3', op: 'gain', action: 'z2', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "同 101003-M2：z2 可输入并触发 +1 火" },
-    { id: '101003-M4', op: 'gain', action: 'r', elements: ['火'], amountMin: 1, amountMax: 3, status: 'modelled', reason: "「至多获得 3 枚」按上限 3 计（偏乐观假设）" },
-    { id: '101003-M5', op: 'gain', action: 'x', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-  101007: [
-    { id: '101007-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101007-M2', op: 'gain', action: 'e+', elements: ['地'], amountMin: 2, amountMax: 2, status: 'modelled', reason: "a4→z 派生重击（101007-heavy-derived）后挂 pending；下一次 e 基础 +1 再额外 +1（共 2 枚地印记）。全队火/地增伤状态未另建，不计入印记账本" },
-    { id: '101007-M3', op: 'gain', action: 'r', elements: ['地'], amountMin: 3, amountMax: 3, status: 'modelled' },
-    { id: '101007-M4', op: 'gain', action: 'x', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101007-M5', op: 'gain', action: 'r', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-  101008: [
-    { id: '101008-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101008-M2', op: 'gain', action: 'r', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101008-M3', op: 'gain', action: 'x', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101008-M4', op: 'condition', action: 'z+', elements: ['地', '光'], threshold: 2, status: 'modelled', reason: "强化重击 101008-heavy-enhanced 已进入时间轴；多元素 OR 由 marksMeetCondition 按元素判断" },
-    { id: '101008-M5', op: 'condition', action: 'r', elements: ['地', '光'], threshold: 2, status: 'modelled' },
-  ],
-  101010: [
-    { id: '101010-M1', op: 'gain', action: 'a5', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101010-M2', op: 'gain', action: 'z*', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled', reason: "缘结值满 100 触发与君结缘时 +2 风；r 刷新不再重复 +2（触发点存疑，取此口径）" },
-    { id: '101010-M3', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "特殊重击（a5/e 后 z → 101010-heavy-special）耗 1 风 → 1 次超限；时序 10101042 P0 为近似，G6 的 2 印消耗仍见 M5" },
-    { id: '101010-M4', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "强化特殊重击（与君结缘下 a5/e/r 后 z → 101010-heavy-special-enhanced）耗 1 风 → 1 次超限；时序沿用 P0 近似" },
-    { id: '101010-M5', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 2, optional: true, status: 'modelled', reason: "G6：特殊/强化特殊重击可耗至多 2 风；耗 2 时按每枚 1 次超限记 2 次并返还 1 风（净 -1；超限次数为假设）" },
-    { id: '101010-M6', op: 'spend', action: 'e', elements: ['光'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '101010-M7', op: 'spend', action: 'r', elements: ['风', '光'], elementMode: 'each', amountMin: 1, amountMax: 6, optional: true, status: 'modelled' },
-    { id: '101010-M8', op: 'spend', action: 'x', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '101010-M9', op: 'gain', action: 'x', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101010-M10', op: 'gain', action: 'r', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "G4 r 先 +1 光，再参与同一动作的至多 3 光消耗" },
-  ],
-  101014: [
-    { id: '101014-M1', op: 'gain', action: 'e', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101014-M2', op: 'gain', action: 'e', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101014-M3', op: 'gain', action: '木棺(第三型)', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "木棺第三型按每 3 秒一次冲击、每 2 次冲击 +1 冰的近似（游戏时间推进；召唤物伤害本身不建模）" },
-    { id: '101014-M4', op: 'gain', action: 'r', elements: ['暗'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '101014-M5', op: 'gain', action: 'x', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-  102001: [
-    { id: '102001-M1', op: 'gain', action: 'e', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '102001-M2', op: 'gain', action: 'r', elements: ['风'], amountMin: 1, amountMax: 3, status: 'modelled' },
-    { id: '102001-M3', op: 'gain', action: 'passive', elements: ['风'], amountMin: 2, amountMax: 2, status: 'unmodelled', reason: "「意志」受击触发，排轴无敌方攻击事件" },
-  ],
-  103002: [
-    { id: '103002-M1', op: 'gain', action: 'z', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "10 秒冷却用计时器维护；首次重击可触发" },
-    { id: '103002-M2', op: 'spend', action: 'e', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '103002-M3', op: 'spend', action: 'r', elements: ['雷', '火'], elementMode: 'each', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '103002-M4', op: 'spend', action: 'x', elements: ['雷'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-  ],
-  104001: [
-    { id: '104001-M1', op: 'gain', action: 'e', elements: ['暗'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 104001 硬编码分支覆盖（保持原行为）" },
-    { id: '104001-M2', op: 'gain', action: 'r', elements: ['暗'], amountMin: 2, amountMax: 2, status: 'bespoke', reason: "由 rotationCombat 的 104001 硬编码分支覆盖（保持原行为）" },
-    { id: '104001-M3', op: 'gain', action: 'z2', elements: ['暗'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 104001 硬编码分支覆盖（保持原行为）" },
-    { id: '104001-M4', op: 'condition', action: 'ghost3/4/5', elements: ['暗'], threshold: 2, status: 'bespoke', reason: "由 rotationCombat 的 104001 硬编码分支覆盖（保持原行为）" },
-  ],
-  107001: [
-    { id: '107001-M1', op: 'gain', action: 'x', elements: ['木'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '107001-M2', op: 'spend', action: 'e', elements: ['木'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '107001-M3', op: 'gain', action: 'e', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '107001-M4', op: 'gain', action: 'passive', elements: ['风'], amountMin: 1, amountMax: 1, status: 'partial', reason: "普攻逐击已建模；闪击/极限反击箭矢/移动射击来源未建模（时间轴无对应动作）" },
-    { id: '107001-M5', op: 'spend', action: 'z', elements: ['风', '木'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "按 4 层绽放触发的那次重击命中可消耗 1 风/木（文本歧义取此口径；其他重击不消耗）" },
-    { id: '107001-M6', op: 'spend', action: 'r', elements: ['风', '木'], elementMode: 'each', amountMin: 1, amountMax: 4, optional: true, allOfElement: true, maxTriggers: 2, status: 'modelled' },
-    { id: '107001-M7', op: 'gain', action: 'r', elements: ['木'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '107001-M8', op: 'spend', action: 'r', elements: ['木'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-  ],
-  107002: [
-    { id: '107002-M1', op: 'gain', action: 'e', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '107002-M2', op: 'gain', action: 'r', elements: ['木', '风'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '107002-M3', op: 'spend', action: 'r', elements: ['木', '风'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-  ],
-  107003: [
-    { id: '107003-M1', op: 'gain', action: 'e', elements: ['水'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '107003-M2', op: 'spend', action: 'z3', elements: ['水', '木'], elementMode: 'or', amountMin: 2, amountMax: 2, optional: true, status: 'modelled', reason: "重击第三型形态 107003-heavy-第三型（a3/a4 后 z，聚合 1 段）；2 水或 2 木 → 1 次超限" },
-    { id: '107003-M3', op: 'spend', action: 'r', elements: ['水', '木'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, allOfElement: true, maxTriggers: 1, status: 'modelled' },
-  ],
-  108001: [
-    { id: '108001-M1', op: 'gain', action: 'e', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108001-M2', op: 'gain', action: 'x', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108001-M3', op: 'gain', action: 'e', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108001-M4', op: 'spend', action: 'a5', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '108001-M5', op: 'spend', action: 'z', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "炽腾（15s，e/r/x/a5）状态下 z 使用 108001-heavy-derived（P1），耗 1 火并结束炽腾" },
-    { id: '108001-M6', op: 'spend', action: 'r', elements: ['火', '风'], elementMode: 'each', amountMin: 1, amountMax: 4, optional: true, allOfElement: true, maxTriggers: 2, status: 'modelled' },
-  ],
-  108002: [
-    { id: '108002-M1', op: 'gain', action: 'z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖：普通蓄力仅 z3 给 1 枚水；加速蓄力 z2 / z3 各给 1 枚" },
-    { id: '108002-M2', op: 'gain', action: 'z3', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "rotationCombat 108002 分支：普通 z3 给 1 枚水；加速 z3 同样给 1 枚水，不额外叠加" },
-    { id: '108002-M3', op: 'gain', action: 'e后派生重击 z2+', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "加速状态（e 或 a3 后）下 z2 / z3 各给 1 枚水；额外 +1 水已删除" },
-    { id: '108002-M4', op: 'spend', action: 'r', elements: ['水', '冰'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
-    { id: '108002-M5', op: 'gain', action: 'r', elements: ['冰'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 108002 硬编码分支覆盖（保持原行为）" },
-  ],
-  108003: [
-    { id: '108003-M1', op: 'gain', action: 'e', elements: ['雷'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108003-M2', op: 'gain', action: 'r', elements: ['雷'], amountMin: 3, amountMax: 3, status: 'modelled' },
-    { id: '108003-M3', op: 'gain', action: 'x', elements: ['雷'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108003-M4', op: 'gain', action: 'z3', elements: ['雷'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-  108005: [
-    { id: '108005-M1', op: 'spend', action: 'e', elements: ['火', '地'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'partial', reason: "已建模重击(z)与星决技(r)来源的护盾；精准防御来源及护盾数值/吸收未建模" },
-    { id: '108005-M2', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '108005-M3', op: 'gain', action: 'r', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-  109001: [
-    { id: '109001-M1', op: 'gain', action: 'a5', elements: ['雷'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '109001-M2', op: 'spend', action: 'a4', elements: ['雷'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '109001-M3', op: 'spend', action: 'e', elements: ['雷'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '109001-M4', op: 'spend', action: 'r', elements: ['雷', '风'], elementMode: 'each', amountMin: 1, amountMax: 4, optional: true, allOfElement: true, maxTriggers: 2, status: 'modelled' },
-    { id: '109001-M5', op: 'spend', action: 'x', elements: ['雷'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '109001-M6', op: 'condition', action: 'z', elements: ['雷'], threshold: 1, status: 'unmodelled', reason: "能量回复未建模（重击每击回能，条件为持有雷印记）" },
-  ],
-  109002: [
-    { id: '109002-M1', op: 'gain', action: 'a6', elements: ['水'], amountMin: 1, amountMax: 1, status: 'modelled', reason: "第六段 10900205（经 10900202#P1 连段）命中后 +1 水并挂 8 秒勇毅" },
-    { id: '109002-M2', op: 'gain', action: 'r', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '109002-M3', op: 'condition', action: 'heavy-second', elements: ['水', '光'], threshold: 2, status: 'modelled', reason: "多元素 OR 由 marksMeetCondition 处理；630% 升级档由 fullDamage−markDamage 在 109002-heavy-second 形态（仅 e/r 后 8 秒内存在）内计算" },
-  ],
-  111001: [
-    { id: '111001-M1', op: 'gain', action: 'e', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '111001-M2', op: 'spend', action: '追击2/3', elements: ['风', '雷'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "追击第 2/3 段各可耗 1 枚（风优先）；追击第 1 段不耗印记" },
-    { id: '111001-M3', op: 'spend', action: 'r', elements: ['风', '雷'], elementMode: 'or', amountMin: 2, amountMax: 2, optional: true, status: 'modelled' },
-  ],
-  112001: [
-    { id: '112001-M1', op: 'gain', action: 'e', elements: ['雷', '暗'], amountMin: 2, amountMax: 2, status: 'modelled' },
-    { id: '112001-M2', op: 'spend', action: 'z', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "重击第二型（a2/a3/e/x 后 z → 112001-heavy-type2，P1 近似）耗 1 雷/暗 → 1 次超限" },
-    { id: '112001-M3', op: 'spend', action: 'z', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, status: 'modelled', reason: "重击第三型（a4/a5/r 后 z → 112001-heavy-type3，P3 近似）耗至多 2 枚单元素 → 对应超限" },
-    { id: '112001-M4', op: 'spend', action: 'r', elements: ['雷', '暗'], elementMode: 'or', amountMin: 1, amountMax: 2, optional: true, status: 'modelled' },
-  ],
-  112002: [
-    { id: '112002-M1', op: 'gain', action: 'e', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '112002-M2', op: 'spend', action: 'r', elements: ['光', '地'], elementMode: 'or', amountMin: 1, amountMax: 1, status: 'modelled', reason: "仅消耗、不造成超限（markDealsDamage=false 保持）" },
-  ],
-  199001: [
-  { id: '199001-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；随机改属性未建模" },
-  { id: '199001-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：全队上次印记已实现；随机改属性未建模" },
-  { id: '199001-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199001-M1：x 再获得已实现；随机改属性未建模" },
-  ],
-  199002: [
-  { id: '199002-M1', op: 'gain', action: 'e', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "已实现全队「上次」元素再获得（需队友或此前取得过印记）；随机改属性未建模" },
-  { id: '199002-M2', op: 'gain', action: 'r', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：全队上次印记已实现；随机改属性未建模" },
-  { id: '199002-M3', op: 'gain', action: 'x', elements: ['上次'], amountMin: 1, amountMax: 1, status: 'partial', reason: "同 199002-M1：x 再获得已实现；随机改属性未建模" },
-  ],
-  199003: [
-    { id: '199003-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
-    { id: '199003-M2', op: 'spend', action: 'z3', elements: ['地'], elementMode: 'single', amountMin: 1, amountMax: 1, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
-    { id: '199003-M3', op: 'gain', action: 'x', elements: ['地'], amountMin: 2, amountMax: 2, status: 'bespoke', reason: "由 rotationCombat 的 199003 硬编码分支覆盖（保持原行为）" },
-    { id: '199003-M4', op: 'spend', action: 'r', elements: ['地'], elementMode: 'single', amountMin: 1, amountMax: 3, optional: true, maxTriggers: 1, status: 'bespoke', reason: "由硬编码覆盖：r 消耗至多 3 枚地印记但只造成 1 次超限（overloads marks 记消耗枚数）" },
-  ],
-  199008: [
-    { id: '199008-M1', op: 'gain', action: 'e(一段)', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '199008-M2', op: 'gain', action: 'e(二段)', elements: ['光'], amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '199008-M3', op: 'gain', action: 'r', elements: ['光', '木'], amountMin: 3, amountMax: 3, status: 'modelled' },
-    { id: '199008-M4', op: 'gain', action: 'x', elements: ['光'], amountMin: 1, amountMax: 1, status: 'modelled' },
-  ],
-}
+export const ROTATION_MARK_AUDIT_EVENTS =
+  actionData.markAuditEvents as unknown as Record<string, RotationMarkAuditEvent[]>

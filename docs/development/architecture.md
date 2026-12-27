@@ -36,13 +36,15 @@ App.tsx
 | [src/model/conditionalBuffs.ts](../../src/model/conditionalBuffs.ts) | 每角色“计入条件buff”策略：从请求生成策略并按请求对象缓存；效果 key 与全覆盖判定。 |
 | [src/model/optimize.ts](../../src/model/optimize.ts) | 元素预筛、组合预聚合、枚举、Top-100、套装签名去重、四件套多样候选、候选组装与自身 buff 收集；可选第 5 个参数 `scoreCharacter` 只替换评分与 `damageOf` 使用的角色。 |
 | [src/model/team.ts](../../src/model/team.ts) | 手写/数据驱动的团队增益、阈值与展示视图、队伍评分器、坐标下降求解、队伍组合枚举与方案物化；`solveTeam` 接收并应用可选的 `customRotation`。 |
-| [src/model/rotationTimeline.ts](../../src/model/rotationTimeline.ts) | 循环表达式解析与规范化、三口径逐帧时间轴、切换/闪避冷却校验、停时、`^` 破坏窗口；从 `rotationRoster` 读取数据集全部 24 名角色的动作表，未知角色与重复角色会报错。纯函数。 |
-| [src/model/rotationRoster.ts](../../src/model/rotationRoster.ts) | 数据集全部 24 名角色的动作数据：时长、`lastHit`、`ready`、取消窗、停时窗、切换不打断标记、派生/强化形态与定时状态定义；具体动作与形态见各自角色页的「动作时间轴」「形态与倍率」。只包含数据。 |
-| [src/model/rotationActionData.ts](../../src/model/rotationActionData.ts) | 24 名角色逐段普攻与多蓄力角色逐档重击的实际逐级倍率数据；不含时序或触发规则。只包含数据。 |
-| [src/model/rotationHitFrames.ts](../../src/model/rotationHitFrames.ts) | 按 `rotationRoster` 的 control 键索引的客户端逐段命中起始帧（60fps 相对帧）；缺帧为空数组，由 `rotationCombat` 按 `lastHit` 等距插值。只包含数据。 |
-| [src/model/rotationMarkRules.ts](../../src/model/rotationMarkRules.ts) | 数据驱动的印记/资源规则（`ROTATION_MARK_RULES`、`applyRotationMarkRules`）与 105 条审计事件覆盖账本（`ROTATION_MARK_AUDIT_EVENTS`）；支持状态/计时/顺序/返还/至多 N/多元素超限。 |
-| [src/model/rotationResourceData.ts](../../src/model/rotationResourceData.ts) | 24 名角色专属资源的分类记录（A 整数量表 / B 累积值 / C 状态与形态门控 / D 其他），共 78 项；描述性数据，不代表全部已实现为状态机。只包含数据。 |
-| [src/model/rotationFormData.ts](../../src/model/rotationFormData.ts) | 24 名角色 296 条技能形态/派生/强化核查记录及建模状态、证据缺口；描述性数据，不改变可执行时间轴。只包含数据。 |
+| [public/data/actiondata.json](../../public/data/actiondata.json) | 循环排轴数据的唯一来源：动作时间轴与取消/停时/形态状态、逐段/逐档与形态倍率、命中帧、印记元素与审计账本、资源分类、形态核查账本及时间轴常量；字段契约见 [actiondata 数据结构](../reference/actiondata-schema.md)。 |
+| [src/model/rotationTimeline.ts](../../src/model/rotationTimeline.ts) | 循环表达式解析与规范化、三口径逐帧时间轴、切换/闪避冷却校验、停时、`^` 破坏窗口；通过 `rotationRoster` 读取全部 24 名角色的动作表，未知角色与重复角色会报错。纯函数。 |
+| [src/model/rotationRoster.ts](../../src/model/rotationRoster.ts) | 定义 `RotationRoster*` 接口并从 `actiondata.json` 的 `roster` 段导出 `ROTATION_ROSTER_DATA`；具体动作与形态见各自角色页的「动作时间轴」「形态与倍率」。 |
+| [src/model/rotationActionData.ts](../../src/model/rotationActionData.ts) | 定义逐段/逐档倍率类型，并从 `actiondata.json` 的 `actualNormal`、`actualHeavyStages`、`approximateForms` 导出类型视图；`{ datasetCombo }` 引用由 `rotationCombat` 解析回 dataset。 |
+| [src/model/rotationExactFormData.ts](../../src/model/rotationExactFormData.ts) | 从 `actiondata.json` 的 `exactFormCombos` 导出精确形态倍率的类型视图。 |
+| [src/model/rotationHitFrames.ts](../../src/model/rotationHitFrames.ts) | 从 `actiondata.json` 的 `hitFrames` 导出按 control 键索引的逐段命中起始帧（60fps 相对帧）；缺帧为空数组，由 `rotationCombat` 按 `lastHit` 等距插值。 |
+| [src/model/rotationMarkRules.ts](../../src/model/rotationMarkRules.ts) | 可执行的印记/资源规则（`ROTATION_MARK_RULES`、`applyRotationMarkRules`）；`ROTATION_MARK_ELEMENTS`、105 条审计账本 `ROTATION_MARK_AUDIT_EVENTS` 与上限 `ROTATION_MARK_CAP` 从 `actiondata.json` 读取。 |
+| [src/model/rotationResourceData.ts](../../src/model/rotationResourceData.ts) | 从 `actiondata.json` 的 `resourceClasses`、`pursuitDebuff` 导出 24 名角色 78 项专属资源分类（A/B/C/D、cap、threshold、durationSeconds、description）；描述性数据，不代表全部已实现为状态机。 |
+| [src/model/rotationFormData.ts](../../src/model/rotationFormData.ts) | 从 `actiondata.json` 的 `formAudit`、`formAuditSummary` 导出 24 名角色 296 条技能形态/派生/强化核查记录及建模状态、证据缺口；描述性数据，不改变可执行时间轴。 |
 | [src/model/rotationCombat.ts](../../src/model/rotationCombat.ts) | 按方案配装重放动态 buff、印记/业火资源与逐动作伤害，汇总循环总伤；`rotationDamageCombos` 为全部角色按 `rotationActionData` 的实际逐段/逐档倍率准备连招（含 `hitParts`；103002 没有重击连招）；资源模拟按各角色的印记、业火、状态与超限规则结算，每种印记上限 5（`RotationMarkHeld.overflow` 记录当行溢出量），`RotationActionResources.overloads` 记录多元素/多段超限并保留旧字段兼容；破韧覆盖按逐段命中帧与倍率加权，`damageSegments` 保存每段帧/倍率/覆盖状态。纯函数。 |
 | [src/model/rotationScoring.ts](../../src/model/rotationScoring.ts) | 把规范化循环推导为每名成员的静态 `Rotation` 份额，返回 `rotation` 被替换且 `combos: []` 的评分克隆；仅供自定义循环的排序与静态伤害构成，不用于弹窗的逐动作伤害。 |
 | [src/model/comboFormat.ts](../../src/model/comboFormat.ts) | 把连招倍率与满印记倍率格式化为可渲染 token 和纯文本。 |
@@ -68,6 +70,10 @@ App.tsx
 4. 成功后返回校验过的同一个对象；失败时清除缓存并抛出带“数据加载失败/数据校验失败”前缀的错误。
 
 页面（`App`）与 Worker 各有独立的模块实例，因此各加载并校验一次。加载失败时，`App` 在尚无数据的情况下显示“数据未能加载”的致命错误页；已有数据后的求解错误只显示在控制区下方的错误提示中。
+
+### 循环排轴数据
+
+`public/data/actiondata.json` 通过静态 JSON import 进入 `rotationRoster.ts`、`rotationActionData.ts`、`rotationExactFormData.ts`、`rotationHitFrames.ts`、`rotationMarkRules.ts`、`rotationResourceData.ts`、`rotationFormData.ts` 与 `rotationTimeline.ts` 的类型化视图，不经过网络加载。`src/model/actionData.test.ts` 校验 `schema`、与 dataset 的 `meta` 一致、24 名角色覆盖、`actualNormal` 对 104001 的去重、`actualHeavyStages` 的 `datasetCombo` 引用、精确/近似形态不交叠及常数范围；外部数据工具仓的 `tools/validate_actiondata.py` 是同一契约的数据侧校验。数据来源、导出流程与文档同步清单见[循环排轴数据生成与校验](actiondata-generation.md)。
 
 ### 输入与预览
 

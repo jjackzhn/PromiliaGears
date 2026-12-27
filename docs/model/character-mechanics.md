@@ -4,6 +4,8 @@
 
 所有角色的页面使用相同章节：概览、动作时间轴、形态与倍率、资源与状态、团队拐力、限制与证据、相关文档。
 
+> **数据更新提示**：本目录的角色页与 `docs/reference/limitations.md` 是人类可读副本，结构化来源是 `public/data/actiondata.json`（契约见[循环排轴数据结构](../reference/actiondata-schema.md)）。改动 `roster`、`hitFrames`、`actualNormal`、`actualHeavyStages`、`exactFormCombos`、`approximateForms`、资源/形态审计或常量后，必须同步更新受影响角色的「动作时间轴」「形态与倍率」「资源与状态」「团队拐力」「限制与证据」以及 `limitations.md`（必要时含 `scoring.md` 与 `CHANGELOG.md`），并运行 `pnpm docs:check`；生成与校验步骤见[循环排轴数据生成与校验](../development/actiondata-generation.md)。
+
 ## 角色目录
 
 | 角色 | 英文名 | 角色 ID | 主/副元素 | 职业 |

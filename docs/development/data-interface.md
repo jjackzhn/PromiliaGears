@@ -1,6 +1,6 @@
 # 应用数据接口与运行时校验
 
-本文说明应用实际消费的数据契约：`public/data/dataset.json` 的顶层职责、加载与校验行为、Worker 的请求/响应类型以及条件 buff 选择字段的语义。逐字段的数据结构与业务含义以[数据结构](../reference/data-schema.md)为准；数值如何参与计算见[数值模型](../model/assumptions.md)。数据如何采集、提取与核验不属于公开文档范围。
+本文说明应用实际消费的数据契约：`public/data/dataset.json` 的顶层职责、加载与校验行为、Worker 的请求/响应类型以及条件 buff 选择字段的语义。循环排轴另静态导入 `public/data/actiondata.json`（字段见[循环排轴数据结构](../reference/actiondata-schema.md)，生成流程见[循环排轴数据生成与校验](actiondata-generation.md)）。逐字段的数据结构与业务含义以[数据结构](../reference/data-schema.md)为准；数值如何参与计算见[数值模型](../model/assumptions.md)。
 
 ## 运行时加载
 

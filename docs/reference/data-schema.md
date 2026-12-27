@@ -2,6 +2,8 @@
 
 本页说明应用运行时读取的 `public/data/dataset.json`：顶层字段、各对象的字段与类型、单位约定，以及数据编写者需要保持的约束。字段定义以 [src/model/types.ts](../../src/model/types.ts) 和 [datasetValidation.ts](../../src/model/datasetValidation.ts) 为准；加载、请求校验与接口行为见[应用数据接口](../development/data-interface.md)。
 
+循环排轴另读取 `public/data/actiondata.json`（逐动作时间轴、命中帧、形态倍率与资源审计）；该文件的字段、去重约定与更新流程见[循环排轴数据结构](actiondata-schema.md)。两文件共用同一 `meta.source` / `meta.sourceVersion`。
+
 表中的「可选」通常表示可以省略；`?` 写在类型后。**必填状态按运行时验证器标注**：TypeScript 类型中标成可选的少数字段，验证器仍要求出现，下文会单独注明。
 
 ## 顶层结构
