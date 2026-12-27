@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 81, partial: 9, unmodelled: 4, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 82, partial: 9, unmodelled: 3, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -746,6 +746,26 @@ describe('simple gain rules and remaining characters', () => {
     expect(enhanced).toHaveLength(7)
     expect(mark(enhanced[6], '风')).toMatchObject({ before: 1, after: 0, delta: -1 })
     expect(enhanced[6].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
+
+    // G6: with 2 wind marks held, special heavy spends both (2 overloads)
+    // and refunds 1, for a net -1.
+    const twoWinds = resourcesFor(
+      '101010',
+      'a1 a2 a3 a4 a5 a1 a2 a3 a4 a5 e z',
+      6,
+    )
+    const g6z = twoWinds[twoWinds.length - 1]
+    expect(mark(g6z, '风')).toMatchObject({ before: 2, after: 1, delta: -1 })
+    expect(g6z.overloads).toEqual([{ element: '风', count: 2, marks: 2 }])
+    expect(g6z.overloadCount).toBe(2)
+
+    const g1z = resourcesFor(
+      '101010',
+      'a1 a2 a3 a4 a5 a1 a2 a3 a4 a5 e z',
+      1,
+    )
+    expect(mark(g1z[g1z.length - 1], '风')).toMatchObject({ before: 2, after: 1, delta: -1 })
+    expect(g1z[g1z.length - 1].overloads).toEqual([{ element: '风', count: 1, marks: 1 }])
   })
 
   it('111001 r requires 2 风 or 2 雷 of a single element', () => {

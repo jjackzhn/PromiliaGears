@@ -260,6 +260,14 @@ function overloadPerMark(
   for (const { element, count } of spent) ctx.overload(element, count, count)
 }
 
+/** 101010 G6: special heavy may spend up to 2 风; spending 2 refunds 1 风. */
+function spendSpecialWind(ctx: RotationMarkRuleContext): void {
+  const count = ctx.spend('风', ctx.grade >= 6 ? 2 : 1)
+  if (count <= 0) return
+  ctx.overload('风', count, count)
+  if (ctx.grade >= 6 && count >= 2) ctx.gain('风', 1)
+}
+
 /** `per-element` overload: one instance per element whose marks were spent. */
 function overloadPerElement(
   ctx: RotationMarkRuleContext,
@@ -470,18 +478,12 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
     {
       action: 'z',
       form: '101010-heavy-special',
-      apply: (ctx) => {
-        const count = ctx.spend('风', 1)
-        if (count > 0) ctx.overload('风', count, count)
-      },
+      apply: (ctx) => spendSpecialWind(ctx),
     },
     {
       action: 'z',
       form: '101010-heavy-special-enhanced',
-      apply: (ctx) => {
-        const count = ctx.spend('风', 1)
-        if (count > 0) ctx.overload('风', count, count)
-      },
+      apply: (ctx) => spendSpecialWind(ctx),
     },
   ],
   '101014': [
@@ -942,7 +944,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '101010-M2', op: 'gain', action: 'z*', elements: ['风'], amountMin: 2, amountMax: 2, status: 'modelled', reason: "缘结值满 100 触发与君结缘时 +2 风；r 刷新不再重复 +2（触发点存疑，取此口径）" },
     { id: '101010-M3', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "特殊重击（a5/e 后 z → 101010-heavy-special）耗 1 风 → 1 次超限；时序 10101042 P0 为近似，G6 的 2 印消耗仍见 M5" },
     { id: '101010-M4', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "强化特殊重击（与君结缘下 a5/e/r 后 z → 101010-heavy-special-enhanced）耗 1 风 → 1 次超限；时序沿用 P0 近似" },
-    { id: '101010-M5', op: 'spend', action: 'z_special*', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 2, optional: true, status: 'unmodelled', reason: "G6 特殊/强化特殊重击的 2 风消耗与返还：特殊重击未进入时间轴" },
+    { id: '101010-M5', op: 'spend', action: 'z', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 2, optional: true, status: 'modelled', reason: "G6：特殊/强化特殊重击可耗至多 2 风；耗 2 时按每枚 1 次超限记 2 次并返还 1 风（净 -1；超限次数为假设）" },
     { id: '101010-M6', op: 'spend', action: 'e', elements: ['光'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
     { id: '101010-M7', op: 'spend', action: 'r', elements: ['风', '光'], elementMode: 'each', amountMin: 1, amountMax: 6, optional: true, status: 'modelled' },
     { id: '101010-M8', op: 'spend', action: 'x', elements: ['风'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
