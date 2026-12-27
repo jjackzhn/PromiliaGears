@@ -675,6 +675,19 @@ describe('rotation timeline', () => {
       ready: 65,
     })
     expect(hanyouDefault.stage).toBe(2)
+
+    // 108001 忒拉拉: while 炽腾 is active, z becomes the derived heavy
+    // (10800110 P1); using it consumes the state.
+    const terlala = normalizeRotation(['108001'], 'e z')
+    expect(terlala.actions[1]).toMatchObject({
+      form: '108001-heavy-derived',
+      control: '10800110#P1',
+      duration: 317,
+      lastHit: 168,
+      ready: 187,
+    })
+    expect(normalizeRotation(['108001'], 'z').actions[0].form).toBeUndefined()
+    expect(normalizeRotation(['108001'], 'e z z').actions[2].form).toBeUndefined()
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {

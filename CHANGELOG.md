@@ -13,15 +13,16 @@
 - 结果表新增「印记」列，显示各动作前后持有的印记变化及鬼手协同说明。
 - 「详细设置」新增「自定义循环」输入：留空使用默认 3000% 名义份额，填写后按该循环推导的每动作倍率分布评估并排序配装方案；循环排轴弹窗会预填同一表达式。
 - 循环排轴扩展至数据集中的全部 24 名角色，补充每角色的动作帧数、派生/取消/停时与出伤数据；源千代、诺诺、璐璐卡的精确规则保持不变。
-- 全角色印记/超限引擎：21 名非原始角色改为事件式规则，覆盖 105 条审计事件（modelled 76 / partial 12 / unmodelled 6 / bespoke 11），支持状态/计时、定弦门槛、获得-消耗顺序、返还、至多 N、多元素超限与 199001/199002 的「上次」印记；`RotationActionResources.overloads` 记录多元素/多段超限。
+- 全角色印记/超限引擎：21 名非原始角色改为事件式规则，覆盖 105 条审计事件（modelled 77 / partial 11 / unmodelled 6 / bespoke 11），支持状态/计时、定弦门槛、获得-消耗顺序、返还、至多 N、多元素超限与 199001/199002 的「上次」印记；`RotationActionResources.overloads` 记录多元素/多段超限。
 - 循环排轴伤害帧与取消关系更新：合并关键帧及伤害起始帧后更新 13 个 lastHit、4 个 ready、9 条取消窗；62/193 个非原始动作仍无帧证据，继续回退 `ready`。
 - 接入 6 条 `allowAttack` 普攻提前接续窗（101008 z→a、103002 x→a、108005 z→a、199001 z→a、199002 e→a / z→a），并同步废除「后续为 a 时永不取消」的旧限制。
 - 源千代普攻起手按定弦门槛：定弦 ≥1 的 e、定弦 ≥2 的满蓄 z2、定弦 ≥6 的 r 之后，紧接普攻从 a3 起（s 保留该起点）；同步更新 6 弦示例的规范化、总帧数与战斗回归值。
-- 自动接入 101008 强化重击（阴阳聚气）、107003 重击第二型、109002 重击第二型投枪，并在投枪后让裸 `a` 接 `a5`；`RotationFormData` 账本更新为 98 modeled / 30 approx / 39 not_modeled / 127 manual_only。
-- 自动接入 107003 重击第三型（a3/a4→z；控制 P2 无伤害事件，lastHit 以 ready 255 兜底，记为近似）；形态账本更新为 98 modeled / 30 approx / 39 not_modeled / 127 manual_only，未引用连招为 `101003-heavy`（旧合成）与 `103002-normal-enhanced`。
-- 自动接入 101007 派生重击（a4→z，10100705，346/54/86）；无 dataset combo，伤害按基础重击逐级等比缩放到 357%（近似）；随后 e 额外获得 1 枚地印记（101007-M2 转为 modelled）。形态账本更新为 98 modeled / 30 approx / 39 not_modeled / 127 manual_only。
-- 101003 寒悠悠重击拆为两档（共享 10100310 时序）：z1 = 126%（4 击）、z2/默认 z = 189%（6 击），来自实际倍率审计；e 后首次 z2 额外 +1 火的规则（101003-M2/M3）转为 modelled。105 条印记审计账本更新为 76 modelled / 12 partial / 6 unmodelled / 11 bespoke。
-- 同步 101003 形态账本：重击 stage1/stage2 改为 modeled；旧合成 `101003-heavy` 不再被运行时引用。形态账本更新为 98 modeled / 30 approx / 39 not_modeled / 127 manual_only，未引用连招为 `101003-heavy` 与 `103002-normal-enhanced`。
+- 自动接入 101008 强化重击（阴阳聚气）、107003 重击第二型、109002 重击第二型投枪，并在投枪后让裸 `a` 接 `a5`；`RotationFormData` 账本更新为 98 modeled / 31 approx / 38 not_modeled / 127 manual_only。
+- 自动接入 107003 重击第三型（a3/a4→z；控制 P2 无伤害事件，lastHit 以 ready 255 兜底，记为近似）；形态账本更新为 98 modeled / 31 approx / 38 not_modeled / 127 manual_only，未引用连招为 `101003-heavy`（旧合成）与 `103002-normal-enhanced`。
+- 自动接入 101007 派生重击（a4→z，10100705，346/54/86）；无 dataset combo，伤害按基础重击逐级等比缩放到 357%（近似）；随后 e 额外获得 1 枚地印记（101007-M2 转为 modelled）。形态账本更新为 98 modeled / 31 approx / 38 not_modeled / 127 manual_only。
+- 101003 寒悠悠重击拆为两档（共享 10100310 时序）：z1 = 126%（4 击）、z2/默认 z = 189%（6 击），来自实际倍率审计；e 后首次 z2 额外 +1 火的规则（101003-M2/M3）转为 modelled。105 条印记审计账本更新为 77 modelled / 11 partial / 6 unmodelled / 11 bespoke。
+- 同步 101003 形态账本：重击 stage1/stage2 改为 modeled；旧合成 `101003-heavy` 不再被运行时引用。形态账本更新为 98 modeled / 31 approx / 38 not_modeled / 127 manual_only，未引用连招为 `101003-heavy` 与 `103002-normal-enhanced`。
+- 自动接入 108001 忒拉拉「炽腾」派生重击：e/r/x/a5 后 15 秒内 z 走 10800110 P1（317/168/187，32 命中），结束炽腾并消耗 1 火；无 dataset combo，伤害按 Lv12 756% 对基础重击逐级等比缩放（近似，a5 的炽腾条件在形态选择层近似为无条件）。108001-M5 转为 modelled；印记审计 77 modelled / 11 partial / 6 unmodelled / 11 bespoke，形态账本 98 modeled / 31 approx / 38 not_modeled / 127 manual_only。
 
 ### Changed
 

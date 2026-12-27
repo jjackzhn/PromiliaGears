@@ -1505,6 +1505,35 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
         s: 52,
       },
     },
+    forms: [
+      {
+        id: "108001-heavy-derived",
+        name: "重击·派生（炽腾，P1 近似）",
+        kind: "z",
+        comboId: "108001-heavy-derived",
+        stages: [
+          {
+            control: "10800110#P1",
+            duration: 317,
+            lastHit: 168,
+            ready: 187,
+          },
+        ],
+        when: { state: "108001-chiteng" },
+        consumes: "108001-chiteng",
+        evidence:
+          "10800110 P1: 32 damage events, max hit frame 168; all-5 window starts 187; 15s 炽腾 timer (e/r/x/a5; a5 flagged conditionally in mark rules but approximated as always granting for form selection). 756% text scales the 294% base heavy per level (synthetic combo, approx); P4 280/149 has a similar profile but P1 is selected.",
+      },
+    ],
+    states: [
+      {
+        id: "108001-chiteng",
+        grants: ["e", "r", "x", "a5"],
+        frames: 900,
+        anchor: "ready",
+        consumedBy: ["108001-heavy-derived"],
+      },
+    ],
   },
   108002: {
     name: "璐璐卡",

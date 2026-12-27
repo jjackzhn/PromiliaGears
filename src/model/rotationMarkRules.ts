@@ -626,7 +626,8 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       },
     },
     {
-      action: 'z_derived',
+      action: 'z',
+      form: '108001-heavy-derived',
       when: (ctx) => ctx.isActive('炽腾'),
       apply: (ctx) => {
         const count = ctx.spend('火', 1)
@@ -978,7 +979,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
     { id: '108001-M2', op: 'gain', action: 'x', elements: ['火'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '108001-M3', op: 'gain', action: 'e', elements: ['风'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '108001-M4', op: 'spend', action: 'a5', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled' },
-    { id: '108001-M5', op: 'spend', action: 'z_derived', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'partial', reason: "派生重击规则已实现（derived 重击且炽腾生效时耗 1 火）；当前名册无派生重击动作" },
+    { id: '108001-M5', op: 'spend', action: 'z', elements: ['火'], elementMode: 'single', amountMin: 1, amountMax: 1, optional: true, status: 'modelled', reason: "炽腾（15s，e/r/x/a5）状态下 z 使用 108001-heavy-derived（P1），耗 1 火并结束炽腾" },
     { id: '108001-M6', op: 'spend', action: 'r', elements: ['火', '风'], elementMode: 'each', amountMin: 1, amountMax: 4, optional: true, allOfElement: true, maxTriggers: 2, status: 'modelled' },
   ],
   108002: [

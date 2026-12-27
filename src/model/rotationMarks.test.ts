@@ -162,7 +162,7 @@ describe('rotation mark rules — coverage ledger', () => {
     }
     expect(count).toBe(105)
     expect(seen.size).toBe(105)
-    expect(totals).toEqual({ modelled: 76, partial: 12, unmodelled: 6, bespoke: 11 })
+    expect(totals).toEqual({ modelled: 77, partial: 11, unmodelled: 6, bespoke: 11 })
     expect(
       ROTATION_MARK_AUDIT_EVENTS['108002'].filter((event) => event.status === 'unmodelled'),
     ).toEqual([])
@@ -661,20 +661,18 @@ describe('108001 — ember/fire spend on a5, derived heavy and r', () => {
     expect(r[5].states?.['炽腾']).toBe(900)
     expect(mark(r[6], '火')).toMatchObject({ before: 0, after: 1 })
     expect(r[6].states?.['炽腾']).toBe(900)
-    // A plain z1 does not consume the fire mark.
-    expect(mark(r[7], '火')).toMatchObject({ before: 1, after: 1 })
-    expect(r[7].overloadCount).toBe(0)
-    expect(r[7].states?.['炽腾']).toBeGreaterThan(0)
+    // x grants 炽腾, so the following z is the derived heavy: it spends 1 火
+    // for one overload and ends 炽腾.
+    expect(r[7].overloads).toEqual([{ element: '火', count: 1, marks: 1 }])
+    expect(mark(r[7], '火')).toMatchObject({ before: 1, after: 0 })
+    expect(r[7].states?.['炽腾']).toBeUndefined()
   })
 
   it('the derived-heavy rule spends 1 火 while 炽腾 is active', () => {
-    const r = patchActions('108001', 'e a1 a2 a3 a4 a5 x z', (actions) =>
-      actions.map((action, index) =>
-        index === actions.length - 1 ? { ...action, derived: true } : action,
-      ),
-    )
-    expect(r[7].overloads).toEqual([{ element: '火', count: 1, marks: 1 }])
-    expect(mark(r[7], '火')).toMatchObject({ before: 1, after: 0 })
+    const r = resourcesFor('108001', 'e z', 6)
+    expect(r[1].overloads).toEqual([{ element: '火', count: 1, marks: 1 }])
+    expect(mark(r[1], '火')).toMatchObject({ before: 1, after: 0 })
+    expect(r[1].states?.['炽腾']).toBeUndefined()
   })
 
   it('r spends up to 2 火 and 2 风 as one overload per element (all marks)', () => {

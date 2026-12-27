@@ -393,6 +393,23 @@ describe('rotation combat', () => {
     expect(comboOf('101003', hanyouZ2)).toBe('101003-heavy-2')
     expect(hanyouZ2.damage).toBeGreaterThan(hanyouZ1.damage * 1.4)
 
+    // 108001 忒拉拉: e opens 炽腾 and z becomes the P1 derived heavy with a
+    // synthetic 756% combo scaled from 108001-heavy.
+    const terlala = computeRotationCombat(dataset, membersOf('108001'), 'e z')
+    const terlalaZ = terlala.modes.full.actions[1]
+    expect(terlalaZ).toMatchObject({
+      form: '108001-heavy-derived',
+      control: '10800110#P1',
+      duration: 317,
+      lastHit: 168,
+      ready: 187,
+    })
+    expect(comboOf('108001', terlalaZ)).toBe('108001-heavy-derived')
+    const terlalaBase = computeRotationCombat(dataset, membersOf('108001'), 'z')
+      .modes.full.actions[0]
+    expect(comboOf('108001', terlalaBase)).toBe('108001-heavy')
+    expect(terlalaZ.damage).toBeGreaterThan(terlalaBase.damage * 1.5)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

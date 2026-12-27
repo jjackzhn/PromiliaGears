@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 98,
-    "modeled_approx": 30,
-    "not_modeled": 39,
+    "modeled_approx": 31,
+    "not_modeled": 38,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -2642,7 +2642,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "108001-heavy-derived",
       "name": "派生重击 756%",
       "category": "derived_heavy",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 756.0,
       "hitCount": null,
@@ -2653,7 +2653,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10800110"
       ],
       "controlConfidence": "medium",
-      "gap": "派生重击 756% 未建模；炽腾 15s 与「保持长按延长」未建模；P1/P4 哪个为派生重击待验证"
+      "gap": "自动派生：炽腾（15s，e/r/x/a5）内 z 使用 10800110 P1（317/168/187，32 命中）；dataset 无 combo，伤害按 Lv12 756% 对基础重击逐级等比缩放（近似）；a5 实际仅在消耗火印时授予炽腾，形态选择层近似为总是授予。"
     }
   ],
   "108002": [
