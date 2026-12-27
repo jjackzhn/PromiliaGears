@@ -371,6 +371,9 @@ function applyWindHeavy(ctx: RotationMarkRuleContext): void {
     }
   }
   if (!bloomTriggered) return
+  // One-frame event flag consumed by rotationCombat: the bloom also deals
+  // 168% wood damage in addition to enabling the optional mark spend.
+  ctx.setTimer('107001-bloom-burst', 1 / 60)
   const spent = spendFirst(ctx, ['风', '木'], 1)
   if (spent) overloadPerMark(ctx, [spent])
 }

@@ -138,7 +138,7 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   ghostDamage: number
   /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
   overloadDamage: number
-  /** Triggered state damage (101003 焰火引爆 / 101014 无木棺星决冰伤 / 108003 闪电球) included in `damage`. */
+  /** Triggered state damage (101003 焰火引爆 / 101014 无木棺星决冰伤 / 108003 闪电球 / 107001 绽放) included in `damage`. */
   stateDamage: number
 }
 
@@ -1377,6 +1377,28 @@ function prepareDamageCombos(
       }
     }
   }
+  // 107001 西芙莉雅：4 层「绽放」被重击命中触发时额外 168% 木伤
+  // （无独立 combo；按基础重击 100.8% 逐级比例缩放，1 hit）。
+  if (character.id === '107001') {
+    const base = combos.find((entry) => entry.id === '107001-heavy')
+    if (base) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (baseLv12 > 0) {
+        const scaled: CharacterCombo = {
+          ...base,
+          id: '107001-bloom-burst',
+          name: '绽放爆发（近似缩放）',
+          multipliers: base.multipliers.map(
+            (value) => Math.round(((value * 168) / baseLv12) * 100) / 100,
+          ),
+          hitCount: 1,
+          note: '168% 木伤文本按基础重击 100.8% 逐级比例缩放，属近似',
+        }
+        delete scaled.hitParts
+        forms['107001-bloom-burst'] = scaled
+      }
+    }
+  }
   // 108003 米蒂：重击蓄力二段/三段命中时生成闪电球，额外 6×16.8% /
   // 12×16.8% 雷伤（无独立 combo；按基础重击 294% 逐级比例缩放）。
   if (character.id === '108003') {
@@ -1659,6 +1681,26 @@ function actionDamage(
       )
       stateDamage = lightningResult.baseDamage
     }
+  } else if (
+    character.id === '107001' &&
+    action.kind === 'z' &&
+    (resource.states?.['107001-bloom-burst'] ?? 0) > 0
+  ) {
+    const bloom = damageCombos.forms?.['107001-bloom-burst']
+    if (bloom) {
+      const bloomResult = comboDamage(
+        raw,
+        character,
+        level,
+        bloom,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage = bloomResult.baseDamage
+    }
   }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
@@ -1727,7 +1769,9 @@ export function computeRotationCombat(
             ? '无木棺·星决追加冰伤（315%）'
             : sourceId === '108003'
               ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
-              : '焰火引爆（5×32%）',
+              : sourceId === '107001'
+                ? '绽放爆发（168% 木伤）'
+                : '焰火引爆（5×32%）',
         )
       }
       if (resource.overloadCount > 0) {

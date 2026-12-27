@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 49,
-    "not_modeled": 22,
+    "modeled_approx": 50,
+    "not_modeled": 21,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -2085,7 +2085,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "107001-bloom-burst",
       "name": "绽放 4 层额外范围伤害 168%",
       "category": "buff_triggered_damage",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 168.0,
       "hitCount": null,
@@ -2094,7 +2094,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "derivedFrom": "107001-heavy / 被动",
       "controlCandidates": [],
       "controlConfidence": "unknown",
-      "gap": "风息/绽放层数与额外 168% 范围伤害未建模"
+      "gap": "4 层绽放被重击命中触发时额外 168% 木伤（按基础重击 100.8% 逐级缩放近似、1 hit），直接计入当次 z；同次触发的风/木印记消耗仍按既有规则。"
     }
   ],
   "107002": [

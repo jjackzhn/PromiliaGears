@@ -570,6 +570,17 @@ describe('rotation combat', () => {
     expect(meetiZ[1].notes).toContain('闪电球（6×16.8%）')
     expect(meetiZ[2].notes).toContain('闪电球（12×16.8%）')
 
+    // 107001 西芙莉雅: the heavy that clears the 4th 绽放 stack adds 168% wood.
+    const xifuliya = computeRotationCombat(
+      dataset,
+      membersOf('107001'),
+      'a1 a2 a3 a1 a2 a3 z z z',
+    ).modes.full.actions
+    expect(xifuliya[6].stateDamage).toBe(0)
+    expect(xifuliya[7].stateDamage).toBe(0)
+    expect(xifuliya[8].stateDamage).toBeGreaterThan(0)
+    expect(xifuliya[8].notes).toContain('绽放爆发（168% 木伤）')
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]
