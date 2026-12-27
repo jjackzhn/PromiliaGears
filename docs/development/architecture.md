@@ -38,10 +38,11 @@ App.tsx
 | [src/model/rotationTimeline.ts](../../src/model/rotationTimeline.ts) | 循环表达式解析与规范化、三口径逐帧时间轴、切换/闪避冷却校验、停时、`^` 破坏窗口；从 `rotationRoster` 读取数据集全部 24 名角色的动作表，未知角色与重复角色会报错。纯函数。 |
 | [src/model/rotationRoster.ts](../../src/model/rotationRoster.ts) | 数据集全部 24 名角色的动作数据：原始三人保留精确表，其余 21 名使用推导时间、自动取消窗与基础动作；v2 合并关键帧/伤害起始帧（13 个 lastHit、4 个 ready、9 条取消窗更新），并含 101007/101008/107003/107003特殊第三型/109002/108001/101010/112001/199001/199002 派生重击/突刺、109001 追击、112002 第二型十八个自动派生形态、101014 无木棺星决追加冰伤、108003 闪电球、107001 绽放爆发、199008 法阵、107001 露米响应、108003 蓄电额外两箭；另有 101003「焰火」状态（e 施加 10 秒、z 引爆）与 2 个基础定时状态定义。只包含数据。 |
 | [src/model/rotationActionData.ts](../../src/model/rotationActionData.ts) | 24 名角色逐段普攻与多蓄力角色逐档重击的实际逐级倍率数据；不含时序或触发规则。只包含数据。 |
+| [src/model/rotationHitFrames.ts](../../src/model/rotationHitFrames.ts) | 按 `rotationRoster` 的 control 键索引的客户端逐段命中起始帧（60fps 相对帧）；缺帧为空数组，由 `rotationCombat` 按 `lastHit` 等距插值。只包含数据。 |
 | [src/model/rotationMarkRules.ts](../../src/model/rotationMarkRules.ts) | 非原始 21 名角色的事件式印记/资源规则（`ROTATION_MARK_RULES`、`applyRotationMarkRules`）与 105 条审计事件覆盖账本（`ROTATION_MARK_AUDIT_EVENTS`）；支持状态/计时/顺序/返还/至多 N/多元素超限，原始三人仍由 `rotationCombat` 硬编码。 |
 | [src/model/rotationResourceData.ts](../../src/model/rotationResourceData.ts) | 24 名角色专属资源的分类记录（A 整数量表 / B 累积值 / C 状态与形态门控 / D 其他），共 78 项；描述性数据，不代表全部已实现为状态机。只包含数据。 |
 | [src/model/rotationFormData.ts](../../src/model/rotationFormData.ts) | 24 名角色 296 条技能形态/派生/强化核查记录及建模状态、证据缺口；描述性数据，不改变可执行时间轴。只包含数据。 |
-| [src/model/rotationCombat.ts](../../src/model/rotationCombat.ts) | 按方案配装重放动态 buff、印记/业火资源与逐动作伤害，汇总循环总伤；`rotationDamageCombos` 为全部角色按 `rotationActionData` 的实际逐段/逐档倍率准备连招（103002 没有重击连招）；资源模拟由原始三人的逐项实现与其余 21 人事件式规则组成，`RotationActionResources.overloads` 记录多元素/多段超限并保留旧字段兼容。纯函数。 |
+| [src/model/rotationCombat.ts](../../src/model/rotationCombat.ts) | 按方案配装重放动态 buff、印记/业火资源与逐动作伤害，汇总循环总伤；`rotationDamageCombos` 为全部角色按 `rotationActionData` 的实际逐段/逐档倍率准备连招（含 `hitParts`；103002 没有重击连招）；资源模拟由原始三人的逐项实现与其余 21 人事件式规则组成，`RotationActionResources.overloads` 记录多元素/多段超限并保留旧字段兼容；破韧覆盖按逐段命中帧与倍率加权，`damageSegments` 保存每段帧/倍率/覆盖状态。纯函数。 |
 | [src/model/rotationScoring.ts](../../src/model/rotationScoring.ts) | 把规范化循环推导为每名成员的静态 `Rotation` 份额，返回 `rotation` 被替换且 `combos: []` 的评分克隆；仅供自定义循环的排序与静态伤害构成，不用于弹窗的逐动作伤害。 |
 | [src/model/comboFormat.ts](../../src/model/comboFormat.ts) | 把连招倍率与满印记倍率格式化为可渲染 token 和纯文本。 |
 | [src/worker/optimizer.worker.ts](../../src/worker/optimizer.worker.ts) | Worker 入口：校验消息、等待数据集、分发单角色或队伍求解（把 `customRotation` 传给 `solveTeam`）、回报进度与结果、捕获错误。 |

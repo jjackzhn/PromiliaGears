@@ -26,7 +26,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 | [src/model/security.test.ts](../../src/model/security.test.ts) | 12 | 数据集运行时校验与 Worker 请求校验的接受/拒绝边界。 |
 | [src/model/rotationTimeline.test.ts](../../src/model/rotationTimeline.test.ts) | 17 | 循环表达式解析、规范化、三口径时间轴、冷却校验、切换不打断、闪避残留、`^` 破坏窗口与停时，以及全部 24 名角色的基础动作布局与正伤害通路。 |
 | [src/model/rotationScoring.test.ts](../../src/model/rotationScoring.test.ts) | 7 | 自定义循环评分：动作倍率推导、组件份额、印记折算超限、按自定义循环求解、混合编队与非法表达式。 |
-| [src/model/rotationCombat.test.ts](../../src/model/rotationCombat.test.ts) | 11 | 按方案配装的逐动作伤害、动态 buff 覆盖、破坏窗口、共享印记、趁胜追击、印记/业火资源与循环回归值。 |
+| [src/model/rotationCombat.test.ts](../../src/model/rotationCombat.test.ts) | 11 | 按方案配装的逐动作伤害、动态 buff 覆盖、逐伤害段破韧覆盖、破坏窗口、共享印记、趁胜追击、印记/业火资源与循环回归值。 |
 | [src/model/rotationMarks.test.ts](../../src/model/rotationMarks.test.ts) | 52 | 全角色印记规则、共享/隔离印记池、状态、超限与资源断言。 |
 | [src/model/rotationResourceData.test.ts](../../src/model/rotationResourceData.test.ts) | 1 | 24 名角色的资源分类数量与结构。 |
 | [src/model/rotationFormData.test.ts](../../src/model/rotationFormData.test.ts) | 1 | 全角色形态账本的数量与账本字段。 |
@@ -90,7 +90,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 
 这些用例验证选择与求解链路和结构约束，不锁定“自定义循环下某套装备必为最优”的全量金值；动态 buff 覆盖、`^` 与停时按设计不进入排序权重（见[求解器设计](optimizer.md#自定义循环评分)）。
 
-`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1904389`；带 `^` 的示例为 `full=1964370`、`interrupt=2128091`（含共享印记与趁胜追击），并检查破坏覆盖（动作 4/8 为 1，动作 9 约为 0.5849，动作 10 为 0）。另一项测试用 `e |2 e z ^ e` 验证共享 1 层「趁胜追击」只让破坏窗内的非超限伤害 +10%，以及破坏窗口结束（架势槽恢复）后层数清零。6 弦示例的 `full` 总帧数为 2062、`interrupt`/`dodge` 为 1991（319 帧停时、1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
+`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1904389`；带 `^` 的示例为 `full=1962799`、`interrupt=2051359`（含共享印记与趁胜追击），并检查逐段加权破坏覆盖（动作 4/8 为 1，动作 9 为 0.4，动作 10 为 0）。动作 9 的 9 段为 `[40%, 20%×8]`，覆盖前 3 段（`covered = [true,true,true,false,...]`），加权 80/200 = 0.4；这与动作级窗口重叠的 0.5849 不同。另一项测试用 `e |2 e z ^ e` 验证共享 1 层「趁胜追击」只让破坏窗内的非超限伤害 +10%，以及破坏窗口结束（架势槽恢复）后层数清零。6 弦示例的 `full` 总帧数为 2062、`interrupt`/`dodge` 为 1991（319 帧停时、1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
 
 ## 数值回归测试
 

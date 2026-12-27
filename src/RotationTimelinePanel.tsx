@@ -61,6 +61,15 @@ function ActionCell({ action }: { action: RotationDamageAction }) {
 
 function TimeCell({ action }: { action: RotationDamageAction }) {
   const effectiveFrames = action.endFrame - action.startFrame
+  const coveragePercent = action.breakCoverage * 100
+  const coverageLabel = coveragePercent.toFixed(
+    Math.abs(coveragePercent - Math.round(coveragePercent)) < 0.05 ? 0 : 1,
+  )
+  const partialBreak = action.breakCoverage > 0 && action.breakCoverage < 1
+  const showMultiplier = (value: number) =>
+    Math.abs(value - Math.round(value)) < 0.05
+      ? String(Math.round(value))
+      : value.toFixed(1)
   return (
     <td className={action.cancelled ? 'rotation-time is-cancelled' : 'rotation-time'}>
       <span>
@@ -74,10 +83,31 @@ function TimeCell({ action }: { action: RotationDamageAction }) {
       {action.cancelled ? (
         <em>提前 {action.savedFrames} 帧</em>
       ) : null}
-            {Math.round(action.breakCoverage * 100) > 0 ? (
+      {action.breakCoverage > 0 ? (
         <i className="rotation-break-flag">
-          破坏覆盖 {(action.breakCoverage * 100).toFixed(0)}%
+          破坏覆盖 {coverageLabel}%
         </i>
+      ) : null}
+      {partialBreak && action.damageSegments.length > 0 ? (
+        <div
+          className="rotation-segments"
+          aria-label={`伤害段破韧覆盖（按倍率加权 ${coverageLabel}%）`}
+        >
+          <span className="rotation-segments-label">伤害段</span>
+          {action.damageSegments.map((segment) => (
+            <span
+              key={segment.index}
+              className={`rotation-segment ${segment.covered ? 'is-covered' : 'is-uncovered'}`}
+              data-covered={segment.covered ? 'true' : 'false'}
+              title={`第 ${segment.index} 段 · ${segment.multiplier}% · 帧 ${segment.frame} · ${
+                segment.covered ? '已覆盖' : '未覆盖'
+              }`}
+            >
+              <b>{segment.index}</b>
+              <span>{showMultiplier(segment.multiplier)}%</span>
+            </span>
+          ))}
+        </div>
       ) : null}
     </td>
   )
@@ -300,6 +330,9 @@ export default function RotationTimelinePanel({
               整段循环视为未破坏。伤害按本方案配装、以实际动作序列的 buff 触发与覆盖率计算；印记列
               显示动作前后的暗/地/水/冰印记，源千代鬼手协击并入对应普攻段并注明消耗业火层数，诺诺
               与璐璐卡消耗印记时计入对应超限伤害。
+              破坏覆盖率按各伤害段的倍率加权计算，不是段数占比；只被部分覆盖的动作会列出全部伤害段
+              （段号 + 该段倍率%），紫色为已覆盖段、灰色为未覆盖段；无命中帧的数据按末次命中帧等距
+              插值。
               <br />
               源千代/诺诺/璐璐卡的部分动作（如星决技）有客户端“大招时停”：动画与 wall 时间继续，但
               localTimeScale 归零，破坏状态和 buff 持续时间按游戏计时暂停；切换/闪避/星携技的冷却

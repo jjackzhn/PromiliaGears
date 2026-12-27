@@ -168,11 +168,25 @@ describe('rotation combat', () => {
     expect(withBreak.modes.full.actions[3].breakCoverage).toBe(0)
     expect(withBreak.modes.full.actions[4].breakCoverage).toBe(1)
     expect(withBreak.modes.full.actions[8].breakCoverage).toBe(1)
-    expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.5849, 3)
+    // Yuan's auto x has nine segments with multipliers [40, 20×8]; the break
+    // window covers the first three (80 of 200), i.e. 40% by multiplier. The
+    // old action-level window share was 0.5849.
+    expect(withBreak.modes.full.actions[9].breakCoverage).toBeCloseTo(0.4, 8)
+    expect(withBreak.modes.full.actions[9].damageSegments.map((segment) => segment.covered)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ])
     expect(withBreak.modes.full.actions[10].breakCoverage).toBe(0)
     expect(withBreak.modes.full.totalDamage).toBeGreaterThan(plain.modes.full.totalDamage)
-    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1964370)
-    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(2128091)
+    expect(Math.round(withBreak.modes.full.totalDamage)).toBe(1962799)
+    expect(Math.round(withBreak.modes.interrupt.totalDamage)).toBe(2051359)
   }, 120_000)
 
   it('applies the party-shared 趁胜追击 debuff only from real mark spending during break', () => {

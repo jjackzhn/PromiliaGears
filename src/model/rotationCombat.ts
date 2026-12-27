@@ -48,6 +48,7 @@ import {
   ROTATION_ACTUAL_NORMAL,
 } from './rotationActionData'
 import { ROTATION_ROSTER_DATA } from './rotationRoster'
+import { ROTATION_HIT_FRAMES } from './rotationHitFrames'
 import {
   applyRotationMarkRules,
   createRotationMarkState,
@@ -129,6 +130,17 @@ export interface RotationActionResources {
   states?: Record<string, number>
 }
 
+export interface RotationDamageSegment {
+  /** 1-based damage-segment number in the action's hit order. */
+  index: number
+  /** Absolute wall frame of this damage segment. */
+  frame: number
+  /** Per-segment multiplier at the selected skill level. */
+  multiplier: number
+  /** Whether this segment's frame lies inside a `^` break window. */
+  covered: boolean
+}
+
 export interface RotationDamageAction extends RotationTimedAction, RotationActionResources {
   /** Base combo damage under the actual action-sequence buff state. */
   damage: number
@@ -146,6 +158,8 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   pursuitGained: number
   /** Extra non-overload damage from 趁胜追击 during the break window, included in `damage`. */
   pursuitBonus: number
+  /** Per-hit damage segments used for frame-accurate break coverage. */
+  damageSegments: RotationDamageSegment[]
 }
 
 export interface RotationDamageModeResult {
@@ -1196,7 +1210,7 @@ function prepareDamageCombos(
         id: `${character.id}-normal-${stage + 1}`,
         multipliers: data.multipliers,
         hitCount: data.hitCount,
-        hitParts: existing?.hitParts,
+        hitParts: data.hitParts,
       })
     }
   } else {
@@ -1224,7 +1238,7 @@ function prepareDamageCombos(
           id: `${heavyBase.id}-${index + 1}`,
           multipliers: form.multipliers,
           hitCount: form.hitCount,
-          hitParts: undefined,
+          hitParts: form.hitParts,
         }))
       : [heavyBase]
     : []
@@ -1614,6 +1628,77 @@ function pursuitStacksForMode(
   return { before, gained }
 }
 
+function hitFramesForCount(
+  rawFrames: readonly number[],
+  count: number,
+  lastHit: number,
+): number[] {
+  if (count <= 0) return []
+  if (rawFrames.length === 0) {
+    // No raw hit keyframe, so spread the segment frames across the action's
+    // documented damage end (the same lastHit fallback the timeline uses).
+    if (count === 1) return [Math.max(0, lastHit)]
+    return Array.from({ length: count }, (_, index) =>
+      Math.max(0, Math.round(((index + 1) * lastHit) / count)),
+    )
+  }
+  const sorted = [...rawFrames].sort((a, b) => a - b)
+  if (sorted.length === count) return sorted
+  if (count === 1) return [sorted[sorted.length - 1]]
+  // Raw hit-frame counts can be lower (multi-hit groups) or higher (extra
+  // events) than the actual damage-segment count. Resample monotonically to
+  // the real segment count while keeping the first/last raw frame.
+  return Array.from(
+    { length: count },
+    (_, index) => sorted[Math.round((index * (sorted.length - 1)) / (count - 1))],
+  )
+}
+
+function damageSegmentLayout(
+  combo: CharacterCombo,
+  skillLevel: number,
+  action: RotationTimedAction,
+  breakWindows: readonly { startFrame: number; endFrame: number }[],
+): { segments: RotationDamageSegment[]; coverage: number } {
+  const levelIndex = Math.max(
+    0,
+    Math.min(combo.multipliers.length - 1, Math.round(skillLevel) - 1),
+  )
+  const fallbackLevelIndex = combo.multipliers.length - 1
+  const weights: number[] = []
+  for (const part of combo.hitParts ?? []) {
+    const value =
+      part.multipliers[levelIndex] ?? part.multipliers[fallbackLevelIndex] ?? 0
+    for (let hit = 0; hit < part.count; hit += 1) weights.push(value)
+  }
+  if (weights.length === 0) {
+    const count = Math.max(1, Math.round(combo.hitCount ?? 0))
+    const total = combo.multipliers[levelIndex] ?? combo.multipliers[fallbackLevelIndex] ?? 0
+    for (let hit = 0; hit < count; hit += 1) weights.push(total / count)
+  }
+  const frames = hitFramesForCount(
+    ROTATION_HIT_FRAMES[action.control] ?? [],
+    weights.length,
+    action.lastHit,
+  )
+  let coveredWeight = 0
+  let totalWeight = 0
+  const segments = weights.map((multiplier, index) => {
+    const frame = action.startFrame + (frames[index] ?? action.lastHit)
+    const covered = breakWindows.some(
+      (window) => frame >= window.startFrame && frame < window.endFrame,
+    )
+    const weight = Math.max(0, multiplier)
+    totalWeight += weight
+    if (covered) coveredWeight += weight
+    return { index: index + 1, frame, multiplier, covered }
+  })
+  return {
+    segments,
+    coverage: totalWeight > 0 ? coveredWeight / totalWeight : 0,
+  }
+}
+
 function actionDamage(
   context: CombatContext,
   memberIndex: number,
@@ -1633,24 +1718,33 @@ function actionDamage(
   overloadDamage: number
   stateDamage: number
   pursuitBonus: number
+  damageSegments: RotationDamageSegment[]
 } {
   const member = context.members[memberIndex]
   const character = context.characters[memberIndex]
   const level = Math.max(1, Math.min(100, Math.round(member.request.level)))
   const targetLevel = Math.max(1, Math.round(member.request.targetLevel ?? level))
   const grade = Math.max(0, Math.min(6, Math.round(member.request.grade)))
-  const breakEnd = Math.min(action.lastHitFrame + 1, action.endFrame)
-  const breakSpan = breakEnd - action.startFrame
-  const breakCoverage =
-    breakSpan > 0
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            overlapFrames(mode.breakWindows, action.startFrame, breakEnd) / breakSpan,
-          ),
-        )
-      : 0
+  const combo = comboForAction(action, damageCombos)
+  const skillLevel = combo
+    ? comboSkillLevel(context.skillLevels[memberIndex], combo.category)
+    : 1
+  const segmentLayout = combo
+    ? damageSegmentLayout(combo, skillLevel, action, mode.breakWindows)
+    : { segments: [], coverage: 0 }
+  const breakCoverage = segmentLayout.coverage
+
+  if (!combo) {
+    return {
+      damage: 0,
+      breakCoverage,
+      ghostDamage: 0,
+      overloadDamage: 0,
+      stateDamage: 0,
+      pursuitBonus: 0,
+      damageSegments: segmentLayout.segments,
+    }
+  }
 
   const raw = Float64Array.from(context.baseRaw[memberIndex])
   addDeltas(raw, context.staticTeamDeltasByTarget[memberIndex])
@@ -1669,18 +1763,6 @@ function actionDamage(
     if (breakCoverage > 0) addDeltas(raw, buff.deltas, breakCoverage)
   }
 
-  const combo = comboForAction(action, damageCombos)
-  if (!combo) {
-    return {
-      damage: 0,
-      breakCoverage,
-      ghostDamage: 0,
-      overloadDamage: 0,
-      stateDamage: 0,
-      pursuitBonus: 0,
-    }
-  }
-  const skillLevel = comboSkillLevel(context.skillLevels[memberIndex], combo.category)
   const result = comboDamage(
     raw,
     character,
@@ -1911,6 +1993,7 @@ function actionDamage(
     overloadDamage: overloadDamage * breakMultiplier,
     stateDamage: stateDamage * breakMultiplier,
     pursuitBonus,
+    damageSegments: segmentLayout.segments,
   }
 }
 
@@ -1960,6 +2043,7 @@ export function computeRotationCombat(
         overloadDamage,
         stateDamage,
         pursuitBonus,
+        damageSegments,
       } = actionDamage(
         context,
         action.slotIndex,
@@ -2053,6 +2137,7 @@ export function computeRotationCombat(
         pursuitStacks: pursuit.before[index],
         pursuitGained: pursuit.gained[index],
         pursuitBonus,
+        damageSegments,
       }
     })
     modes[modeKey] = {
