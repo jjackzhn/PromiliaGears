@@ -394,9 +394,23 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
   ],
   '101007': [
     { action: 'e', apply: (ctx) => ctx.gain('地', 1) },
+    {
+      action: 'e',
+      when: (ctx) => ctx.pending('enhanced-e') > 0,
+      apply: (ctx) => {
+        // 派生重击后的强化星鸣技额外获得 1 枚地印记（共 2 枚）。
+        ctx.setPending('enhanced-e', 0)
+        ctx.gain('地', 1)
+      },
+    },
     { action: 'r', apply: (ctx) => ctx.gain('地', 3) },
     { action: 'r', minGrade: 6, apply: (ctx) => ctx.gain('地', 1) },
     { action: 'x', apply: (ctx) => ctx.gain('地', 1) },
+    {
+      action: 'z',
+      form: '101007-heavy-derived',
+      apply: (ctx) => ctx.setPending('enhanced-e', 1),
+    },
   ],
   '101008': [
     { action: 'e', apply: (ctx) => ctx.gain('地', 1) },
@@ -891,7 +905,7 @@ export const ROTATION_MARK_AUDIT_EVENTS: Record<string, RotationMarkAuditEvent[]
   ],
   101007: [
     { id: '101007-M1', op: 'gain', action: 'e', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
-    { id: '101007-M2', op: 'gain', action: 'e+', elements: ['地'], amountMin: 2, amountMax: 2, status: 'unmodelled', reason: "需 a4 派生重击后的强化 e；当前名册/时间轴无派生重击，e 固定按基础 +1" },
+    { id: '101007-M2', op: 'gain', action: 'e+', elements: ['地'], amountMin: 2, amountMax: 2, status: 'modelled', reason: "a4→z 派生重击（101007-heavy-derived）后挂 pending；下一次 e 基础 +1 再额外 +1（共 2 枚地印记）。全队火/地增伤状态未另建，不计入印记账本" },
     { id: '101007-M3', op: 'gain', action: 'r', elements: ['地'], amountMin: 3, amountMax: 3, status: 'modelled' },
     { id: '101007-M4', op: 'gain', action: 'x', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },
     { id: '101007-M5', op: 'gain', action: 'r', elements: ['地'], amountMin: 1, amountMax: 1, status: 'modelled' },

@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 294,
     "modeled": 96,
-    "modeled_approx": 31,
-    "not_modeled": 40,
+    "modeled_approx": 32,
+    "not_modeled": 39,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -461,7 +461,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "101007-heavy-derived",
       "name": "派生重击 357%",
       "category": "derived_heavy",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 357.0,
       "hitCount": null,
@@ -472,7 +472,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "10100705"
       ],
       "controlConfidence": "high",
-      "gap": "dataset 无 combo；roster 的 z 固定 10100710；357% 来自文本，该 control 的逐 hit 倍率未知"
+      "gap": "自动派生：a4 后的 z 使用 10100705（346/54/86，5 命中）；dataset 无 combo，伤害按 Lv12 357% 对基础重击逐级等比缩放（近似）。"
     },
     {
       "id": "101007-e-enhanced",

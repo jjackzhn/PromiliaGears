@@ -366,6 +366,23 @@ describe('rotation combat', () => {
       { element: '木', before: 0, after: 0, delta: 0 },
     ])
 
+    // 101007 芃芃: a4 → z uses the derived heavy 10100705 and the synthetic
+    // 357% combo scaled from the base heavy at every level.
+    const peng = computeRotationCombat(dataset, membersOf('101007'), 'a1 a2 a3 a4 z')
+    const pengZ = peng.modes.full.actions.at(-1)!
+    expect(pengZ).toMatchObject({
+      form: '101007-heavy-derived',
+      control: '10100705',
+      duration: 346,
+      lastHit: 54,
+      ready: 86,
+    })
+    expect(comboOf('101007', pengZ)).toBe('101007-heavy-derived')
+    const pengBase = computeRotationCombat(dataset, membersOf('101007'), 'a1 z')
+      .modes.full.actions[1]
+    expect(comboOf('101007', pengBase)).toBe('101007-heavy')
+    expect(pengZ.damage).toBeGreaterThan(pengBase.damage)
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

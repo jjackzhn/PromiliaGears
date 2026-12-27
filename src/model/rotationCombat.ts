@@ -1226,6 +1226,42 @@ function prepareDamageCombos(
     const combo = combos.find((entry) => entry.id === form.comboId)
     if (combo) forms[form.id] = combo
   }
+  // Forms whose dataset combo is absent can still be modelled approximately:
+  // scale the base heavy at every level so that its Lv12 total equals the
+  // audited text value.  This assumes a flat scaling of every level; the
+  // approximation is surfaced in rotationFormData and limitations.md.
+  const scaledForms: Record<
+    string,
+    { baseId: string; lv12: number; hitCount: number; name: string }
+  > = {
+    '101007-heavy-derived': {
+      baseId: '101007-heavy',
+      lv12: 357,
+      hitCount: 5,
+      name: '重击·派生（近似缩放）',
+    },
+  }
+  for (const [formId, spec] of Object.entries(scaledForms)) {
+    if (!ROTATION_ROSTER_DATA[character.id]?.forms?.some((form) => form.id === formId)) {
+      continue
+    }
+    const base = combos.find((entry) => entry.id === spec.baseId)
+    if (!base) continue
+    const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+    if (!(baseLv12 > 0)) continue
+    const scaled: CharacterCombo = {
+      ...base,
+      id: formId,
+      name: spec.name,
+      multipliers: base.multipliers.map(
+        (value) => Math.round(((value * spec.lv12) / baseLv12) * 100) / 100,
+      ),
+      hitCount: spec.hitCount,
+      note: '派生重击 357%（Lv12）按基础重击逐级比例缩放，属近似',
+    }
+    delete scaled.hitParts
+    forms[formId] = scaled
+  }
   return {
     normal,
     heavy,

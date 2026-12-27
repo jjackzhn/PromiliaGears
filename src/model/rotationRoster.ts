@@ -267,6 +267,25 @@ export const ROTATION_ROSTER_DATA: Record<string, RotationRosterCharacterData> =
     xCooldownSeconds: 24,
     heavyFastAfterKinds: [],
     heavyFastAfterAStages: [],
+    forms: [
+      {
+        id: "101007-heavy-derived",
+        name: "重击·派生（a4 后）",
+        kind: "z",
+        comboId: "101007-heavy-derived",
+        stages: [
+          {
+            control: "10100705",
+            duration: 346,
+            lastHit: 54,
+            ready: 86,
+          },
+        ],
+        when: { after: ["a4"] },
+        evidence:
+          "10100705 P0: a4 allowSkill1 bridge -> derived heavy; 346 frames / 5 hit events; dataset has no combo, so damage is scaled proportionally from 101007-heavy at Lv12 357% (approx)",
+      },
+    ],
     cancels: {
       a2: {
         z: 28,

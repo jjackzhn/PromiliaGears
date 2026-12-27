@@ -647,6 +647,18 @@ describe('rotation timeline', () => {
     expect(normalizeRotation(['107003'], 'a1 a2 a3 e z').actions[4]).toMatchObject({
       form: '107003-heavy-第二型',
     })
+
+    // 101007 芃芃: a4 followed by z enters the derived heavy (10100705).
+    const peng = normalizeRotation(['101007'], 'a1 a2 a3 a4 z')
+    expect(peng.actions[4]).toMatchObject({
+      form: '101007-heavy-derived',
+      control: '10100705',
+      stage: 1,
+      duration: 346,
+      lastHit: 54,
+      ready: 86,
+    })
+    expect(normalizeRotation(['101007'], 'a1 z').actions[1].form).toBeUndefined()
   })
 
   it('allows the six audited normal-attack cancellations into a next normal stage', () => {
