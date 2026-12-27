@@ -581,6 +581,13 @@ describe('rotation combat', () => {
     expect(xifuliya[8].stateDamage).toBeGreaterThan(0)
     expect(xifuliya[8].notes).toContain('绽放爆发（168% 木伤）')
 
+    // 199008 枫糖: r creates a 10 s array (10 × 20% light) counted as one
+    // synthetic state damage bundle on the r action.
+    const fengtangR = computeRotationCombat(dataset, membersOf('199008'), 'r')
+      .modes.full.actions[0]
+    expect(fengtangR.stateDamage).toBeGreaterThan(0)
+    expect(fengtangR.notes).toContain('法阵（10×20% 光伤）')
+
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const xiaer = computeRotationCombat(dataset, membersOf('109002'), 'e z a')
     const xiaerZ = xiaer.modes.full.actions[1]

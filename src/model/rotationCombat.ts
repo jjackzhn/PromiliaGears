@@ -138,7 +138,7 @@ export interface RotationDamageAction extends RotationTimedAction, RotationActio
   ghostDamage: number
   /** Mark-spend overload contribution already included in `damage` (break multiplier applied). */
   overloadDamage: number
-  /** Triggered state damage (101003 焰火引爆 / 101014 无木棺星决冰伤 / 108003 闪电球 / 107001 绽放) included in `damage`. */
+  /** Triggered state damage (101003 / 101014 / 108003 / 107001 / 199008) included in `damage`. */
   stateDamage: number
 }
 
@@ -1377,6 +1377,28 @@ function prepareDamageCombos(
       }
     }
   }
+  // 199008 枫糖：r 后生成 10 秒法阵，每秒 20% 光伤（总计 10×20%=200%）。
+  // 无独立 combo/触发 control；按星决技本体 588% 逐级缩放，10 hit 近似。
+  if (character.id === '199008') {
+    const base = combos.find((entry) => entry.id === '199008-星决技-19900813')
+    if (base) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      if (baseLv12 > 0) {
+        const scaled: CharacterCombo = {
+          ...base,
+          id: '199008-r-array',
+          name: '星决技·法阵（近似缩放）',
+          multipliers: base.multipliers.map(
+            (value) => Math.round(((value * 200) / baseLv12) * 100) / 100,
+          ),
+          hitCount: 10,
+          note: '法阵 10 秒×20% 文本（合计 200%）按星决技 588% 逐级比例缩放，属近似',
+        }
+        delete scaled.hitParts
+        forms['199008-r-array'] = scaled
+      }
+    }
+  }
   // 107001 西芙莉雅：4 层「绽放」被重击命中触发时额外 168% 木伤
   // （无独立 combo；按基础重击 100.8% 逐级比例缩放，1 hit）。
   if (character.id === '107001') {
@@ -1701,6 +1723,22 @@ function actionDamage(
       )
       stateDamage = bloomResult.baseDamage
     }
+  } else if (character.id === '199008' && action.kind === 'r') {
+    const array = damageCombos.forms?.['199008-r-array']
+    if (array) {
+      const arrayResult = comboDamage(
+        raw,
+        character,
+        level,
+        array,
+        skillLevel,
+        [],
+        targetLevel,
+        false,
+        grade,
+      )
+      stateDamage = arrayResult.baseDamage
+    }
   }
 
   const breakMultiplier = 1 + (BREAK_DAMAGE_MULTIPLIER - 1) * breakCoverage
@@ -1771,7 +1809,9 @@ export function computeRotationCombat(
               ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
               : sourceId === '107001'
                 ? '绽放爆发（168% 木伤）'
-                : '焰火引爆（5×32%）',
+                : sourceId === '199008'
+                  ? '法阵（10×20% 光伤）'
+                  : '焰火引爆（5×32%）',
         )
       }
       if (resource.overloadCount > 0) {

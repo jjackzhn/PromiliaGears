@@ -17,25 +17,26 @@
 - 循环排轴伤害帧与取消关系更新：合并关键帧及伤害起始帧后更新 13 个 lastHit、4 个 ready、9 条取消窗；62/193 个非原始动作仍无帧证据，继续回退 `ready`。
 - 接入 6 条 `allowAttack` 普攻提前接续窗（101008 z→a、103002 x→a、108005 z→a、199001 z→a、199002 e→a / z→a），并同步废除「后续为 a 时永不取消」的旧限制。
 - 源千代普攻起手按定弦门槛：定弦 ≥1 的 e、定弦 ≥2 的满蓄 z2、定弦 ≥6 的 r 之后，紧接普攻从 a3 起（s 保留该起点）；同步更新 6 弦示例的规范化、总帧数与战斗回归值。
-- 自动接入 101008 强化重击（阴阳聚气）、107003 重击第二型、109002 重击第二型投枪，并在投枪后让裸 `a` 接 `a5`；`RotationFormData` 账本更新为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 自动接入 107003 重击第三型（a3/a4→z；控制 P2 无伤害事件，lastHit 以 ready 255 兜底，记为近似）；形态账本更新为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only，未引用连招为 `101003-heavy`（旧合成）与 `103002-normal-enhanced`。
-- 自动接入 101007 派生重击（a4→z，10100705，346/54/86）；无 dataset combo，伤害按基础重击逐级等比缩放到 357%（近似）；随后 e 额外获得 1 枚地印记（101007-M2 转为 modelled）。形态账本更新为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
+- 自动接入 101008 强化重击（阴阳聚气）、107003 重击第二型、109002 重击第二型投枪，并在投枪后让裸 `a` 接 `a5`；`RotationFormData` 账本更新为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 自动接入 107003 重击第三型（a3/a4→z；控制 P2 无伤害事件，lastHit 以 ready 255 兜底，记为近似）；形态账本更新为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only，未引用连招为 `101003-heavy`（旧合成）与 `103002-normal-enhanced`。
+- 自动接入 101007 派生重击（a4→z，10100705，346/54/86）；无 dataset combo，伤害按基础重击逐级等比缩放到 357%（近似）；随后 e 额外获得 1 枚地印记（101007-M2 转为 modelled）。形态账本更新为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
 - 101003 寒悠悠重击拆为两档（共享 10100310 时序）：z1 = 126%（4 击）、z2/默认 z = 189%（6 击），来自实际倍率审计；e 后首次 z2 额外 +1 火的规则（101003-M2/M3）转为 modelled。105 条印记审计账本更新为 83 modelled / 9 partial / 2 unmodelled / 11 bespoke。
-- 同步 101003 形态账本：重击 stage1/stage2 改为 modeled；旧合成 `101003-heavy` 不再被运行时引用。形态账本更新为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only，未引用连招为 `101003-heavy` 与 `103002-normal-enhanced`。
-- 自动接入 108001 忒拉拉「炽腾」派生重击：e/r/x/a5 后 15 秒内 z 走 10800110 P1（317/168/187，32 命中），结束炽腾并消耗 1 火；无 dataset combo，伤害按 Lv12 756% 对基础重击逐级等比缩放（近似，a5 的炽腾条件在形态选择层近似为无条件）。108001-M5 转为 modelled；印记审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 101010 涂山小玉强化/特殊重击：r 进入 10 秒与君结缘状态（时间轴状态仅按 r 建模）；状态内 z→强化重击（10101010 P0，284% 近似），a5/e 后 z→特殊重击（10101042#P0，336% 近似），状态内 a5/e/r 后 z→强化特殊重击（454% 近似），后两种使下一裸 a 走 a3。101010-M3/M4 转为 modelled；105 条印记审计为 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 112001 姬瑟贝露重击第二型/第三型：a2/a3/e/x 后 z→11200141 P1（265/58/76，410% 缩放近似），a4/a5/r 后 z→11200141 P3（258/47/74，609% 缩放近似）；112001-M2/M3 转为 modelled，审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
+- 同步 101003 形态账本：重击 stage1/stage2 改为 modeled；旧合成 `101003-heavy` 不再被运行时引用。形态账本更新为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only，未引用连招为 `101003-heavy` 与 `103002-normal-enhanced`。
+- 自动接入 108001 忒拉拉「炽腾」派生重击：e/r/x/a5 后 15 秒内 z 走 10800110 P1（317/168/187，32 命中），结束炽腾并消耗 1 火；无 dataset combo，伤害按 Lv12 756% 对基础重击逐级等比缩放（近似，a5 的炽腾条件在形态选择层近似为无条件）。108001-M5 转为 modelled；印记审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 101010 涂山小玉强化/特殊重击：r 进入 10 秒与君结缘状态（时间轴状态仅按 r 建模）；状态内 z→强化重击（10101010 P0，284% 近似），a5/e 后 z→特殊重击（10101042#P0，336% 近似），状态内 a5/e/r 后 z→强化特殊重击（454% 近似），后两种使下一裸 a 走 a3。101010-M3/M4 转为 modelled；105 条印记审计为 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 112001 姬瑟贝露重击第二型/第三型：a2/a3/e/x 后 z→11200141 P1（265/58/76，410% 缩放近似），a4/a5/r 后 z→11200141 P3（258/47/74，609% 缩放近似）；112001-M2/M3 转为 modelled，审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke，形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
 - 101010 G6（M5）：定弦 ≥6 的特殊/强化特殊重击可消耗至多 2 风；消耗 2 时按每枚 1 次超限记 2 次并返还 1 风（净 -1；超限次数为假设）。101010-M5 转为 modelled；审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke。
-- 接入 199001 / 199002 星临者 a4/a5 后 z 的派生重击：分别使用 19900141#P1（220/73/90，18 命中）与 19900241#P1（213/72/90，18 命中），倍率按 265% 文本对 84% 基础重击逐级等比缩放（近似）；突刺 32% 与辉映未建模。形态账本更新为 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 199001 / 199002 派生重击后的「突刺」：`a` 形态（19900121/19900221，78/11/24，2 命中；32% 对 84% 基础重击逐级等比缩放近似），突刺后裸 `a` 强制到 `a3`；普通攻击形态选择框架支持 `kind: a`。e 后按攻击的突刺未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 109001 末音 x 后 a 的派生追击：`a` 形态使用 10900143（230/24/55，6 命中），265% 对普攻 1188.6% 等比缩放（近似）；追击后裸 `a` 强制到 `a4`；`x → a` 追击也授予 8 秒璀璨。e 施放中按攻击的追击未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 112002 艾妮丝重击第二型：a3 后 z 使用 11200249#P0（269/6/34，6 命中），470% 对基础重击 138.6% 逐级等比缩放（近似）。治疗 0.3% HP、精准防御来源未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 101003 寒悠悠「焰火」引爆：e 施加 10 秒状态，期间任意 z 命中额外 5×32% 火伤（按基础重击 189% 逐级缩放近似）。每次引爆叠加的「灼灼」（全队超限强度 +8%，24s，至多 2 层）未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 107003 阿比 x 后 z 的特殊重击第三型（10700310#P4，313f/ready141，无 hit 事件按 ready 兜底；复用既有第三型 1302%/20 hit combo）；完美招架后的来源未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only。
-- 接入 111001 法兰塔三段追击：e/x 后 a 用 11100105#P0（171/36/69，12 命中、221%），连续 a 用 P1（200/96/144，22 命中、315%）与 P2（137/46/63，14 命中、378%，switchSafe）；倍率按基础重击逐级等比缩放近似；追击第二/三段各可耗 1 风或雷印记造成超限（111001-M2 转 modelled）；普攻/重击目押与完美招架来源未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only（296 条），印记审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke。
-- 接入 101014 兰香子无木棺时的星决追加冰伤：r 在场上没有木棺时额外造成 315% 冰伤（按星决技 344% 逐级缩放近似、1 hit）；有木棺时仍只升至第三型。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only（296 条）。
-- 接入 108003 米蒂闪电球：重击蓄力二段/三段命中额外 6×16.8% / 12×16.8% 雷伤（按基础重击 294% 逐级缩放近似，分别 6/12 hit，计入当次 z）；2 秒放电时间线未建模。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only（296 条）。
-- 接入 107001 西芙莉雅绽放爆发：重击清 4 层「绽放」时额外 168% 木伤（按基础重击 100.8% 逐级缩放近似、1 hit，计入当次 z）；同次触发仍可消耗 1 风/木触发超限。形态账本 98 modeled / 51 approx / 20 not_modeled / 127 manual_only（296 条）。
+- 接入 199001 / 199002 星临者 a4/a5 后 z 的派生重击：分别使用 19900141#P1（220/73/90，18 命中）与 19900241#P1（213/72/90，18 命中），倍率按 265% 文本对 84% 基础重击逐级等比缩放（近似）；突刺 32% 与辉映未建模。形态账本更新为 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 199001 / 199002 派生重击后的「突刺」：`a` 形态（19900121/19900221，78/11/24，2 命中；32% 对 84% 基础重击逐级等比缩放近似），突刺后裸 `a` 强制到 `a3`；普通攻击形态选择框架支持 `kind: a`。e 后按攻击的突刺未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 109001 末音 x 后 a 的派生追击：`a` 形态使用 10900143（230/24/55，6 命中），265% 对普攻 1188.6% 等比缩放（近似）；追击后裸 `a` 强制到 `a4`；`x → a` 追击也授予 8 秒璀璨。e 施放中按攻击的追击未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 112002 艾妮丝重击第二型：a3 后 z 使用 11200249#P0（269/6/34，6 命中），470% 对基础重击 138.6% 逐级等比缩放（近似）。治疗 0.3% HP、精准防御来源未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 101003 寒悠悠「焰火」引爆：e 施加 10 秒状态，期间任意 z 命中额外 5×32% 火伤（按基础重击 189% 逐级缩放近似）。每次引爆叠加的「灼灼」（全队超限强度 +8%，24s，至多 2 层）未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 107003 阿比 x 后 z 的特殊重击第三型（10700310#P4，313f/ready141，无 hit 事件按 ready 兜底；复用既有第三型 1302%/20 hit combo）；完美招架后的来源未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only。
+- 接入 111001 法兰塔三段追击：e/x 后 a 用 11100105#P0（171/36/69，12 命中、221%），连续 a 用 P1（200/96/144，22 命中、315%）与 P2（137/46/63，14 命中、378%，switchSafe）；倍率按基础重击逐级等比缩放近似；追击第二/三段各可耗 1 风或雷印记造成超限（111001-M2 转 modelled）；普攻/重击目押与完美招架来源未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only（296 条），印记审计 83 modelled / 9 partial / 2 unmodelled / 11 bespoke。
+- 接入 101014 兰香子无木棺时的星决追加冰伤：r 在场上没有木棺时额外造成 315% 冰伤（按星决技 344% 逐级缩放近似、1 hit）；有木棺时仍只升至第三型。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only（296 条）。
+- 接入 108003 米蒂闪电球：重击蓄力二段/三段命中额外 6×16.8% / 12×16.8% 雷伤（按基础重击 294% 逐级缩放近似，分别 6/12 hit，计入当次 z）；2 秒放电时间线未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only（296 条）。
+- 接入 107001 西芙莉雅绽放爆发：重击清 4 层「绽放」时额外 168% 木伤（按基础重击 100.8% 逐级缩放近似、1 hit，计入当次 z）；同次触发仍可消耗 1 风/木触发超限。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only（296 条）。
+- 接入 199008 枫糖星决法阵：r 后 10 秒法阵每秒 20% 光伤，按合计 200% 计入当次 r（按星决技 588% 逐级缩放近似、10 hit）；逐秒时间线与法阵内主控超限强度 +6% 10 秒未建模。形态账本 98 modeled / 52 approx / 19 not_modeled / 127 manual_only（296 条）。
 
 ### Changed
 

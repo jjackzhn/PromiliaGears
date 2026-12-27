@@ -36,8 +36,8 @@ export const ROTATION_FORM_AUDIT_SUMMARY: RotationFormAuditSummary = {
   "counts": {
     "total": 296,
     "modeled": 98,
-    "modeled_approx": 51,
-    "not_modeled": 20,
+    "modeled_approx": 52,
+    "not_modeled": 19,
     "manual_only": 127
   },
   "unusedCombos": [
@@ -5014,7 +5014,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
       "id": "199008-r-array",
       "name": "r 法阵（每秒 20%，10 秒）",
       "category": "summon",
-      "status": "not_modeled",
+      "status": "modeled_approx",
       "comboId": null,
       "multipliersLv12": 20.0,
       "hitCount": null,
@@ -5025,7 +5025,7 @@ export const ROTATION_FORM_AUDIT: Record<string, RotationFormRecord[]> = {
         "19900813"
       ],
       "controlConfidence": "low",
-      "gap": "法阵 10 秒位置/持续伤害未建模（r combo 只要 r 本体一段）"
+      "gap": "r 后的 10 秒法阵（每秒 20% 光伤）按总计 200% 计入当次 r（按星决技 588% 逐级缩放近似、10 hit）；逐秒时间线、法阵内主控超限强度 +6% 10 秒未建模。"
     },
     {
       "id": "199008-miaomiao-true",
