@@ -119,7 +119,7 @@ describe('rotation combat', () => {
 
     const actions = result.modes.full.actions
     expect(actions[0].marks).toContainEqual({ element: '暗', before: 0, after: 1, delta: 1 })
-    expect(actions[2].marks).toContainEqual({ element: '水', before: 0, after: 3, delta: 3 })
+    expect(actions[2].marks).toContainEqual({ element: '水', before: 0, after: 0, delta: 0 })
     expect(actions[2].marks).toContainEqual({ element: '冰', before: 0, after: 0, delta: 0 })
     expect(actions[4].marks).toContainEqual({ element: '地', before: 0, after: 2, delta: 2 })
     expect(actions[6]).toMatchObject({
@@ -284,7 +284,7 @@ describe('rotation combat', () => {
   it('tracks Lulu water/ice marks and overload choices', () => {
     const solved = solveTeam(dataset, ['104001', '199003', '108002'].map(request))
     const members = solved.solutions[0].members
-    const result = computeRotationCombat(dataset, members, '|3z2 r')
+    const result = computeRotationCombat(dataset, members, '|3z3 r')
     const actions = result.modes.full.actions
     expect(actions[0].marks).toContainEqual({ element: '水', before: 0, after: 1, delta: 1 })
     expect(actions[0].marks).toContainEqual({ element: '冰', before: 0, after: 0, delta: 0 })
@@ -312,14 +312,15 @@ describe('rotation combat', () => {
       overloadElement: '冰',
     })
 
-    // z3 satisfies both M1 and M2 (+2 水), and a z3 within e's fast-heavy
-    // state satisfies M3 as well (+1 水): e z3 => 3 水.
+    // The corrected source rules: only non-accelerated z3 or accelerated z2
+    // grants exactly one water mark.  Non-accelerated z2 and accelerated z3
+    // grant none.
     const z3 = computeRotationCombat(dataset, members, '|3z3')
     expect(z3.modes.full.actions[0].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 2,
-      delta: 2,
+      after: 1,
+      delta: 1,
     })
     expect(z3.modes.full.actions[0].marks).toContainEqual({
       element: '冰',
@@ -331,8 +332,8 @@ describe('rotation combat', () => {
     expect(ez3.modes.full.actions[1].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 3,
-      delta: 3,
+      after: 0,
+      delta: 0,
     })
     expect(ez3.modes.full.actions[1].marks).toContainEqual({
       element: '冰',
@@ -340,13 +341,14 @@ describe('rotation combat', () => {
       after: 0,
       delta: 0,
     })
-    // A dodge does not clear the fast-heavy state or its extra mark.
+    // A dodge does not clear the fast-heavy state: e s z2 is still the
+    // accelerated z2 and gets its single water mark.
     const esz3 = computeRotationCombat(dataset, members, '|3e s z3')
     expect(esz3.modes.full.actions[2].marks).toContainEqual({
       element: '水',
       before: 0,
-      after: 3,
-      delta: 3,
+      after: 0,
+      delta: 0,
     })
     expect(esz3.modes.full.actions[2].marks).toContainEqual({
       element: '冰',
@@ -354,6 +356,75 @@ describe('rotation combat', () => {
       after: 0,
       delta: 0,
     })
+
+    const ez2 = computeRotationCombat(dataset, members, '|3e z2')
+    expect(ez2.modes.full.actions[1].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
+    const esz2 = computeRotationCombat(dataset, members, '|3e s z2')
+    expect(esz2.modes.full.actions[2].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
+    const a3z2 = computeRotationCombat(dataset, members, '|3a1 a2 a3 z2')
+    expect(a3z2.modes.full.actions[3].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
+    const a3z3 = computeRotationCombat(dataset, members, '|3a1 a2 a3 z3')
+    expect(a3z3.modes.full.actions[3].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
+    const z2Plain = computeRotationCombat(dataset, members, '|3z2')
+    expect(z2Plain.modes.full.actions[0].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
+    // The accelerated state is consumed by the next z: e z3 (accelerated,
+    // no mark) followed by a second z3 (non-accelerated, one mark).
+    const ezz = computeRotationCombat(dataset, members, '|3e z3 z3')
+    expect(ezz.modes.full.actions[1].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 0,
+      delta: 0,
+    })
+    expect(ezz.modes.full.actions[2].marks).toContainEqual({
+      element: '水',
+      before: 0,
+      after: 1,
+      delta: 1,
+    })
+
+    // 流水之灵: non-accelerated z3 and accelerated z2/z3 apply the defense
+    // reduction.  A plain z2 must not.  Compare the same a1 follow-up so only
+    // the preceding 流水之灵 coverage differs.
+    const solo = solveTeam(dataset, [request('108002')]).solutions[0].members
+    const a1After = (notation: string, index: number) =>
+      computeRotationCombat(dataset, solo, notation).modes.full.actions[index].damage
+    const baselineA1 = a1After('a1', 0)
+    const plainZ2A1 = a1After('z2 a1', 1)
+    const plainZ3A1 = a1After('z3 a1', 1)
+    const afterE = a1After('e a1', 1)
+    const fastZ2A1 = a1After('e z2 a1', 2)
+    const fastZ3A1 = a1After('e z3 a1', 2)
+    expect(plainZ2A1).toBeLessThan(baselineA1 * 1.05)
+    expect(plainZ3A1).toBeGreaterThan(baselineA1 * 1.1)
+    expect(fastZ2A1).toBeGreaterThan(afterE * 1.1)
+    expect(fastZ3A1).toBeGreaterThan(afterE * 1.1)
+    expect(fastZ2A1).toBeCloseTo(fastZ3A1, 6)
   }, 120_000)
 
   it('gives Nono a single overload when her star skill spends several marks', () => {

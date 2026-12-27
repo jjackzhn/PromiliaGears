@@ -855,4 +855,41 @@ describe('rotation timeline', () => {
       )
     }
   })
+
+  it('tracks the accelerated heavy state on every z stage after e / r / a5 / a3', () => {
+    // 璐璐卡: e or a3 opens the accelerated state for z2 as well as z3.
+    const luluZ2 = normalizeRotation(['108002'], 'z2').actions[0]
+    expect(luluZ2).toMatchObject({ control: '10800210#2', stage: 2 })
+    expect(luluZ2.fastHeavy).toBeUndefined()
+    const luluEZ2 = normalizeRotation(['108002'], 'e z2').actions[1]
+    expect(luluEZ2).toMatchObject({
+      control: '10800210#2',
+      stage: 2,
+      fastHeavy: true,
+      notes: ['条件允许的快速蓄力重击'],
+    })
+    const luluA3Z2 = normalizeRotation(['108002'], 'a1 a2 a3 z2').actions[3]
+    expect(luluA3Z2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
+    const luluEZ3 = normalizeRotation(['108002'], 'e z3').actions[1]
+    expect(luluEZ3).toMatchObject({
+      control: '10800210#4',
+      stage: 3,
+      fastHeavy: true,
+    })
+    expect(normalizeRotation(['108002'], 'z3').actions[0].fastHeavy).toBeUndefined()
+    // dodge keeps the state; the next z consumes it.
+    const luluESZ2 = normalizeRotation(['108002'], 'e s z2').actions[2]
+    expect(luluESZ2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
+    const luluEZ3Z2 = normalizeRotation(['108002'], 'e z3 z2').actions[2]
+    expect(luluEZ3Z2.fastHeavy).toBeUndefined()
+
+    // 源千代: acceleration applies to all stages; z1's fast entry has the
+    // same control/timing as its normal entry.
+    const yuanZ1 = normalizeRotation(['104001'], 'e z1').actions[1]
+    expect(yuanZ1).toMatchObject({ control: '104001101', fastHeavy: true })
+    expect(normalizeRotation(['104001'], 'z1').actions[0].fastHeavy).toBeUndefined()
+    const yuanFastZ2 = normalizeRotation(['104001'], 'e z2').actions[1]
+    expect(yuanFastZ2).toMatchObject({ control: '104001103', fastHeavy: true })
+    expect(normalizeRotation(['104001'], 'z2').actions[0].control).toBe('10400110')
+  })
 })

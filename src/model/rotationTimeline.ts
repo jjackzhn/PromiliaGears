@@ -133,6 +133,8 @@ export interface RotationNormalizedAction {
   display: string
   autoX: boolean
   derived: boolean
+  /** The next heavy after e / r / a5 / a3 was in the accelerated-charge state. */
+  fastHeavy?: boolean
   /** Derived form selected from the action sequence (undefined = base form). */
   form?: string
   control: string
@@ -368,9 +370,10 @@ export function normalizeRotation(
   ) => {
     const data = ROTATION_DATA[party[current]]
     const form = options.form
+    const fastHeavyActive = kind === 'z' && (fastHeavy.get(data.id) ?? false)
     const def = form
       ? form.stages[(options.stage ?? form.stages.length) - 1]
-      : actionDefFor(data, { kind, stage: options.stage, derived: options.derived }, fastHeavy.get(data.id) ?? false)
+      : actionDefFor(data, { kind, stage: options.stage, derived: options.derived }, fastHeavyActive)
     const display =
       options.display ??
       (kind === 'a' || (kind === 'z' && options.stage !== undefined)
@@ -396,6 +399,7 @@ export function normalizeRotation(
       cancels: form?.cancels ?? data.cancels[canonicalCancelKey(kind, options.stage)] ?? {},
     }
     if (form) action.form = form.id
+    if (fastHeavyActive) action.fastHeavy = true
     const startedAt = timeFrames
     const startedGame = formRuntime.gameFrame
     actions.push(action)
@@ -585,8 +589,8 @@ export function normalizeRotation(
         display: atom.digit === undefined ? 'z' : `z${stage}`,
         notes: form
           ? [form.name]
-          : stage === maxStage && fastHeavy.get(data.id)
-            ? ['条件允许的快速最大蓄力重击']
+          : fastHeavy.get(data.id)
+            ? ['条件允许的快速蓄力重击']
             : [],
       })
       continue

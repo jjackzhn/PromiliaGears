@@ -38,7 +38,7 @@ function ActionCell({ action }: { action: RotationDamageAction }) {
   if (action.autoX) tags.push('自动 x')
   if (action.derived) tags.push('a→z')
   if (action.switchSafe) tags.push('切换不打断')
-  if (action.notes.some((note) => note.includes('快速最大蓄力'))) tags.push('快速重击')
+    if (action.notes.some((note) => note.includes('快速蓄力'))) tags.push('快速重击')
   const timeStopFrames =
     action.timeStops?.reduce((sum, stop) => sum + stop.frames, 0) ?? 0
   if (timeStopFrames > 0) tags.push(`停时 ${timeStopFrames} 帧`)

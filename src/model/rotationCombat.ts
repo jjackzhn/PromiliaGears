@@ -77,6 +77,8 @@ interface TriggerSpec {
   kind: TriggerKind
   minStage?: number
   maxStage?: number
+  /** Require the accelerated heavy state for a `z` trigger. */
+  fastHeavy?: boolean
 }
 
 type TimingRule =
@@ -98,6 +100,7 @@ interface TriggerEvent {
   slotIndex: number
   kind: TriggerKind
   stage?: number
+  fastHeavy?: boolean
   /** Number of stack grants represented by this event (e.g. embers spent). */
   weight?: number
 }
@@ -209,7 +212,7 @@ function normalizeTriggers(specs: TriggerSpec[]): TriggerSpec[] {
   const seen = new Set<string>()
   const out: TriggerSpec[] = []
   for (const spec of specs) {
-    const key = `${spec.kind}:${spec.minStage ?? ''}:${spec.maxStage ?? ''}`
+    const key = `${spec.kind}:${spec.minStage ?? ''}:${spec.maxStage ?? ''}:${spec.fastHeavy ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(spec)
@@ -541,7 +544,14 @@ function profileBuffRule(
     return { rules: [triggered([{ kind: 'r' }], 6)] }
   }
   if (index === EXTRA.enemyDef && source.includes('流水之灵')) {
-    return { rules: [triggered([{ kind: 'z', minStage: 2, maxStage: 99 }], 24)] }
+    // 流水之灵 comes from accelerated z2 / accelerated z3 and
+    // non-accelerated z3, never from a non-accelerated z2.
+    return {
+      rules: [
+        triggered([{ kind: 'z', minStage: 3, maxStage: 99 }], 24),
+        triggered([{ kind: 'z', minStage: 2, maxStage: 2, fastHeavy: true }], 24),
+      ],
+    }
   }
   return null
 }
@@ -780,6 +790,9 @@ function triggerMatches(spec: TriggerSpec, event: TriggerEvent): boolean {
     if (spec.minStage !== undefined && stage < spec.minStage) return false
     if (spec.maxStage !== undefined && stage > spec.maxStage) return false
   }
+  if (spec.kind === 'z' && spec.fastHeavy !== undefined) {
+    return Boolean(event.fastHeavy) === spec.fastHeavy
+  }
   return true
 }
 
@@ -975,11 +988,6 @@ function simulateResourcesWithGrades(
   const team: RotationMarkTeamState = {}
   const times = rotationResourceActionTimes(actions)
   const combosBySlot = new Map<number, RotationDamageCombos>()
-  // A star-skill-enhanced heavy attack only counts as "e 后派生重击" while
-  // the Lulu fast-heavy state was opened by her e (not by a3). Like the
-  // timeline's fast-heavy flag, it survives a dodge and is cleared by any
-  // other non-dodge action of the same character.
-  const luluAfterE = new Map<number, boolean>()
   const hitCountFor = (action: RotationNormalizedAction): number => {
     let combos = combosBySlot.get(action.slotIndex)
     if (!combos) {
@@ -1090,12 +1098,11 @@ function simulateResourcesWithGrades(
         }
       }
     } else if (character.id === '108002') {
-      if (action.kind === 'z' && (action.stage ?? 1) >= 2) {
+      const stage = action.stage ?? 1
+      if (action.kind === 'z' && (action.fastHeavy ? stage === 2 : stage === 3)) {
+        // Only accelerated z2 and non-accelerated z3 grant a single water
+        // mark.  Accelerated z3 and non-accelerated z2 grant none.
         gainMark('水', 1)
-        // 三段蓄力的第 5 段再次命中：同一次 z3 共获得 2 枚水印记（M1 + M2）。
-        if (action.stage === 3) gainMark('水', 1)
-        // e 后派生重击蓄力至二段以上额外 +1 水（M3），与基础 z≥2 叠加。
-        if (luluAfterE.get(action.slotIndex)) gainMark('水', 1)
       } else if (action.kind === 'r') {
         const element = held('水') > 0 ? '水' : held('冰') > 0 ? '冰' : undefined
         if (element) {
@@ -1104,8 +1111,6 @@ function simulateResourcesWithGrades(
         }
         gainMark('冰', 1)
       }
-      if (action.kind === 'e') luluAfterE.set(action.slotIndex, true)
-      else if (action.kind !== 's') luluAfterE.set(action.slotIndex, false)
     } else {
       applyRotationMarkRules({
         characterId: character.id,
@@ -1207,6 +1212,7 @@ function eventsForMode(
       slotIndex: action.slotIndex,
       kind: action.kind,
       stage: action.stage,
+      fastHeavy: action.fastHeavy === true,
     })
     const frame = action.lastHitFrame + 1
     if (resource.emberGained > 0) {
