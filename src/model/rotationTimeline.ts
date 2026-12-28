@@ -227,9 +227,11 @@ function selectRotationForm(
   data: CharacterRotationData,
   kind: 'a' | 'z',
   runtime: FormRuntimeState,
+  grade = 0,
 ): RotationFormDef | undefined {
   for (const form of data.forms ?? []) {
     if (form.kind !== kind) continue
+    if (form.minGrade !== undefined && grade < form.minGrade) continue
     const { state, after } = form.when
     if (state) {
       const window = runtime.states.get(state)
@@ -635,7 +637,7 @@ export function normalizeRotation(
       // Normal-attack derived forms (e.g. 199001/199002 thrust after their
       // derived heavy). They replace the next normal stage and may force a
       // later chain start via shortcutStage (thrust -> a3).
-      const normalForm = selectRotationForm(data, 'a', formRuntime)
+      const normalForm = selectRotationForm(data, 'a', formRuntime, grades[current] ?? 0)
       if (normalForm) {
         const maxStage = normalForm.stages.length
         const stage = atom.digit ?? maxStage
@@ -668,7 +670,7 @@ export function normalizeRotation(
       continue
     }
     if (atom.kind === 'z') {
-      const form = selectRotationForm(data, 'z', formRuntime)
+      const form = selectRotationForm(data, 'z', formRuntime, grades[current] ?? 0)
       const maxStage = form ? form.stages.length : data.z.length
       const stage = atom.digit ?? maxStage
       if (stage < 1 || stage > maxStage) {

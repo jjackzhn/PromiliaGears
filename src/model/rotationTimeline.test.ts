@@ -922,4 +922,62 @@ describe('rotation timeline', () => {
     expect(minamotoChiyoFastZ2).toMatchObject({ control: '104001103', fastHeavy: true })
     expect(normalizeRotation(['104001'], 'z2').actions[0].control).toBe('10400110')
   })
+
+  it('turns Ruby normal attacks into the 12-stage enhanced chain and preserves G1 stage-7 entry', () => {
+    const ruby = (notation: string, grade = 0) =>
+      computeRotationTimelines(['103002'], notation, [grade]).modes.full.actions
+    // No ammo / no trigger: ordinary a1 a2 a3 then back to a1.
+    expect(ruby('a a a a').map((action) => action.stage)).toEqual([1, 2, 3, 1])
+    expect(ruby('a a a a').every((action) => action.form === undefined)).toBe(true)
+
+    const afterE = ruby('e a')
+    expect(afterE[1]).toMatchObject({
+      form: '103002-normal-enhanced-1',
+      control: '10300201#P1',
+      duration: 210,
+      lastHitFrame: 97,
+      endFrame: 97,
+    })
+    expect(afterE[1].startFrame).toBe(70)
+    const afterZ = ruby('z a')
+    expect(afterZ[1].form).toBe('103002-normal-enhanced-1')
+    expect(afterZ[1].control).toBe('10300201#P1')
+    expect(afterZ[1].startFrame).toBe(39)
+    expect(ruby('r a')[1].form).toBe('103002-normal-enhanced-1')
+    expect(ruby('x a')[1].form).toBe('103002-normal-enhanced-1')
+
+    const chain = ruby('e ' + 'a '.repeat(13))
+    expect(chain.slice(1, 13).map((action) => action.form)).toEqual(
+      Array.from({ length: 12 }, (_, i) => `103002-normal-enhanced-${i + 1}`),
+    )
+    // The 12-hit stage ends on 10300204#P2 with its longer recovery (ready 57),
+    // then a plain a1 comes back.
+    expect(chain[12].control).toBe('10300204#P2')
+    expect(chain[12].endFrame - chain[12].startFrame).toBe(57)
+    expect(chain[13].form).toBeUndefined()
+    expect(chain[13].stage).toBe(1)
+    expect(chain[13].control).toBe('10300201')
+
+    // Grade 1: after x / e / r, the enhanced chain starts at stage 7.
+    const g1 = ruby('e ' + 'a '.repeat(7), 1)
+    expect(g1[1].form).toBe('103002-g1-normal-enhanced-7')
+    expect(g1[1].control).toBe('10300203#P1')
+    expect(g1.slice(1, 7).map((action) => action.form)).toEqual([
+      '103002-g1-normal-enhanced-7',
+      '103002-g1-normal-enhanced-8',
+      '103002-g1-normal-enhanced-9',
+      '103002-g1-normal-enhanced-10',
+      '103002-g1-normal-enhanced-11',
+      '103002-g1-normal-enhanced-12',
+    ])
+    expect(g1[7].form).toBeUndefined()
+    expect(g1[7].stage).toBe(1)
+    // The G1 state survives a switch away and back; the next a still opens at 7.
+    const switched = computeRotationTimelines(['103002', '104001'], 'x |2 |1 a', [1, 0])
+      .modes.full.actions
+    expect(switched.at(-1)).toMatchObject({
+      slotIndex: 0,
+      form: '103002-g1-normal-enhanced-7',
+    })
+  })
 })

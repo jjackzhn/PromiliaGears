@@ -923,7 +923,386 @@
         "seconds": 16.0,
         "maxCharges": 1,
         "initialCharges": 1
-      }
+      },
+      "forms": [
+        {
+          "id": "103002-g1-normal-enhanced-7",
+          "name": "强化普攻·第7段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-7",
+          "stages": [
+            {
+              "control": "10300203#P1",
+              "duration": 210,
+              "lastHit": 30,
+              "ready": 30
+            }
+          ],
+          "when": {
+            "state": "103002-G1"
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300203#P1",
+          "minGrade": 1,
+          "consumes": "103002-G1"
+        },
+        {
+          "id": "103002-g1-normal-enhanced-8",
+          "name": "强化普攻·第8段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-8",
+          "stages": [
+            {
+              "control": "10300203#P2",
+              "duration": 224,
+              "lastHit": 35,
+              "ready": 35
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-g1-normal-enhanced-7"
+            ]
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300203#P2"
+        },
+        {
+          "id": "103002-g1-normal-enhanced-9",
+          "name": "强化普攻·第9段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-9",
+          "stages": [
+            {
+              "control": "10300203#P3",
+              "duration": 248,
+              "lastHit": 40,
+              "ready": 40
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-g1-normal-enhanced-8"
+            ]
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300203#P3"
+        },
+        {
+          "id": "103002-g1-normal-enhanced-10",
+          "name": "强化普攻·第10段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-10",
+          "stages": [
+            {
+              "control": "10300204#P0",
+              "duration": 224,
+              "lastHit": 35,
+              "ready": 35
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-g1-normal-enhanced-9"
+            ]
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300204#P0"
+        },
+        {
+          "id": "103002-g1-normal-enhanced-11",
+          "name": "强化普攻·第11段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-11",
+          "stages": [
+            {
+              "control": "10300204#P1",
+              "duration": 248,
+              "lastHit": 41,
+              "ready": 41
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-g1-normal-enhanced-10"
+            ]
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300204#P1"
+        },
+        {
+          "id": "103002-g1-normal-enhanced-12",
+          "name": "强化普攻·第12段（定弦1）",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-12",
+          "stages": [
+            {
+              "control": "10300204#P2",
+              "duration": 278,
+              "lastHit": 46,
+              "ready": 57
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-g1-normal-enhanced-11"
+            ]
+          },
+          "evidence": "定弦1：星携技/消耗印记后15秒内，强化普攻连段视为从第7段起算；控制 10300204#P2",
+          "nextNormalStage": 1
+        },
+        {
+          "id": "103002-normal-enhanced-1",
+          "name": "强化普攻·第一段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-1",
+          "stages": [
+            {
+              "control": "10300201#P1",
+              "duration": 210,
+              "lastHit": 27,
+              "ready": 27
+            }
+          ],
+          "when": {
+            "after": [
+              "x",
+              "e",
+              "r",
+              "z1"
+            ]
+          },
+          "evidence": "x/e/r 后（有弹药时）或 z 后 4 秒内、以及 a3 有弹后派生；控制 10300201#P1（a3 触发路径仅数据观测，本模型按 x/e/r/z 直接入口近似）"
+        },
+        {
+          "id": "103002-normal-enhanced-2",
+          "name": "强化普攻·第2段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-2",
+          "stages": [
+            {
+              "control": "10300201#P2",
+              "duration": 224,
+              "lastHit": 30,
+              "ready": 30
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-1"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300201#P2"
+        },
+        {
+          "id": "103002-normal-enhanced-3",
+          "name": "强化普攻·第3段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-3",
+          "stages": [
+            {
+              "control": "10300201#P3",
+              "duration": 248,
+              "lastHit": 37,
+              "ready": 37
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-2"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300201#P3"
+        },
+        {
+          "id": "103002-normal-enhanced-4",
+          "name": "强化普攻·第4段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-4",
+          "stages": [
+            {
+              "control": "10300202#P1",
+              "duration": 210,
+              "lastHit": 27,
+              "ready": 27
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-3"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300202#P1"
+        },
+        {
+          "id": "103002-normal-enhanced-5",
+          "name": "强化普攻·第5段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-5",
+          "stages": [
+            {
+              "control": "10300202#P2",
+              "duration": 224,
+              "lastHit": 30,
+              "ready": 30
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-4"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300202#P2"
+        },
+        {
+          "id": "103002-normal-enhanced-6",
+          "name": "强化普攻·第6段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-6",
+          "stages": [
+            {
+              "control": "10300202#P3",
+              "duration": 248,
+              "lastHit": 37,
+              "ready": 37
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-5"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300202#P3"
+        },
+        {
+          "id": "103002-normal-enhanced-7",
+          "name": "强化普攻·第七段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-7",
+          "stages": [
+            {
+              "control": "10300203#P1",
+              "duration": 210,
+              "lastHit": 30,
+              "ready": 30
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-6"
+            ]
+          },
+          "evidence": "G1 强化普攻从第七段起算；控制 10300203#P1"
+        },
+        {
+          "id": "103002-normal-enhanced-8",
+          "name": "强化普攻·第8段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-8",
+          "stages": [
+            {
+              "control": "10300203#P2",
+              "duration": 224,
+              "lastHit": 35,
+              "ready": 35
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-7"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300203#P2"
+        },
+        {
+          "id": "103002-normal-enhanced-9",
+          "name": "强化普攻·第9段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-9",
+          "stages": [
+            {
+              "control": "10300203#P3",
+              "duration": 248,
+              "lastHit": 40,
+              "ready": 40
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-8"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300203#P3"
+        },
+        {
+          "id": "103002-normal-enhanced-10",
+          "name": "强化普攻·第10段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-10",
+          "stages": [
+            {
+              "control": "10300204#P0",
+              "duration": 224,
+              "lastHit": 35,
+              "ready": 35
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-9"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300204#P0"
+        },
+        {
+          "id": "103002-normal-enhanced-11",
+          "name": "强化普攻·第11段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-11",
+          "stages": [
+            {
+              "control": "10300204#P1",
+              "duration": 248,
+              "lastHit": 41,
+              "ready": 41
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-10"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300204#P1"
+        },
+        {
+          "id": "103002-normal-enhanced-12",
+          "name": "强化普攻·第12段",
+          "kind": "a",
+          "comboId": "103002-normal-enhanced-12",
+          "stages": [
+            {
+              "control": "10300204#P2",
+              "duration": 278,
+              "lastHit": 46,
+              "ready": 57
+            }
+          ],
+          "when": {
+            "after": [
+              "a:103002-normal-enhanced-11"
+            ]
+          },
+          "evidence": "强化普攻连段续段；控制 10300204#P2",
+          "nextNormalStage": 1
+        }
+      ],
+      "states": [
+        {
+          "id": "103002-G1",
+          "grants": [
+            "x",
+            "e",
+            "r"
+          ],
+          "frames": 900,
+          "anchor": "ready"
+        }
+      ]
     },
     "104001": {
       "name": "源千代",
@@ -4662,6 +5041,72 @@
       66,
       71,
       72
+    ],
+    "10300201#P1": [
+      17,
+      21,
+      26
+    ],
+    "10300201#P2": [
+      19,
+      24,
+      29
+    ],
+    "10300201#P3": [
+      26,
+      31,
+      36
+    ],
+    "10300202#P1": [
+      17,
+      21,
+      26
+    ],
+    "10300202#P2": [
+      19,
+      24,
+      29
+    ],
+    "10300202#P3": [
+      26,
+      31,
+      36
+    ],
+    "10300203#P1": [
+      17,
+      21,
+      25,
+      29
+    ],
+    "10300203#P2": [
+      19,
+      24,
+      29,
+      34
+    ],
+    "10300203#P3": [
+      26,
+      31,
+      35,
+      39
+    ],
+    "10300204#P0": [
+      19,
+      24,
+      29,
+      34
+    ],
+    "10300204#P1": [
+      26,
+      31,
+      36,
+      40
+    ],
+    "10300204#P2": [
+      29,
+      33,
+      39,
+      45
     ]
   },
   "actualNormal": {
@@ -11270,6 +11715,450 @@
           ]
         }
       ]
+    },
+    "103002-normal-enhanced-1": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-2": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-3": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-4": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-5": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-6": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        60.0,
+        66.0,
+        72.0,
+        78.0,
+        84.0,
+        90.0,
+        96.0,
+        102.0,
+        108.0,
+        114.0,
+        120.0,
+        126.0
+      ],
+      "hitCount": 3,
+      "hitParts": [
+        {
+          "count": 3,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-7": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        80.0,
+        88.0,
+        96.0,
+        104.0,
+        112.0,
+        120.0,
+        128.0,
+        136.0,
+        144.0,
+        152.0,
+        160.0,
+        168.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-8": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        80.0,
+        88.0,
+        96.0,
+        104.0,
+        112.0,
+        120.0,
+        128.0,
+        136.0,
+        144.0,
+        152.0,
+        160.0,
+        168.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-9": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        80.0,
+        88.0,
+        96.0,
+        104.0,
+        112.0,
+        120.0,
+        128.0,
+        136.0,
+        144.0,
+        152.0,
+        160.0,
+        168.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-10": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        80.0,
+        88.0,
+        96.0,
+        104.0,
+        112.0,
+        120.0,
+        128.0,
+        136.0,
+        144.0,
+        152.0,
+        160.0,
+        168.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-11": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        80.0,
+        88.0,
+        96.0,
+        104.0,
+        112.0,
+        120.0,
+        128.0,
+        136.0,
+        144.0,
+        152.0,
+        160.0,
+        168.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            20.0,
+            22.0,
+            24.0,
+            26.0,
+            28.0,
+            30.0,
+            32.0,
+            34.0,
+            36.0,
+            38.0,
+            40.0,
+            42.0
+          ]
+        }
+      ]
+    },
+    "103002-normal-enhanced-12": {
+      "baseId": "103002-normal-enhanced",
+      "multipliers": [
+        160.0,
+        176.0,
+        192.0,
+        208.0,
+        224.0,
+        240.0,
+        256.0,
+        272.0,
+        288.0,
+        304.0,
+        320.0,
+        336.0
+      ],
+      "hitCount": 4,
+      "hitParts": [
+        {
+          "count": 4,
+          "multipliers": [
+            40.0,
+            44.0,
+            48.0,
+            52.0,
+            56.0,
+            60.0,
+            64.0,
+            68.0,
+            72.0,
+            76.0,
+            80.0,
+            84.0
+          ]
+        }
+      ]
     }
   },
   "approximateForms": {
@@ -14852,7 +15741,7 @@
         "id": "103002-normal-enhanced",
         "name": "强化普攻 · 12 连段",
         "category": "normal_enhanced",
-        "status": "not_modeled",
+        "status": "modeled",
         "comboId": "103002-normal-enhanced",
         "multipliersLv12": 1932,
         "hitCount": 42,
@@ -14860,14 +15749,21 @@
         "precondition": "有弹药（z +1；极限反击/精准防御命中 +1）；r 消耗印记 → 无限弹药 5–10 秒",
         "derivedFrom": "103002-normal",
         "controlCandidates": [
-          "10300204",
-          "10300225",
-          "10300243",
-          "10300244",
-          "10300248"
+          "10300201#P1",
+          "10300201#P2",
+          "10300201#P3",
+          "10300202#P1",
+          "10300202#P2",
+          "10300202#P3",
+          "10300203#P1",
+          "10300203#P2",
+          "10300203#P3",
+          "10300204#P0",
+          "10300204#P1",
+          "10300204#P2"
         ],
         "controlConfidence": "high",
-        "gap": "combo 已有但 prepareDamageCombos 完全未引用；弹药/红温/无限弹药状态、强化连段窗口、闪击不打断强化连段 均未建模；12 连段 42 hit 无拆分"
+        "gap": "已建模：12 段控制映射为 10300201/02/03 的 P1-P3 与 10300204 的 P0-P2；弹药/红温/无限弹药/强化普攻触发按资源规则回放。阶段-控制映射为按命中数/控制推出的模型配置，非游戏内实测；G1 第七段起算、G4 红温上限已接入，极限反击/精准防御补弹与闪击保持连段未建模。"
       }
     ],
     "104001": [
@@ -18398,14 +19294,13 @@
     "forms": 296,
     "counts": {
       "total": 296,
-      "modeled": 118,
+      "modeled": 119,
       "modeled_approx": 35,
-      "not_modeled": 16,
+      "not_modeled": 15,
       "manual_only": 127
     },
     "unusedCombos": [
-      "101003-heavy",
-      "103002-normal-enhanced"
+      "101003-heavy"
     ]
   }
 }

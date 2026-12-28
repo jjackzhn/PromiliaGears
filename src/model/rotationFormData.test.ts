@@ -15,12 +15,12 @@ describe('rotation form audit data', () => {
     )
     expect(ROTATION_FORM_AUDIT_SUMMARY.forms).toBe(296)
     expect(ROTATION_FORM_AUDIT_SUMMARY.counts).toMatchObject({
-      modeled: 118,
+      modeled: 119,
       modeled_approx: 35,
-      not_modeled: 16,
+      not_modeled: 15,
       manual_only: 127,
     })
-    expect(ROTATION_FORM_AUDIT_SUMMARY.unusedCombos).toEqual(['101003-heavy', '103002-normal-enhanced'])
+    expect(ROTATION_FORM_AUDIT_SUMMARY.unusedCombos).toEqual(['101003-heavy'])
     const forms = Object.values(ROTATION_FORM_AUDIT).flat()
     expect(forms).toHaveLength(296)
     expect(forms.filter((form) => form.derivedFrom !== null)).toHaveLength(59)

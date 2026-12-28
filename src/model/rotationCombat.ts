@@ -70,6 +70,7 @@ interface RawDelta {
 
 type TriggerKind =
   | RotationActionKind
+  | 'enhancedA'
   | 'switch'
   | 'emberGain'
   | 'emberSpend'
@@ -138,6 +139,14 @@ export interface RotationActionResources {
    * game frames (`-1` means permanent); gauges/counters store raw values.
    */
   states?: Record<string, number>
+  /** 103002 弹药 before/after this action (undefined for other characters). */
+  ammoBefore?: number
+  ammoAfter?: number
+  /** 103002 红温 stacks before/after this action. */
+  redWarmBefore?: number
+  redWarmAfter?: number
+  /** Remaining 无限弹药 duration in seconds after this action (0 when inactive). */
+  infiniteAmmoSeconds?: number
 }
 
 export interface RotationDamageSegment {
@@ -254,9 +263,13 @@ function inferTriggers(text: string, owner: Character): TriggerSpec[] {
   }
 
   const heavyStage = parseStage(body, /重击(?:第)?([一二三四五])段/)
-  const normalStage = parseStage(body, /普攻(?:第)?([一二三四五])段/)
+  // "强化普攻" is a distinct action class for 103002: plain "普攻" triggers
+  // (e.g. generic normal attack damage buffs) must not be inferred from it.
+  const plainNormalBody = body.replaceAll('强化普攻', '')
+  const normalStage = parseStage(plainNormalBody, /普攻(?:第)?([一二三四五])段/)
   if (body.includes('重击')) add('z', heavyStage, heavyStage)
-  if (body.includes('普攻')) add('a', normalStage, normalStage)
+  if (body.includes('强化普攻')) add('enhancedA')
+  if (plainNormalBody.includes('普攻')) add('a', normalStage, normalStage)
   if (body.includes('星鸣技')) add('e')
   if (body.includes('星决技')) add('r')
   if (body.includes('星携技')) add('x')
@@ -1008,6 +1021,10 @@ function simulateResourcesWithGrades(
       Math.min(6, Math.round(grades[action.slotIndex] ?? 0)),
     )
     const before = { ...state.marks }
+    const rubyBefore =
+      character.id === '103002'
+        ? { ammo: state.counters['弹药'] ?? 0, redWarm: state.counters['红温'] ?? 0 }
+        : undefined
     const emberBefore = state.ember
     let emberSpent = 0
     let emberGained = 0
@@ -1165,6 +1182,15 @@ function simulateResourcesWithGrades(
     }
     const stateSnapshot = rotationMarkStateSnapshot(state, times[actionIndex] ?? 0)
     if (Object.keys(stateSnapshot).length > 0) resource.states = stateSnapshot
+    if (rubyBefore) {
+      const now = times[actionIndex] ?? 0
+      const infinite = state.timers['无限弹药'] ?? 0
+      resource.ammoBefore = rubyBefore.ammo
+      resource.ammoAfter = state.counters['弹药'] ?? 0
+      resource.redWarmBefore = rubyBefore.redWarm
+      resource.redWarmAfter = state.counters['红温'] ?? 0
+      resource.infiniteAmmoSeconds = infinite > now ? (infinite - now) / 60 : 0
+    }
     return resource
   })
 }
@@ -1216,6 +1242,14 @@ function eventsForMode(
       stage: action.stage,
       fastHeavy: action.fastHeavy === true,
     })
+    if (action.kind === 'a' && action.form?.startsWith('103002-normal-enhanced-')) {
+      byOwner[action.slotIndex].push({
+        frame: action.lastHitFrame + 1,
+        slotIndex: action.slotIndex,
+        kind: 'enhancedA',
+        stage: action.stage,
+      })
+    }
     const frame = action.lastHitFrame + 1
     if (resource.emberGained > 0) {
       byOwner[action.slotIndex].push({
@@ -1379,6 +1413,27 @@ function prepareDamageCombos(
     if (!inRoster && !formId.startsWith(`${character.id}-`)) continue
     const base = combos.find((entry) => entry.id === spec.baseId)
     if (!base) continue
+    // 103002's enhanced 12-stage combo inherits the G6 "+15% enhanced normal"
+    // grade bonus from the whole-combo entry.  Split it across the stages by
+    // the same Lv12 ratio as the stage's base multiplier.
+    let gradeBonuses = base.gradeBonuses
+    if (
+      character.id === '103002' &&
+      (formId.startsWith('103002-normal-enhanced-') ||
+        formId.startsWith('103002-g1-normal-enhanced-')) &&
+      base.gradeBonuses?.length
+    ) {
+      const baseLv12 = base.multipliers[base.multipliers.length - 1] ?? 0
+      const ratio = baseLv12 > 0 ? spec.multipliers[11] / baseLv12 : 1
+      const round = (value: number) => Math.round(value * 100) / 100
+      gradeBonuses = base.gradeBonuses.map((bonus) => ({
+        ...bonus,
+        value: round(bonus.value * ratio),
+        ...(bonus.multiplierValues
+          ? { multiplierValues: bonus.multiplierValues.map((value) => round(value * ratio)) }
+          : {}),
+      }))
+    }
     forms[formId] = {
       ...base,
       id: formId,
@@ -1386,8 +1441,17 @@ function prepareDamageCombos(
       multipliers: spec.multipliers,
       hitCount: spec.hitCount,
       hitParts: spec.hitParts,
+      ...(gradeBonuses ? { gradeBonuses } : {}),
       note: '客户端逐级伤害元素求和（精确）',
     }
+  }
+  // A roster form may alias an exact form's combo (e.g. the G1 stages reuse
+  // `103002-normal-enhanced-N`).  Resolve those aliases after the exact and
+  // registry-backed forms have been installed.
+  for (const form of ROTATION_ROSTER_DATA[character.id]?.forms ?? []) {
+    if (forms[form.id] || !form.comboId) continue
+    const source = forms[form.comboId]
+    if (source) forms[form.id] = { ...source, id: form.id }
   }
   return {
     normal,
@@ -1925,6 +1989,14 @@ export function computeRotationCombat(
       }
       if (resource.ghostCount > 0) {
         notes.push(`鬼手协同 ×${resource.ghostCount}，消耗业火 ${resource.emberSpent} 层`)
+      }
+      if (resource.ammoBefore !== undefined && resource.ammoAfter !== undefined) {
+        notes.push(
+          `弹药 ${resource.ammoBefore}→${resource.ammoAfter}，红温 ${resource.redWarmBefore ?? 0}→${resource.redWarmAfter ?? 0} 层`,
+        )
+        if ((resource.infiniteAmmoSeconds ?? 0) > 0) {
+          notes.push(`无限弹药 ${resource.infiniteAmmoSeconds!.toFixed(1)} 秒`)
+        }
       }
       if (stateDamage > 0) {
         const sourceId = context.characters[action.slotIndex].id

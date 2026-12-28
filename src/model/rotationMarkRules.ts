@@ -558,24 +558,61 @@ export const ROTATION_MARK_RULES: Record<string, RotationMarkRule[]> = {
       },
     },
     {
+      action: 'z',
+      apply: (ctx) => {
+        // 重击：补 1 发弹药并叠 1 层「红温」（G4 起上限 9 层）。
+        ctx.setCount('弹药', Math.min(12, ctx.count('弹药') + 1))
+        ctx.setCount('红温', Math.min(ctx.grade >= 4 ? 9 : 6, ctx.count('红温') + 1))
+      },
+    },
+    {
       action: 'e',
       apply: (ctx) => {
         const count = ctx.spend('火', 1)
-        if (count > 0) ctx.overload('火', count, count)
+        if (count > 0) {
+          ctx.overload('火', count, count)
+          // 每消耗 1 枚印记补充 12 发弹药。
+          ctx.setCount('弹药', Math.min(12, ctx.count('弹药') + count * 12))
+        }
       },
     },
     {
       action: 'r',
       apply: (ctx) => {
         // 可消耗 1 雷与 1 火；each element is spent independently when held.
-        overloadPerMark(ctx, spendEach(ctx, ['雷', '火'], 1))
+        const spent = spendEach(ctx, ['雷', '火'], 1)
+        overloadPerMark(ctx, spent)
+        const marks = spent.reduce((sum, entry) => sum + entry.count, 0)
+        if (marks > 0) {
+          ctx.setCount('弹药', Math.min(12, ctx.count('弹药') + marks * 12))
+          // 无限弹药：基础 5 秒/枚，G2 起每枚 +2 秒，至多 10 秒。
+          ctx.setTimer('无限弹药', Math.min(10, marks * (5 + (ctx.grade >= 2 ? 2 : 0))))
+        }
+        // 6 层红温；G4 额外 3 层且上限 9 层。
+        const cap = ctx.grade >= 4 ? 9 : 6
+        ctx.setCount('红温', Math.min(cap, ctx.count('红温') + 6 + (ctx.grade >= 4 ? 3 : 0)))
       },
     },
     {
       action: 'x',
       apply: (ctx) => {
         const count = ctx.spend('雷', 1)
-        if (count > 0) ctx.overload('雷', count, count)
+        if (count > 0) {
+          ctx.overload('雷', count, count)
+          ctx.setCount('弹药', Math.min(12, ctx.count('弹药') + count * 12))
+        }
+      },
+    },
+    {
+      action: 'a',
+      when: (ctx) => Boolean(ctx.action.form?.startsWith('103002-normal-enhanced-')),
+      apply: (ctx) => {
+        // 强化普攻消耗 1 发弹药；「无限弹药」期间不消耗。每段叠 1 层红温。
+        if (!ctx.isActive('无限弹药')) {
+          const ammo = ctx.count('弹药')
+          if (ammo > 0) ctx.setCount('弹药', ammo - 1)
+        }
+        ctx.setCount('红温', Math.min(ctx.grade >= 4 ? 9 : 6, ctx.count('红温') + 1))
       },
     },
   ],

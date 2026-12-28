@@ -859,3 +859,102 @@ describe('exact extra state-damage forms', () => {
     expect(form('108003', '108003-xudian-arrows')?.multipliers.at(-1)).toBe(403.2)
   })
 })
+
+
+describe('103002 — 弹药、红温与强化普攻', () => {
+  const ruby = dataset.characters.find((entry) => entry.id === '103002')!
+  const resources = (notation: string, grade = 0) => {
+    const actions = computeRotationTimelines(['103002'], notation, [grade]).modes.full.actions
+    return rotationActionResources(actions, [ruby], [grade])
+  }
+
+  it('gains ammo/red-warm from z, consumes fire on e and ammo on enhanced normal stages', () => {
+    const result = resources('z e a a')
+    expect(result[0]).toMatchObject({
+      ammoBefore: 0,
+      ammoAfter: 1,
+      redWarmBefore: 0,
+      redWarmAfter: 1,
+    })
+    expect(result[0].marks).toContainEqual({ element: '火', before: 0, after: 1, delta: 1 })
+    expect(result[1]).toMatchObject({
+      ammoBefore: 1,
+      ammoAfter: 12,
+      redWarmBefore: 1,
+      redWarmAfter: 1,
+      overloadCount: 1,
+      overloadElement: '火',
+    })
+    expect(result[1].marks).toContainEqual({ element: '火', before: 1, after: 0, delta: -1 })
+    expect(result[2]).toMatchObject({
+      ammoBefore: 12,
+      ammoAfter: 11,
+      redWarmBefore: 1,
+      redWarmAfter: 2,
+    })
+    expect(result[3]).toMatchObject({
+      ammoBefore: 11,
+      ammoAfter: 10,
+      redWarmBefore: 2,
+      redWarmAfter: 3,
+    })
+    // A plain a without ammo/trigger does not consume ammo or add red-warm.
+    const plain = resources('a a a')
+    expect(plain.every((entry) => (entry.ammoBefore ?? 0) === 0 && (entry.ammoAfter ?? 0) === 0)).toBe(true)
+    expect(plain.every((entry) => (entry.redWarmAfter ?? 0) === 0)).toBe(true)
+  })
+
+  it('opens 无限弹药 from r marks, applies G2 duration and G4 red-warm cap, and skips ammo use', () => {
+    const base = resources('z r')
+    expect(base[0]).toMatchObject({ ammoAfter: 1, redWarmAfter: 1 })
+    expect(base[1]).toMatchObject({
+      ammoBefore: 1,
+      ammoAfter: 12,
+      redWarmBefore: 1,
+      redWarmAfter: 6,
+      overloadCount: 1,
+      overloadElement: '火',
+    })
+    expect(base[1].infiniteAmmoSeconds).toBeCloseTo(5, 6)
+    const g2 = resources('z r', 2)
+    expect(g2[1].infiniteAmmoSeconds).toBeCloseTo(7, 6)
+    const g4 = resources('z r', 4)
+    expect(g4[1].redWarmAfter).toBe(9)
+    const afterR = resources('z r a')
+    expect(afterR[2]).toMatchObject({
+      ammoBefore: 12,
+      ammoAfter: 12,
+      redWarmBefore: 6,
+      redWarmAfter: 6,
+    })
+  })
+
+  it('scales the G6 enhanced-normal grade bonus across the 12 stages exactly once', () => {
+    const combos = rotationDamageCombos(ruby)
+    const stage1 = combos.forms?.['103002-normal-enhanced-1']
+    const stage12 = combos.forms?.['103002-normal-enhanced-12']
+    const g1Stage7 = combos.forms?.['103002-g1-normal-enhanced-7']
+    expect(stage1).toMatchObject({ hitCount: 3, multipliers: expect.any(Array) })
+    expect(stage1?.multipliers.at(-1)).toBe(126)
+    expect(stage12?.multipliers.at(-1)).toBe(336)
+    expect(stage12?.hitCount).toBe(4)
+    expect(stage12?.hitParts?.[0]).toMatchObject({ count: 4 })
+    expect(stage12?.hitParts?.[0].multipliers.at(-1)).toBe(84)
+    expect(stage12?.gradeBonuses?.[0].value).toBeCloseTo(50.4, 6)
+    expect(stage1?.gradeBonuses?.[0].value).toBeCloseTo(18.9, 6)
+    expect(stage12?.gradeBonuses?.[0].multiplierValues?.at(-1)).toBeCloseTo(50.4, 6)
+    expect(g1Stage7?.multipliers.at(-1)).toBe(168)
+  })
+
+  it('surfaces ammo/red-warm notes in the combat result and uses enhanced form damage', () => {
+    const solved = solveTeam(dataset, [{ ...request('103002'), grade: 0 }])
+    const result = computeRotationCombat(dataset, solved.solutions[0].members, 'z e a a')
+    const actions = result.modes.full.actions
+    expect(result.normalized).toBe('z e a a')
+    expect(actions[2]).toMatchObject({ form: '103002-normal-enhanced-1' })
+    expect(actions[1].notes.some((note) => note.startsWith('超限：火'))).toBe(true)
+    expect(actions[2].notes).toContain('弹药 12→11，红温 1→2 层')
+    expect(actions[3].notes).toContain('弹药 11→10，红温 2→3 层')
+    expect(actions[2].damage).toBeGreaterThan(0)
+  })
+})

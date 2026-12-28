@@ -59,6 +59,8 @@ export interface RotationRosterFormDef {
   cancels?: Partial<Record<RotationRosterActionKind, number>>
   /** Provenance note (control ids / hit evidence). */
   evidence?: string
+  /** Minimum selected hero grade required for this form. */
+  minGrade?: number
 }
 
 /**
