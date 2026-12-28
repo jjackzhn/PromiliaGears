@@ -1933,25 +1933,25 @@ export function computeRotationCombat(
             action.kind === 'z' &&
             (resource.states?.['107001-bloom-burst'] ?? 0) > 0
           ) {
-            notes.push('绽放爆发（168% 木伤）')
+            notes.push('绽放爆发（额外木伤）')
           }
-          if (action.kind === 'z') notes.push('露米·重击响应（53%）')
-          if (action.kind === 'e') notes.push('露米·星鸣技响应（252%）')
+          if (action.kind === 'z') notes.push('露米·重击响应')
+          if (action.kind === 'e') notes.push('露米·星鸣技响应')
         } else {
           notes.push(
             sourceId === '101014'
-              ? '无木棺·星决追加冰伤（315%）'
+              ? '无木棺·星决追加冰伤'
               : sourceId === '108003'
-                ? `闪电球（${action.stage === 2 ? '6' : '12'}×16.8%）`
+                ? '闪电球（额外雷伤）'
                 : sourceId === '199008'
-                  ? '法阵（10×20% 光伤）'
-                  : '焰火引爆（5×32%）',
+                  ? '法阵（额外光伤）'
+                  : '焰火引爆（5 段火伤）',
           )
           if (
             sourceId === '108003' &&
             (resource.states?.['108003-xudian-arrows'] ?? 0) > 0
           ) {
-            notes.push('蓄电·额外2箭（2×12×16.8% 近似）')
+            notes.push('蓄电·额外两箭')
           }
         }
       }

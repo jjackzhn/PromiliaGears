@@ -219,6 +219,8 @@ interface FormRuntimeState {
   previous: string | null
   /** Next bare `a` is forced to this normal stage (109002 heavy-second -> a5). */
   shortcutStage: number | null
+  /** Form name shown when explaining the forced normal stage. */
+  shortcutFormName: string | null
 }
 
 function selectRotationForm(
@@ -440,7 +442,8 @@ export function normalizeRotation(
     gameFrame: 0,
     states: new Map(),
     previous: null,
-    shortcutStage: null,
+  shortcutStage: null,
+  shortcutFormName: null,
   }
 
   const append = (
@@ -509,6 +512,7 @@ export function normalizeRotation(
     }
     formRuntime.previous = token
     formRuntime.shortcutStage = form?.nextNormalStage ?? null
+    formRuntime.shortcutFormName = form?.nextNormalStage ? form.name : null
     if (kind === 'a') {
       chain = options.stage ?? 1
     } else if (kind === 's' && data.dodgeKeepsCombo) {
@@ -584,6 +588,7 @@ export function normalizeRotation(
       lastWasX = false
       formRuntime.previous = null
       formRuntime.shortcutStage = null
+      formRuntime.shortcutFormName = null
       // 入场式星携技：在角色切入之后插入（如 |2x）。
       const entering = ROTATION_DATA[party[current]]
       const nextAtom = atoms[ai + 1]
@@ -616,13 +621,15 @@ export function normalizeRotation(
       }
       if (formRuntime.shortcutStage !== null) {
         const stage = formRuntime.shortcutStage
+        const shortcutForm = formRuntime.shortcutFormName ?? '重击'
         if (atom.digit !== undefined && atom.digit !== stage) {
           fail(
-            `第 ${atom.pos} 位：${data.name}投枪后只能直接接 a${stage}，无法打出 a${atom.digit}`,
+            `第 ${atom.pos} 位：${data.name}的${shortcutForm}后只能直接接 a${stage}，无法打出 a${atom.digit}`,
           )
         }
-        append('a', { stage, display: `a${stage}`, notes: ['重击·第二型后直接普攻第五段'] })
+        append('a', { stage, display: `a${stage}`, notes: [`${shortcutForm}后直接接 a${stage}`] })
         formRuntime.shortcutStage = null
+        formRuntime.shortcutFormName = null
         continue
       }
       // Normal-attack derived forms (e.g. 199001/199002 thrust after their
@@ -676,7 +683,7 @@ export function normalizeRotation(
         notes: form
           ? [form.name]
           : fastHeavy.get(data.id)
-            ? ['条件允许的快速蓄力重击']
+            ? ['快速蓄力重击']
             : [],
       })
       continue

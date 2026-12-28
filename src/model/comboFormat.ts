@@ -119,5 +119,5 @@ export function formatFullComboMultiplier(combo: ComboDamageResult): string {
 }
 
 export function comboMultiplierLabel(hitCount: number): string {
-  return hitCount > 0 ? `技能倍率（${hitCount} hit）` : '技能倍率'
+  return hitCount > 0 ? `技能倍率（${hitCount} 击）` : '技能倍率'
 }

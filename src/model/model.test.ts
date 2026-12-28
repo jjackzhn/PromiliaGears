@@ -800,7 +800,7 @@ describe('skill combos', () => {
     expect(result.hitCount).toBe(13)
     expect(result.hitParts.reduce((sum, part) => sum + part.count, 0)).toBe(13)
     expect(result.hitParts.at(-1)).toEqual({ count: 3, value: 52.5 })
-    expect(comboMultiplierLabel(result.hitCount)).toBe('技能倍率（13 hit）')
+    expect(comboMultiplierLabel(result.hitCount)).toBe('技能倍率（13 击）')
     const text = formatComboMultiplier(result)
     expect(text.startsWith('(31.5% + 42% + 42% + 52.5%')).toBe(true)
     expect(text).toContain('52.5%×3) × (1 + 100%) → ')

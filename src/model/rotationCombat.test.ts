@@ -580,7 +580,7 @@ describe('rotation combat', () => {
     expect(hanYouyouFire[0].states?.['焰火']).toBeGreaterThan(0)
     expect(hanYouyouFire[1].stateDamage).toBeGreaterThan(0)
     expect(hanYouyouFire[1].damage).toBeGreaterThan(hanYouyouPlain.damage)
-    expect(hanYouyouFire[1].notes).toContain('焰火引爆（5×32%）')
+    expect(hanYouyouFire[1].notes).toContain('焰火引爆（5 段火伤）')
 
     // 108001 忒拉拉: e opens 炽腾 and z becomes the P1 derived heavy with a
     // synthetic 756% combo scaled from 108001-heavy.
@@ -744,7 +744,7 @@ describe('rotation combat', () => {
       .modes.full.actions[0]
     expect(lanR.stateDamage).toBeGreaterThan(0)
     expect(lanR.states?.['木棺']).toBeGreaterThan(0)
-    expect(lanR.notes).toContain('无木棺·星决追加冰伤（315%）')
+    expect(lanR.notes).toContain('无木棺·星决追加冰伤')
     const lanER = computeRotationCombat(dataset, membersOf('101014'), 'e r')
       .modes.full.actions[1]
     expect(lanER.stateDamage).toBe(0)
@@ -755,15 +755,15 @@ describe('rotation combat', () => {
     expect(meetiZ[0].stateDamage).toBe(0)
     expect(meetiZ[1].stateDamage).toBeGreaterThan(0)
     expect(meetiZ[2].stateDamage).toBeGreaterThan(meetiZ[1].stateDamage)
-    expect(meetiZ[1].notes).toContain('闪电球（6×16.8%）')
-    expect(meetiZ[2].notes).toContain('闪电球（12×16.8%）')
+    expect(meetiZ[1].notes).toContain('闪电球（额外雷伤）')
+    expect(meetiZ[2].notes).toContain('闪电球（额外雷伤）')
     const meetiXudian = computeRotationCombat(dataset, membersOf('108003'), 'e z3')
       .modes.full.actions[1]
     const meetiPlainZ3 = computeRotationCombat(dataset, membersOf('108003'), 'z3')
       .modes.full.actions[0]
     expect(meetiXudian.stateDamage).toBeGreaterThan(meetiPlainZ3.stateDamage)
-    expect(meetiXudian.notes).toContain('蓄电·额外2箭（2×12×16.8% 近似）')
-    expect(meetiPlainZ3.notes).not.toContain('蓄电·额外2箭（2×12×16.8% 近似）')
+    expect(meetiXudian.notes).toContain('蓄电·额外两箭')
+    expect(meetiPlainZ3.notes).not.toContain('蓄电·额外两箭')
 
     // 107001 西芙莉雅: the heavy that clears the 4th 绽放 stack adds 168% wood.
     const symphoria = computeRotationCombat(
@@ -773,23 +773,23 @@ describe('rotation combat', () => {
     ).modes.full.actions
     // Every heavy also carries Lumi's 53% response (stateDamage > 0); the
     // extra 168% bloom note only appears when the 4th stack is cleared.
-    expect(symphoria[6].notes).not.toContain('绽放爆发（168% 木伤）')
-    expect(symphoria[7].notes).not.toContain('绽放爆发（168% 木伤）')
+    expect(symphoria[6].notes).not.toContain('绽放爆发（额外木伤）')
+    expect(symphoria[7].notes).not.toContain('绽放爆发（额外木伤）')
     expect(symphoria[8].stateDamage).toBeGreaterThan(0)
-    expect(symphoria[8].notes).toContain('绽放爆发（168% 木伤）')
-    expect(symphoria[8].notes).toContain('露米·重击响应（53%）')
+    expect(symphoria[8].notes).toContain('绽放爆发（额外木伤）')
+    expect(symphoria[8].notes).toContain('露米·重击响应')
     expect(symphoria[8].stateDamage).toBeGreaterThan(symphoria[7].stateDamage)
     const symphoriaE = computeRotationCombat(dataset, membersOf('107001'), 'e')
       .modes.full.actions[0]
     expect(symphoriaE.stateDamage).toBeGreaterThan(0)
-    expect(symphoriaE.notes).toContain('露米·星鸣技响应（252%）')
+    expect(symphoriaE.notes).toContain('露米·星鸣技响应')
 
     // 199008 枫糖: r creates a 10 s array (10 × 20% light) counted as one
     // synthetic state damage bundle on the r action.
     const fengtangR = computeRotationCombat(dataset, membersOf('199008'), 'r')
       .modes.full.actions[0]
     expect(fengtangR.stateDamage).toBeGreaterThan(0)
-    expect(fengtangR.notes).toContain('法阵（10×20% 光伤）')
+    expect(fengtangR.notes).toContain('法阵（额外光伤）')
 
     // 109002 夏儿: e grants 勇毅 -> z is 重击·第二型; the next a is a5.
     const shalle = computeRotationCombat(dataset, membersOf('109002'), 'e z a')

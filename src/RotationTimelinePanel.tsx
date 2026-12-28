@@ -38,7 +38,7 @@ function ActionCell({ action }: { action: RotationDamageAction }) {
   if (action.autoX) tags.push('自动 x')
   if (action.derived) tags.push('a→z')
   if (action.switchSafe) tags.push('切换不打断')
-    if (action.notes.some((note) => note.includes('快速蓄力'))) tags.push('快速重击')
+  if (action.notes.some((note) => note.includes('快速蓄力'))) tags.push('快速重击')
   const timeStopFrames =
     action.timeStops?.reduce((sum, stop) => sum + stop.frames, 0) ?? 0
   if (timeStopFrames > 0) tags.push(`停时 ${timeStopFrames} 帧`)
@@ -92,7 +92,7 @@ function TimeCell({ action }: { action: RotationDamageAction }) {
       {partialBreak && action.damageSegments.length > 0 ? (
         <div
           className="rotation-segments"
-          aria-label={`伤害段破韧覆盖（按倍率加权 ${coverageLabel}%）`}
+          aria-label={`伤害段破坏覆盖（按倍率加权 ${coverageLabel}%）`}
         >
           <span className="rotation-segments-label">伤害段：</span>
           {groups.map((group, index) => [
@@ -297,11 +297,10 @@ export default function RotationTimelinePanel({
         <p className="rotation-intro">
           用 <code>a</code> 普攻、<code>z</code> 最大蓄力重击、<code>e</code> 星鸣技、
           <code>r</code> 星决技、<code>x</code> 星携技、<code>s</code> 闪避，
-          <code>|数字</code> 切换角色；<code>^</code> 标记架势破坏点（破坏后 11 秒）。
-          <code>a3</code>/<code>z3</code> 可指定段数。星携技在冷却就绪时按入场/离场规范自动插入。
-          切换有 24 帧冷却；闪避最多连续 3 次，用尽后 1 秒冷却，超出会报错。
-          计算时按实际动作序列重算“可永续”和“条件”buff 的触发与覆盖，并应用本方案的配装。
-          当前支持数据集中全部 24 名角色；已接入的派生形态与资源规则按各自数据结算。
+          <code>|数字</code> 切换角色，<code>^</code> 标记架势破坏点（11 秒）。
+          <code>a3</code>/<code>z3</code> 可指定段数；冷却就绪的入场/离场星携技会自动补入。
+          切换有 24 帧冷却，闪避最多连续 3 次（用尽后冷却 1 秒），星鸣技按角色冷却与充能次数校验；冷却不足会报错。
+          计算按本方案的配装，重算全部 24 名角色实际动作序列的增益触发与覆盖。
         </p>
         <div className="rotation-input-row">
           <textarea
@@ -356,15 +355,15 @@ export default function RotationTimelinePanel({
               <div className="rotation-total">
                 <span>循环总伤</span>
                 <b>{formatDamage(selected.totalDamage)}</b>
-                <small>本方案配装 · 实际动作序列 buff 覆盖</small>
+                <small>按本方案配装与动作序列的增益覆盖计算</small>
               </div>
               <div className="rotation-total">
                 <span>架势破坏窗口</span>
                 <b>{selected.breakWindows.length ? `${selected.breakWindows.length} 段` : '未破坏'}</b>
                 <small>
                   {selected.breakWindows.length
-                    ? `游戏计时 11 秒 · wall 最长 ${longestBreakWallSeconds.toFixed(2)} 秒；伤害 ×1.5 并按窗口计入 break 类效果`
-                    : '未标记 ^ 时整段循环视为未破坏'}
+                    ? `游戏计时 11 秒 · 实际最长 ${longestBreakWallSeconds.toFixed(2)} 秒；破坏窗内伤害 ×1.5，并计入相关增益`
+                    : '未标记 ^，整段循环按未破坏处理'}
                 </small>
               </div>
             </div>
@@ -395,22 +394,16 @@ export default function RotationTimelinePanel({
               </table>
             </div>
             <p className="rotation-footnote">
-              {MODE_LABELS[mode]}：所有口径都以“允许执行任何操作”的时间点作为动作的自然可接续点
-              （位于末次命中后、早于完整动画结束）；① 不额外取消；② 忽略 s，允许非普攻技能在同一
-              角色内按 EventBridge 允许窗更早接续；③ 在②基础上允许 s 按 allowDodge 提前取消。
-              括号内为该动作有效耗帧/耗时（被取消时仍显示动作完整占用，节省帧数见“提前”标注）。
+              三个口径都以“自然可接续点”为默认动作终点（末次命中后、最早可开始任意下一动作的帧）；
+              ① 不额外取消；② 允许同一角色内的动作按取消窗提前接续；③ 在②基础上允许闪避取消。
+              括号内为本口径的占用帧数/耗时；提前 N 帧表示该动作相比顺序起点提前开始。
               <br />
-              <code>^</code> 标记的架势破坏持续 11 秒；存在时伤害 ×1.5，并计入 break 类效果，不存在时
-              整段循环视为未破坏。伤害按本方案配装、以实际动作序列的 buff 触发与覆盖率计算；印记列
-              以带颜色的元素圆标显示各类印记的前后数量（每种上限 5，溢出时当行标「溢出 N」）。源千代
-              鬼手协击并入对应普攻段并注明消耗业火层数，诺诺与璐璐卡消耗印记时计入对应超限伤害。
-              破坏覆盖率按各伤害段的倍率加权计算，不是段数占比；只被部分覆盖的动作会以简化分段表达式
-              列出逐段倍率（同倍率且同帧命中折叠为 ×N），紫色为已覆盖段、灰色为未覆盖段；无命中帧的
-              数据按末次命中帧等距插值。
+              <code>^</code> 标记的架势破坏持续 11 秒游戏计时：破坏窗内的伤害段 ×1.5，并按覆盖程度计入相关增益；
+              没有 <code>^</code> 时整段循环按未破坏处理。伤害按本方案配装与实际动作序列的增益覆盖计算；
+              印记列以元素圆标显示持有量变化（每种上限 5，溢出时标「溢出 N」）。破坏覆盖按各伤害段的倍率加权；
+              部分覆盖的动作会列出全部伤害段，紫色为已覆盖、灰色为未覆盖。
               <br />
-              源千代/诺诺/璐璐卡的部分动作（如星决技）有客户端“大招时停”：动画与 wall 时间继续，但
-              localTimeScale 归零，破坏状态和 buff 持续时间按游戏计时暂停；切换/闪避/星携技的冷却
-              走 globalTime，不受停时影响。
+              停时期间动画与冷却照常推进，但增益持续与架势破坏计时按游戏计时暂停；切换、闪避、星鸣技与星携技的冷却不受停时影响。
             </p>
           </div>
         ) : null}

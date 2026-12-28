@@ -896,7 +896,7 @@ describe('rotation timeline', () => {
       control: '10800210#2',
       stage: 2,
       fastHeavy: true,
-      notes: ['条件允许的快速蓄力重击'],
+      notes: ['快速蓄力重击'],
     })
     const lurukaA3Z2 = normalizeRotation(['108002'], 'a1 a2 a3 z2').actions[3]
     expect(lurukaA3Z2).toMatchObject({ fastHeavy: true, control: '10800210#2' })
