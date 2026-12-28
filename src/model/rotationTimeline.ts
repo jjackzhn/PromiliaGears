@@ -145,7 +145,7 @@ export interface RotationNormalizedAction {
   ready: number
   lastHit: number
   switchSafe: boolean
-  /** 源千代重击：此帧起闪避取消主技能后，独立技能复制体仍会打出最后 6 段伤害。 */
+  /** 源千代重击/星鸣技：此帧起闪避取消主技能后，独立技能复制体仍会打出剩余伤害。 */
   dodgeCancelFrom?: number
   /** Relative wall-frame windows where localTimeScale is frozen by CullEntityTimeScale. */
   timeStops?: RotationTimeStop[]

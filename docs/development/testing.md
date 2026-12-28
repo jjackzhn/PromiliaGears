@@ -71,10 +71,10 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 `rotationTimeline.test.ts` 锁定：
 
 - 示例 `e|3ez|2eara|1raaaeszaaa`（编队 1=源千代、2=诺诺、3=璐璐卡）规范化为 `e |3 e z x |2 x e z r z |1 x r a1 a2 a3 e s z a1 a2 a3`，共 20 个动作、3 个自动 `x`、2 个 `a→z`。
-- 三口径总帧数：`full=1880`、`interrupt=1809`、`dodge=1809`；`full` 的停时窗与 `pausedFrames=319`、`gameFrames=1561`。
-- `interrupt` 下各动作的实际起点、取消点与节省帧数；`dodge` 在 `|2z3s` 中比 `interrupt` 早 11 帧；`full` 中 `s` 从 1575 帧开始（口径②③为 1504）。
+- 三口径总帧数：`full=1880`、`interrupt=1809`、`dodge=1746`；`full` 的停时窗与 `pausedFrames=319`、`gameFrames=1561`。
+- `interrupt` 下各动作的实际起点、取消点与节省帧数；`dodge` 在 `|2z3s` 中比 `interrupt` 早 11 帧；示例中 `s` 在 `full` 从 1575 帧开始、`interrupt` 为 1504，`dodge` 因源千代 `e` 的 `dodgeCancelFrom=23` 提前到 1441 并提前 63 帧结束上一动作。
 - 源千代闪避后保留普攻连段、诺诺/璐璐卡重置；6 弦下源千代的 `e`/满蓄 `z2`/`r` 后紧接普攻从 `a3` 起（0 弦仍从 `a1`，并覆盖 1/2/6 弦门槛与 `e a1` 报错）；诺诺 `e`/`r` 后紧接的 `a` 转为派生 `z`；显式段号与非法输入（越界段、原地切换、`q`）报错。
-- 切换不打断的 `switchSafe` 重叠、切换冷却（24 帧）与闪避充能（3 次、60 帧冷却、72 帧链间隔）；`zs` 的闪避残留：`dodge` 216 帧而 `full/interrupt` 246 帧，`ezs` 为 256 对 286 帧。
+- 切换不打断的 `switchSafe` 重叠、切换冷却（24 帧）与闪避充能（3 次、60 帧冷却、72 帧链间隔）；闪避残留：`zs` 的 `dodge` 为 216 帧而 `full/interrupt` 为 246 帧，`ezs` 为 256 对 286 帧；源千代 `es` 的 `dodge` 为 86 帧而 `full/interrupt` 为 116 帧，`e` 的 `dodgeCancelFrom=23` 使 `s` 从 23 帧开始并提前 63 帧。加入该窗口后 `ssses` 在 `dodge` 口径下会因第 5 个动作 `s` 的闪避冷却报错（`full` 仍合法）。
 - 带 `^` 的示例：`breaks=[3]`，`full` 的破坏窗口 `[195,1022]`，`interrupt`/`dodge` 为 `[195,1117]`；无 `^` 时窗口为空。
 - 停时窗：源千代 `r` 两段共 152 帧、`x` 60 帧；诺诺 `r` 75 帧、`x` 32 帧；璐璐卡 `r` 162 帧；无停时动作的 `pausedFrames=0`。
 - 对 `dataset.characters` 的全部 24 名角色检查：`ROTATION_SUPPORTED_IDS` 与数据集角色集合一致；`aerxzs` 可规范化并生成三口径动作；普攻与重击伤害连招可准备（没有重击连招的 103002 以空 `heavy` 表示；全部角色使用 `rotationActionData` 的逐段实际普攻倍率，Σstage Lv12=合并值；109002 有六段（`10900202#P0` 与 `#P1` 分别为第 2、3 段）、合计 926.1%）；对每人以基础表达式 `aerxzs`（规范化为 `a1 e r x z s`）重放时 `full` 口径的循环总伤为有限正数。
@@ -90,7 +90,7 @@ GitHub Pages 工作流在构建任务中依次运行 `pnpm docs:check`、`pnpm t
 
 这些用例验证选择与求解链路和结构约束，不锁定“自定义循环下某套装备必为最优”的全量金值；动态 buff 覆盖、`^` 与停时按设计不进入排序权重（见[求解器设计](optimizer.md#自定义循环评分)）。
 
-`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1904389`；带 `^` 的示例为 `full=1962799`、`interrupt=2051359`（含共享印记与趁胜追击），并检查逐段加权破坏覆盖（动作 4/8 为 1，动作 9 为 0.4，动作 10 为 0）。动作 9 的 9 段为 `[40%, 20%×8]`，覆盖前 3 段（`covered = [true,true,true,false,...]`），加权 80/200 = 0.4；这与动作级窗口重叠的 0.5849 不同。另一项测试用 `e |2 e z ^ e` 验证共享 1 层「趁胜追击」只让破坏窗内的非超限伤害 +10%，以及破坏窗口结束（架势槽恢复）后层数清零。6 弦示例的 `full` 总帧数为 2062、`interrupt`/`dodge` 为 1991（319 帧停时、1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
+`rotationCombat.test.ts` 锁定：三角色定弦 6、无灵子、`mode: 'max'`、`includeConditionalBuffs: false` 的同一份 `solutions[0]` 配装下，示例的 `Math.round(totalDamage)` 为 `full=1828169`、`interrupt=1904389`、`dodge=1976914`；带 `^` 的示例为 `full=1962799`、`interrupt=2051359`（含共享印记与趁胜追击），并检查逐段加权破坏覆盖（动作 4/8 为 1，动作 9 为 0.4，动作 10 为 0）。动作 9 的 9 段为 `[40%, 20%×8]`，覆盖前 3 段（`covered = [true,true,true,false,...]`），加权 80/200 = 0.4；这与动作级窗口重叠的 0.5849 不同。另一项测试用 `e |2 e z ^ e` 验证共享 1 层「趁胜追击」只让破坏窗内的非超限伤害 +10%，以及破坏窗口结束（架势槽恢复）后层数清零。6 弦示例的 `full` 总帧数为 2062、`interrupt` 为 1991、`dodge` 为 1928（319 帧停时、`full` 1743 游戏帧），规范化后为 `e |3 e z x |2 x e z r z |1 x r a3 a4 a5 e s z a3 a4 a5`。还检查源千代 `eaaaa`（规范化为 `e a3 a4 a5 a1`）的业火与鬼手部分次数、璐璐卡 `|3z2 r` 水→超限与 `|3r r` 冰→超限、`zs` 与 `ezs` 的 `full/dodge` 伤害相等（53962、94879）。这些数值同时依赖数据集、优化器选出的最优候选与伤害公式，任一层变动都可能使它们变化。
 
 ## 数值回归测试
 

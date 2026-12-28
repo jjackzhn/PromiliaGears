@@ -1344,7 +1344,8 @@
         "duration": 195,
         "lastHit": 86,
         "ready": 86,
-        "switchSafe": true
+        "switchSafe": true,
+        "dodgeCancelFrom": 23
       },
       "r": {
         "control": "10400113",

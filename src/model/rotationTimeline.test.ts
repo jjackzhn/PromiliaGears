@@ -61,10 +61,10 @@ describe('rotation timeline', () => {
     const result = computeRotationTimelines(PARTY, SAMPLE)
     expect(result.modes.full.totalFrames).toBe(1880)
     expect(result.modes.interrupt.totalFrames).toBe(1809)
-    expect(result.modes.dodge.totalFrames).toBe(1809)
+    expect(result.modes.dodge.totalFrames).toBe(1746)
     expect(result.modes.full.totalSeconds).toBeCloseTo(31.3333333333, 8)
     expect(result.modes.interrupt.totalSeconds).toBeCloseTo(30.15, 8)
-    expect(result.modes.dodge.totalSeconds).toBeCloseTo(30.15, 8)
+    expect(result.modes.dodge.totalSeconds).toBeCloseTo(29.1, 8)
     expect(result.modes.full.pausedFrames).toBe(319)
     expect(result.modes.full.gameFrames).toBe(1561)
     expect(result.modes.full.gameSeconds).toBeCloseTo(26.0166666667, 8)
@@ -133,18 +133,20 @@ describe('rotation timeline', () => {
     expect(result.modes.interrupt.actions[14].startFrame).toBe(1418)
 
     // Full mode also stops at the natural all-actions-allowed point. In this
-    // sample s follows e, whose all-allowed point already includes allowDodge,
-    // so modes ② and ③ tie; mode ③'s extra dodge window is covered below.
+    // sample s follows Minamoto Chiyo's e; in mode ③ the independent copy
+    // (dodgeCancelFrom=23) lets s start at 1418+23 instead of waiting for the
+    // all-allowed point.
     expect(result.modes.full.actions[15].startFrame).toBe(1575)
     expect(result.modes.interrupt.actions[15]).toMatchObject({
       startFrame: 1504,
       cancelled: false,
     })
     expect(result.modes.dodge.actions[15]).toMatchObject({
-      startFrame: 1504,
-      cancelled: false,
+      startFrame: 1441,
+      cancelled: true,
+      savedFrames: 63,
     })
-    expect(result.modes.dodge.actions[16].startFrame).toBe(1534)
+    expect(result.modes.dodge.actions[16].startFrame).toBe(1471)
     expect(result.modes.dodge.actions[16].cancelled).toBe(false)
 
     // Nono z3 has an allowDodge window at 96, before its all-allowed point
@@ -317,8 +319,13 @@ describe('rotation timeline', () => {
       0, 30, 60,
     ])
     expect(() => normalizeRotation(['104001'], 'ssss')).toThrow(/闪避冷却中/)
-    // e runs from 90 to 176, by which time the cooldown has ended.
-    expect(computeRotationTimelines(['104001'], 'ssses').modes.full.totalFrames).toBe(206)
+    // e runs from 90 to 176, by which time the cooldown has ended in full
+    // mode. In dodge mode, however, Minamoto Chiyo's e exposes its
+    // dodgeCancelFrom=23 window, so the trailing s would start at 113 and is
+    // correctly rejected by the still-running dodge cooldown.
+    expect(computeRotationTimelines(['104001'], 'sss e').modes.full.totalFrames).toBe(176)
+    expect(normalizeRotation(['104001'], 'ssses').actions).toHaveLength(5)
+    expect(() => computeRotationTimelines(['104001'], 'ssses')).toThrow(/闪避冷却中/)
   })
 
   it('validates 星鸣技 cooldown, charges, and 枫糖 second casts inside 喵喵连击', () => {
@@ -385,6 +392,36 @@ describe('rotation timeline', () => {
     expect(z1.modes.dodge.totalFrames).toBe(z1.modes.full.totalFrames)
     expect(z1.modes.dodge.actions[1].startFrame).toBe(60)
     expect(z1.modes.dodge.actions[1].cancelled).toBe(false)
+  })
+
+  it('lets Minamoto Chiyo dodge out of e once its independent copy has spawned', () => {
+    // 10400112 P0 has one non-independent keyframe hit at 20; the independent
+    // skill track starts at frame 23 and drives the six remaining keyframes
+    // 71..85.  Cancelling the main skill with a dodge from frame 23 onward
+    // therefore keeps all seven hits.
+    const es = computeRotationTimelines(['104001'], 'es')
+    expect(es.normalized).toBe('e s')
+    expect(es.modes.full.totalFrames).toBe(116)
+    expect(es.modes.interrupt.totalFrames).toBe(116)
+    expect(es.modes.dodge.totalFrames).toBe(86)
+    expect(es.modes.dodge.actions[0]).toMatchObject({
+      control: '10400112',
+      startFrame: 0,
+      endFrame: 86,
+      lastHitFrame: 86,
+      dodgeCancelFrom: 23,
+    })
+    expect(es.modes.dodge.actions[1]).toMatchObject({
+      kind: 's',
+      startFrame: 23,
+      endFrame: 53,
+      cancelled: true,
+      savedFrames: 63,
+    })
+    // An earlier/other follow-up still waits for the natural all-allowed point.
+    const ea = computeRotationTimelines(['104001'], 'ea')
+    expect(ea.modes.dodge.actions[1].startFrame).toBe(86)
+    expect(ea.modes.dodge.actions[1].cancelled).toBe(false)
   })
 
   it('marks an 11-second stance-break window at each ^ marker', () => {

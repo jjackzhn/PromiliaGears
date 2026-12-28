@@ -98,7 +98,7 @@ describe('rotation combat', () => {
     expect(result.modes.full.actions).toHaveLength(20)
     expect(result.modes.full.totalFrames).toBe(2062)
     expect(result.modes.interrupt.totalFrames).toBe(1991)
-    expect(result.modes.dodge.totalFrames).toBe(1991)
+    expect(result.modes.dodge.totalFrames).toBe(1928)
     expect(result.modes.full.pausedFrames).toBe(319)
     expect(result.modes.full.gameFrames).toBe(1743)
     expect(result.modes.full.actions.every((action) => action.breakCoverage === 0)).toBe(true)
@@ -115,7 +115,7 @@ describe('rotation combat', () => {
     // rather than assuming the full-coverage optimizer panel at every hit.
     expect(Math.round(result.modes.full.totalDamage)).toBe(1828169)
     expect(Math.round(result.modes.interrupt.totalDamage)).toBe(1904389)
-    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1904389)
+    expect(Math.round(result.modes.dodge.totalDamage)).toBe(1976914)
 
     const actions = result.modes.full.actions
     expect(actions[0].marks).toContainEqual({ element: '暗', before: 0, after: 1, delta: 1 })

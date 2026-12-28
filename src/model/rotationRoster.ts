@@ -19,6 +19,7 @@ export interface RotationRosterActionDef {
   lastHit: number
   ready: number
   switchSafe?: boolean
+  /** `dodge` 口径下允许在此帧提前闪避，独立复制体继续完成剩余命中。 */
   dodgeCancelFrom?: number
   timeStops?: RotationRosterTimeStop[]
 }
