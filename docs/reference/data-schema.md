@@ -255,7 +255,7 @@ interface Character {
 
 `note`、`markDealsDamage`、`markGainParts`、`markPlans`、`conditionals` 在 TypeScript 类型中是可选字段，但当前验证器按必填检查（可为空数组、空字符串或布尔值）。编写数据时请以验证器为准。
 
-`hitParts` 只在命中分解可由数据唯一核实且总和与总倍率一致时填写；当前 125 条连招中有 122 条提供，佩佩星决技、兰香子星决技、璐璐卡星鸣技没有提供，界面仍只显示总倍率。没有 `hitParts` 时不要凭空拆分命中数。
+`hitParts` 只在命中分解可由数据唯一核实且总和与总倍率一致时填写；个别连招未提供命中分解（见角色页「形态与倍率」与数据），界面仍只显示总倍率。没有 `hitParts` 时不要凭空拆分命中数。
 
 ### ComboConditional
 

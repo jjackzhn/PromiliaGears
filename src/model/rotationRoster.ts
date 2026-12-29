@@ -121,6 +121,11 @@ export interface RotationRosterCharacterData {
   eCooldown: RotationRosterECooldownDef
   heavyFastAfterKinds: RotationRosterActionKind[]
   heavyFastAfterAStages: number[]
+  /**
+   * 重击连段：重击输入依次取这些段号并循环；未设置时 `z` 取最高档。
+   * 例如 101003 的 `[1, 2]` 表示 `z` 只出 z1，`zz` 才依次 z1 → z2。
+   */
+  heavyChain?: number[]
   cancels: Record<string, Partial<Record<RotationRosterActionKind, number>>>
   /** State-transformed actions; when empty/undefined every action keeps its base form. */
   forms?: RotationRosterFormDef[]

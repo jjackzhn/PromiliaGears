@@ -115,7 +115,7 @@
 - 控件是 `<label htmlFor="custom-rotation-input">自定义循环</label>` 与 `<textarea id="custom-rotation-input" className="custom-rotation-input" rows={2} spellCheck={false}>`；值绑定 App 根级 `customRotation`，不属于任何 `TeamSlotState`。初始为空；占位文案为“留空使用默认 3000% 名义倍率；例如 e|3ez|2eara|1raaaeszaaa”。
 - 输入框下方提示：“填写后，配装按该循环推导的每动作倍率分布评分；「试算自定义循环」弹窗会预填同一表达式。留空时沿用默认 3000% 名义循环。”
 - 每次输入变化调用 `updateCustomRotation`：写入 `customRotation`，清空 `teamResult`、把 `activeSolution` 置 0，并调用 `markDirty()`（置 `dirty`、关闭循环弹窗、取消在途 Worker）。它不重置任何槽位状态（包括 `forceFourPiece`、`includeConditionalBuffs` 与已选 key），也不清空各槽位已保存的 `result`。
-- 求解时发送 `customRotation.trim() || undefined`。非空表达式让 Worker 按规范化动作序列推导各成员的静态评分份额：每个动作按当前技能等级的基础倍率与当前定弦的逐动作加成计入，满足“动作前持有印记”的印记条件倍率一并计入，资源模拟产生的鬼手复制体（如源千代普攻的鬼手协同）与超限按动作追加。`nominal` 等于该成员在循环内的常规倍率合计（不是固定的 3000），常规组件按它归一；超限组件以 `share: 0` 与 `overloadMarks` 表示。动态 buff 覆盖、`^` 破坏窗口和停时不计入这份排序份额，只在弹窗重放时计算。留空或纯空白沿用默认 3000% 份额表。机制见[求解器设计](optimizer.md#自定义循环评分)。
+- 求解时发送 `customRotation.trim() || undefined`。非空表达式让 Worker 按规范化动作序列推导各成员的静态评分份额：每个动作按当前技能等级的基础倍率与当前定弦的逐动作加成计入，满足“动作前持有印记”的印记条件倍率一并计入，资源模拟产生的追加伤害与超限按动作追加。`nominal` 等于该成员在循环内的常规倍率合计（不是固定的 3000），常规组件按它归一；超限组件以 `share: 0` 与 `overloadMarks` 表示。动态 buff 覆盖、`^` 破坏窗口和停时不计入这份排序份额，只在弹窗重放时计算。留空或纯空白沿用默认 3000% 份额表。机制见[求解器设计](optimizer.md#自定义循环评分)。
 - 表达式非法（语法错误、不存在的段号、角色不支持、重复角色、切换或闪避冷却不足等）时 Worker 返回错误，消息显示在解算按钮下的 `.error-note`，不会回退默认份额继续求解。此时 `teamResult` 已清空；若各槽位仍保留上一条 `result`，结果区可能在“参数已变更”横幅下继续显示该槽位回退卡。
 
 ### 强制四件套

@@ -348,7 +348,7 @@ describe('rotation timeline', () => {
 
     // A single-charge e can be cast again after enough wall time has passed.
     expect(() =>
-      normalizeRotation(['101003'], 'e z1 ' + 'z1 '.repeat(20) + 'e z1'),
+      normalizeRotation(['101003'], 'e ' + 'z '.repeat(40) + 'e z1'),
     ).not.toThrow()
   })
 
@@ -755,13 +755,16 @@ describe('rotation timeline', () => {
     })
     expect(normalizeRotation(['101007'], 'a1 z').actions[1].form).toBeUndefined()
 
-    // 101003 寒悠悠 has two charge stages sharing 10100310 timing; z/z2 select
-    // the second (max) stage while z1 selects the first-stage multiplier.
+    // 101003 寒悠悠: 重击连段. A bare z only casts z1; consecutive z inputs
+    // chain z1 → z2 and then restart at z1. Explicit digits must match the
+    // next stage in the chain, so z2 cannot be cast from neutral.
     const hanYouyouZ1 = normalizeRotation(['101003'], 'z1').actions[0]
-    const hanYouyouZ2 = normalizeRotation(['101003'], 'z2').actions[0]
     const hanYouyouDefault = normalizeRotation(['101003'], 'z').actions[0]
     expect(hanYouyouZ1).toMatchObject({ kind: 'z', stage: 1, control: '10100310' })
-    expect(hanYouyouZ2).toMatchObject({
+    expect(hanYouyouDefault).toMatchObject({ kind: 'z', stage: 1, control: '10100310' })
+    const hanYouyouDouble = normalizeRotation(['101003'], 'zz')
+    expect(hanYouyouDouble.actions.map((action) => action.stage)).toEqual([1, 2])
+    expect(hanYouyouDouble.actions[1]).toMatchObject({
       kind: 'z',
       stage: 2,
       control: '10100310',
@@ -769,7 +772,15 @@ describe('rotation timeline', () => {
       lastHit: 65,
       ready: 65,
     })
-    expect(hanYouyouDefault.stage).toBe(2)
+    expect(hanYouyouDouble.actions[1].display).toBe('z')
+    expect(hanYouyouDouble.notes).toContain('2. 寒悠悠 z：重击连段')
+    expect(normalizeRotation(['101003'], 'zzz').actions.map((action) => action.stage)).toEqual([1, 2, 1])
+    expect(normalizeRotation(['101003'], 'zz e z').actions.map((action) => action.stage)).toEqual([
+      1, 2, undefined, 1,
+    ])
+    expect(() => normalizeRotation(['101003'], 'z2')).toThrow(/当前只能打出 z1/)
+    expect(() => normalizeRotation(['101003'], 'z1 z1')).toThrow(/当前只能打出 z2/)
+    expect(() => normalizeRotation(['101003'], 'z1 z2')).not.toThrow()
 
     // 108001 忒拉拉: while 炽腾 is active, z becomes the derived heavy
     // (10800110 P1); using it consumes the state.

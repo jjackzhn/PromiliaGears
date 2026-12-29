@@ -201,17 +201,23 @@ describe('rotation mark rules — coverage ledger', () => {
 
 describe('101003 — e arms one z2 grant; r and x are plain gains', () => {
   it('does not consume the pending grant on z1 and grants it on the next z2', () => {
-    const filler = 'z1 '.repeat(20)
-    const base = resourcesFor('101003', 'e z1 ' + filler + 'e z1', 6)
-    expect(mark(base[0], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
-    expect(mark(base[22], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
-    // z1 ignored the pending state, so it is still armed for the next z2.
-    expect(mark(base[23], '火')).toMatchObject({ before: 2, after: 2, delta: 0 })
-    expect(base.every((resource) => resource.overloadCount === 0)).toBe(true)
+    // After e, a bare z only casts z1 and keeps the pending z2 grant armed.
+    const one = resourcesFor('101003', 'e z', 6)
+    expect(mark(one[0], '火')).toMatchObject({ before: 0, after: 1, delta: 1 })
+    expect(mark(one[1], '火')).toMatchObject({ before: 1, after: 1, delta: 0 })
+    expect(one.every((resource) => resource.overloadCount === 0)).toBe(true)
 
-    const withZ2 = resourcesFor('101003', 'e z1 ' + filler + 'e z2', 6)
-    expect(mark(withZ2[23], '火')).toMatchObject({ before: 2, after: 3, delta: 1 })
-    expect(withZ2[3].overloadCount).toBe(0)
+    // The second consecutive heavy is z2 and consumes the pending grant once.
+    const chain = resourcesFor('101003', 'e z z', 6)
+    expect(mark(chain[2], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
+    const fullChain = resourcesFor('101003', 'e z z z z', 6)
+    expect(mark(fullChain[2], '火')).toMatchObject({ before: 1, after: 2, delta: 1 })
+    expect(mark(fullChain[4], '火')).toMatchObject({ before: 2, after: 2, delta: 0 })
+
+    // Waiting past the e cooldown with zz loops still allows the next e; its
+    // following zz chain is what grants the next z2 fire mark.
+    const afterCooldown = resourcesFor('101003', 'e ' + 'z z '.repeat(20) + 'e z z', 6)
+    expect(mark(afterCooldown.at(-1)!, '火').delta).toBe(1)
   })
 
   it('grants 3 fire on r (upper bound assumption) and 1 on x', () => {

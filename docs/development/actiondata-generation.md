@@ -19,7 +19,7 @@
 | `duration` / `lastHit` / `ready` | 技能控制配置表的帧计数、伤害元素与关键帧配置的伤害起点、事件桥接配置的 allow 位 | `ready` 是最早可自由接续帧；没有伤害证据时按文档所述回退到 `ready` |
 | `cancels` / `switchSafe` / `timeStops` | 事件桥接配置、动作时停配置、技能文本 | 取消表只列同一角色内已核过的相邻动作；`switchSafe` 来自文本；停时按控制 start/end 与游戏/墙钟语义换算 |
 | `forms` / `states` | 技能文本、技能控制数据表的派生/蓄力控制、事件桥接 allow 位 | `when.after`、`when.state`、`consumes`、`nextNormalStage` 等为模型配置，见各角色页的「形态与倍率」与「限制与证据」 |
-| `roster[].eCooldown` | 技能表的星鸣技冷却、充能次数与初始充能；`z`/`r` 授予的「喵喵连击」文本（枫糖） | 24 名角色的基础冷却；璐璐卡、末音充能 2 次；199008 记录 `secondCast` 状态、授予动作、持续/窗口秒数；`x` 不授予该状态 |
+| `roster[].eCooldown` | 技能表的星鸣技冷却、充能次数与初始充能；个别角色的状态窗口（含第二次施放条件、授予动作与持续/窗口秒数） | 24 名角色的基础冷却与初始充能；各角色具体值、是否多充能与状态窗口见角色页「动作时间轴」 |
 | `actualNormal` | 逐段伤害元素表 × 等级倍率、`hitParts` | Lv1..Lv12 数组需满足 `Σ count×每击 = 总倍率`；**`104001` 五段已由 dataset 提供，必须省略** |
 | `actualHeavyStages` | 蓄力各档的伤害元素与 `hitCount` | 与 dataset `-heavy` 连招完全一致的一项必须写 `{ "datasetCombo": "<id>-heavy" }`，不要重复数字 |
 | `hitFrames` | 关键帧/伤害元素起始帧（伤害元素与关键帧配置） | 每个 roster control 必须有键；没有命中关键帧时为 `[]`，由插值回退 |

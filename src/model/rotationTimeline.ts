@@ -428,6 +428,8 @@ export function normalizeRotation(
   let current = 0
   let timeFrames = 0
   let chain = 0
+  /** Position in the character's chained-heavy sequence (see RosterCharacterData.heavyChain). */
+  let heavyChainPosition = 0
   let lastKind: RotationActionKind | null = null
   let lastWasX = false
   /** Per-character heavy speed-up state; dodge does not clear it. */
@@ -586,6 +588,7 @@ export function normalizeRotation(
       }
       current = atom.slot
       chain = 0
+      heavyChainPosition = 0
       lastKind = null
       lastWasX = false
       formRuntime.previous = null
@@ -604,6 +607,7 @@ export function normalizeRotation(
     if (atom.kind === 'q') {
       fail(`第 ${atom.pos} 位：${data.name}没有奇波特技`)
     }
+    if (atom.kind !== 'z') heavyChainPosition = 0
     if (atom.kind === 'a') {
       // 诺诺：星鸣技/星决技后按普攻键由机制转化为最大蓄力重击 z。
       if (data.derivedZ && (lastKind === 'e' || lastKind === 'r')) {
@@ -672,6 +676,21 @@ export function normalizeRotation(
     if (atom.kind === 'z') {
       const form = selectRotationForm(data, 'z', formRuntime, grades[current] ?? 0)
       const maxStage = form ? form.stages.length : data.z.length
+      if (data.heavyChain && !form) {
+        const expected = data.heavyChain[heavyChainPosition % data.heavyChain.length] ?? 1
+        if (atom.digit !== undefined && atom.digit !== expected) {
+          fail(
+            `第 ${atom.pos} 位：${data.name}当前只能打出 z${expected}，无法打出 z${atom.digit}`,
+          )
+        }
+        append('z', {
+          stage: expected,
+          display: atom.digit === undefined ? 'z' : `z${expected}`,
+          notes: heavyChainPosition > 0 ? ['重击连段'] : [],
+        })
+        heavyChainPosition = (heavyChainPosition + 1) % data.heavyChain.length
+        continue
+      }
       const stage = atom.digit ?? maxStage
       if (stage < 1 || stage > maxStage) {
         fail(

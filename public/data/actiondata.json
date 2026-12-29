@@ -102,6 +102,10 @@
       "xCooldownSeconds": 24,
       "heavyFastAfterKinds": [],
       "heavyFastAfterAStages": [],
+      "heavyChain": [
+        1,
+        2
+      ],
       "cancels": {
         "r": {
           "z": 227,

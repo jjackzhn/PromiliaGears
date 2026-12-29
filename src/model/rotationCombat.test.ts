@@ -823,10 +823,10 @@ describe('rotation combat', () => {
       return actions.filter((action) => action.slotIndex === 1 && action.kind === 'r').pop()!
     }
     const base = lurukaR('|2 x e z2 r')
-    const oneStack = lurukaR('e z2 |2 x e z2 r')
+    const oneStack = lurukaR('e z z |2 x e z2 r')
     const withStar = lurukaR('r |2 x e z2 r')
     expect(base.overloadDamage).toBeCloseTo(3246.249, 3)
-    expect(oneStack.overloadDamage).toBeCloseTo(3337.636, 3)
+    expect(oneStack.overloadDamage).toBeCloseTo(3429.024, 3)
     expect(withStar.overloadDamage).toBeCloseTo(3977.347, 3)
     expect(oneStack.overloadDamage).toBeGreaterThan(base.overloadDamage)
     expect(withStar.overloadDamage).toBeGreaterThan(oneStack.overloadDamage)
