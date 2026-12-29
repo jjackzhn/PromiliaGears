@@ -817,14 +817,14 @@ describe('rotation combat', () => {
 
   it('replays 寒悠悠 灼灼 and 星决·沐星雨 as timed overload strength', () => {
     const members = (ids: string[]) => solveTeam(dataset, ids.map(request)).solutions[0].members
-    const lurukaR = (notation: string) => {
+    const hanyouyouR = (notation: string) => {
       const actions = computeRotationCombat(dataset, members(['101003', '108002']), notation)
         .modes.full.actions
       return actions.filter((action) => action.slotIndex === 1 && action.kind === 'r').pop()!
     }
-    const base = lurukaR('|2 x e z2 r')
-    const oneStack = lurukaR('e z z |2 x e z2 r')
-    const withStar = lurukaR('r |2 x e z2 r')
+    const base = hanyouyouR('|2 x e z2 r')
+    const oneStack = hanyouyouR('e z z |2 x e z2 r')
+    const withStar = hanyouyouR('r |2 x e z2 r')
     expect(base.overloadDamage).toBeCloseTo(3246.249, 3)
     expect(oneStack.overloadDamage).toBeCloseTo(3429.024, 3)
     expect(withStar.overloadDamage).toBeCloseTo(3977.347, 3)
